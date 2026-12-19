@@ -5,9 +5,13 @@ import ProjectForm from "../components/projectManagement/ProjectForm.jsx";
 import ProjectManagementActions from "../components/projectManagement/ProjectManagementActions.jsx";
 import ProjectsTable from "../components/projectManagement/ProjectsTable.jsx";
 import ProjectJsonPanel from "../components/projectManagement/ProjectJsonPanel.jsx";
+import QuickCoverModal from "../components/common/QuickCoverModal.jsx";
 import { useAdminProjects } from "../hooks/useAdminProjects";
 import { useProjectEditor } from "../hooks/useProjectEditor";
 import { useProjectTransfer } from "../hooks/useProjectTransfer";
+import { updateProject } from "../services/projectService";
+import { getDisplayThumbnail, getDisplayTitle, resolveProjectId } from "../utils/projectManagement";
+import { showAdminToast } from "../utils/adminToast";
 import "../styles/admin-shared.css";
 import "../styles/about-management.css";
 
@@ -25,10 +29,34 @@ const AdminProjectManagementPage = () => {
   const editor = useProjectEditor({ fetchProjects, setError, setLoading });
   const transfer = useProjectTransfer({ onApplied: fetchProjects });
   const [tab, setTab] = useState("list");
+  const [coverTarget, setCoverTarget] = useState(null);
 
   const openJson = (project) => {
     setTab("json");
     if (project) transfer.loadOne(project.slug || project.id);
+  };
+
+  const handleSaveQuickCover = async ({ file, url, syncHero }) => {
+    if (!coverTarget) return;
+    const id = resolveProjectId(coverTarget);
+    if (!id) throw new Error("Proje kimliği bulunamadı.");
+    if (file) {
+      const fd = new FormData();
+      fd.append("image", file);
+      if (syncHero) fd.append("syncHero", "true");
+      await updateProject(id, fd);
+    } else {
+      await updateProject(id, {
+        imageUrl: url,
+        visuals: {
+          ...(coverTarget.visuals || {}),
+          thumbnailUrl: url,
+          ...(syncHero ? { heroImageUrl: url } : {}),
+        },
+      });
+    }
+    showAdminToast("Proje kapak görseli güncellendi.", { type: "success" });
+    await fetchProjects();
   };
 
   return (
@@ -76,9 +104,26 @@ const AdminProjectManagementPage = () => {
             />
           ) : null}
 
-          <ProjectsTable projects={projects} loading={loading} error={error} onEdit={editor.startEdit} onDelete={handleDelete} onJson={openJson} />
+          <ProjectsTable
+            projects={projects}
+            loading={loading}
+            error={error}
+            onEdit={editor.startEdit}
+            onDelete={handleDelete}
+            onJson={openJson}
+            onQuickCover={(p) => setCoverTarget(p)}
+          />
         </>
       )}
+
+      <QuickCoverModal
+        isOpen={Boolean(coverTarget)}
+        title={coverTarget ? getDisplayTitle(coverTarget) : ""}
+        currentUrl={coverTarget ? getDisplayThumbnail(coverTarget) : ""}
+        showSyncHero
+        onClose={() => setCoverTarget(null)}
+        onSave={handleSaveQuickCover}
+      />
     </div>
   );
 };

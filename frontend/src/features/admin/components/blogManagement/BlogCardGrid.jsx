@@ -1,10 +1,24 @@
 import { useRef, useEffect, useCallback } from "react";
-import { Pencil, Trash2, Eye, ExternalLink, Star, Copy, CheckCircle, XCircle, MoreHorizontal } from "lucide-react";
+import { Braces, CheckCircle, Copy, ExternalLink, Eye, ImagePlus, MoreHorizontal, Pencil, Star, Trash2, XCircle } from "lucide-react";
 import { PatternBackground } from "@shared";
 import { resolveBlogId, resolveThumbnailUrl, toTagsArray } from "../../utils/blogManagement";
 import "./BlogCard.css";
 
-const BlogCardGrid = ({ blogs, loading, hasMore, onLoadMore, onEdit, onDelete, onToggleStatus, onToggleFeatured, onPreview, onDuplicate, onCopySlug }) => {
+const BlogCardGrid = ({
+  blogs,
+  loading,
+  hasMore,
+  onLoadMore,
+  onEdit,
+  onJson,
+  onQuickCover,
+  onDelete,
+  onToggleStatus,
+  onToggleFeatured,
+  onPreview,
+  onDuplicate,
+  onCopySlug,
+}) => {
   const sentinelRef = useRef(null);
 
   const handleIntersect = useCallback((entries) => {
@@ -81,14 +95,34 @@ const BlogCardGrid = ({ blogs, loading, hasMore, onLoadMore, onEdit, onDelete, o
               )}
 
               <div className="blog-card__actions">
-                <button type="button" className="admin-btn-icon" title="Duzenle" onClick={() => onEdit(blog)}>
+                <button type="button" className="admin-btn-icon" title="Düzenle" onClick={() => onEdit(blog)}>
                   <Pencil size={14} />
                 </button>
+                {onQuickCover && (
+                  <button
+                    type="button"
+                    className="admin-btn-icon"
+                    title="Hızlı kapak görseli yükle / değiştir"
+                    onClick={() => onQuickCover(blog)}
+                  >
+                    <ImagePlus size={14} />
+                  </button>
+                )}
+                {onJson && (
+                  <button
+                    type="button"
+                    className="admin-btn-icon"
+                    title="JSON editörde aç"
+                    onClick={() => onJson(blog)}
+                  >
+                    <Braces size={14} />
+                  </button>
+                )}
                 <button type="button" className="admin-btn-icon" title="Slug kopyala" onClick={() => onCopySlug(blog)}>
                   <MoreHorizontal size={14} />
                 </button>
                 {blog.slug && (
-                  <a href={`/blog/${blog.slug}`} target="_blank" rel="noopener noreferrer" className="admin-btn-icon" title="Canli goruntule">
+                  <a href={`/blog/${blog.slug}`} target="_blank" rel="noopener noreferrer" className="admin-btn-icon" title="Canlı görüntüle">
                     <ExternalLink size={14} />
                   </a>
                 )}

@@ -1,4 +1,4 @@
-import { Braces, Pencil, Trash2, ExternalLink, Star } from "lucide-react";
+import { Braces, ExternalLink, ImagePlus, Pencil, Star, Trash2 } from "lucide-react";
 import { PatternBackground, LoadingSpinner } from "@shared";
 import { getDisplayThumbnail, getDisplayTitle, resolveProjectId } from "../../utils/projectManagement";
 import "./ProjectCard.css";
@@ -21,7 +21,7 @@ const resolveTags = (p) => {
   return [];
 };
 
-const ProjectsCardGrid = ({ projects, loading, error, onEdit, onDelete, onJson }) => {
+const ProjectsCardGrid = ({ projects, loading, error, onEdit, onDelete, onJson, onQuickCover }) => {
   return (
     <div className="admin-list-container">
       <h2>Mevcut Projeler</h2>
@@ -91,11 +91,21 @@ const ProjectsCardGrid = ({ projects, loading, error, onEdit, onDelete, onJson }
                         <button
                           type="button"
                           className="admin-btn-icon"
-                          title="Duzenle"
+                          title="Düzenle"
                           onClick={() => onEdit(project)}
                         >
                           <Pencil size={14} />
                         </button>
+                        {onQuickCover && (
+                          <button
+                            type="button"
+                            className="admin-btn-icon"
+                            title="Hızlı kapak görseli yükle / değiştir"
+                            onClick={() => onQuickCover(project)}
+                          >
+                            <ImagePlus size={14} />
+                          </button>
+                        )}
                         {onJson && (
                           <button
                             type="button"

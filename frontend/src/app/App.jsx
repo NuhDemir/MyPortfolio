@@ -24,6 +24,7 @@ import "../shared/design-system/reset.css";
 import "../shared/design-system/typography.css";
 import "../shared/design-system/components/Button.css";
 import { adminPath, ADMIN_BASE, LEGACY_ADMIN_BASES } from "../core/routing/adminPaths.js";
+import { AnalyticsTracker } from "../core/analytics/useAnalyticsTracker.js";
 
 const AdminRoutes = lazy(() => import("@features/admin").then((m) => ({ default: m.AdminRoutes })));
 const BlogListPage = lazy(() => import("@features/blog").then((m) => ({ default: m.BlogListPage })));
@@ -61,6 +62,7 @@ const AppLayout = () => {
   const isEditorial =
     isHome ||
     location.pathname === "/hakkimda" ||
+    location.pathname === "/iletisim" ||
     location.pathname === "/blog" || location.pathname.startsWith("/blog/") ||
     location.pathname === "/projects" || location.pathname.startsWith("/projects/") ||
     location.pathname === "/kaynaklar" || location.pathname.startsWith("/kaynaklar/");
@@ -146,6 +148,7 @@ const App = () => {
 
   return (
     <Router>
+      <AnalyticsTracker />
       <SoundCloudProvider>
         <AppBackground />
         <Routes>

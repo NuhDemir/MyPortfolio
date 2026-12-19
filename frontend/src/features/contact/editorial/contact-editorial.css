@@ -1,0 +1,696 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONTACT ("Posta Masası — Par Avion") — Editorial Airmail Dispatch Studio
+   Tactile physical counterpart to Discs (Home), Polaroids (Blog),
+   Press Pass (About), Device Frames (Projects), and Bookshelf (Resources).
+   --cx-accent / deep / soft cross-fade smoothly when the user picks a stamp.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@property --cx-accent { syntax: "<color>"; inherits: true; initial-value: #d95d39; }
+@property --cx-deep   { syntax: "<color>"; inherits: true; initial-value: #2c1610; }
+@property --cx-soft   { syntax: "<color>"; inherits: true; initial-value: #f7e5dc; }
+
+.cx {
+  --cx-ink: #131210;
+  --cx-paper: #efeae1;
+  --cx-card: #f8f4ec;
+  --cx-ink-2: color-mix(in oklab, var(--cx-ink) 60%, transparent);
+  --cx-line: color-mix(in oklab, var(--cx-ink) 20%, transparent);
+  --cx-line-strong: color-mix(in oklab, var(--cx-ink) 56%, transparent);
+  --cx-gutter: clamp(16px, 2.8vw, 46px);
+  --cx-nav: 72px;
+  --cx-measure: 1280px;
+  --ed-nav-ink: var(--cx-ink);
+  --ed-nav-ink-2: var(--cx-ink-2);
+  --ed-nav-paper: var(--cx-paper);
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  padding: calc(var(--cx-nav) + 18px) 0 120px;
+  color: var(--cx-ink);
+  font-family: var(--ed-sans);
+  overflow-x: clip;
+  transition: --cx-accent 0.85s var(--ed-ease), --cx-deep 0.85s var(--ed-ease), --cx-soft 0.85s var(--ed-ease);
+}
+.theme-dark .cx, .ds-dark .cx {
+  --cx-ink: #f2eee6;
+  --cx-paper: #0f0f11;
+  --cx-card: #17161a;
+  --cx-ink-2: color-mix(in oklab, var(--cx-ink) 62%, transparent);
+  --cx-line: color-mix(in oklab, var(--cx-ink) 16%, transparent);
+  --cx-line-strong: color-mix(in oklab, var(--cx-ink) 42%, transparent);
+}
+.cx ::selection { background: var(--cx-accent); color: #111; }
+.cx :focus-visible { outline: 2px solid var(--cx-accent); outline-offset: 3px; border-radius: 4px; }
+.cx .ed-eyebrow { color: var(--cx-ink-2); }
+.cx a { color: inherit; }
+.cx .sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+.cx-rule { display: block; height: 1px; background: var(--cx-ink); transform-origin: left center; }
+.cx .ed-line { padding-bottom: 0.3em; margin-bottom: -0.12em; }
+
+/* ── Ambience: Postal Meridian Paper ─────────────────────────────────────── */
+.cx-amb { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.cx-amb > * { position: absolute; inset: 0; }
+.cx-amb__paper {
+  background:
+    radial-gradient(100% 70% at 88% 0%, color-mix(in oklab, var(--cx-accent) 18%, transparent), transparent 62%),
+    radial-gradient(80% 60% at 6% 96%, color-mix(in oklab, var(--cx-accent) 11%, transparent), transparent 64%),
+    color-mix(in oklab, var(--cx-paper) 95%, var(--cx-accent));
+}
+.cx-amb__coords {
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--cx-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--cx-ink) 7%, transparent) 1px, transparent 1px),
+    radial-gradient(circle, color-mix(in oklab, var(--cx-accent) 34%, transparent) 1.5px, transparent 1.6px);
+  background-size: 140px 140px, 140px 140px, 140px 140px;
+  background-position: 0 0, 0 0, -1px -1px;
+  -webkit-mask: radial-gradient(82% 68% at 50% 35%, black, transparent 90%);
+  mask: radial-gradient(82% 68% at 50% 35%, black, transparent 90%);
+  opacity: 0.65;
+}
+.theme-dark .cx-amb__coords, .ds-dark .cx-amb__coords { opacity: 0.42; }
+.cx-amb__grain {
+  opacity: 0.085;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.theme-dark .cx-amb__grain, .ds-dark .cx-amb__grain { mix-blend-mode: screen; filter: invert(1); opacity: 0.045; }
+
+/* ── Shared Pill ─────────────────────────────────────────────────────────── */
+.cx-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cx-ink);
+  box-shadow: inset 0 0 0 1px var(--cx-line-strong);
+  font: 600 11.5px/1 var(--ed-sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.25s var(--ed-ease), color 0.25s, box-shadow 0.25s;
+}
+.cx-pill:hover { background: var(--cx-ink); color: var(--cx-paper); box-shadow: none; }
+.cx-pill.is-primary { background: var(--cx-accent); color: #fff; box-shadow: none; }
+.cx-pill.is-primary:hover { background: var(--cx-ink); color: var(--cx-paper); }
+
+/* ── Masthead ────────────────────────────────────────────────────────────── */
+.cx-mast { max-width: var(--cx-measure); margin: 0 auto; padding: 20px var(--cx-gutter) 8px; }
+.cx-mast__top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 12px; }
+.cx-mast__pulse {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 10.5px/1 var(--ed-sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cx-ink);
+}
+.cx-mast__pulse i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f9e6e;
+  box-shadow: 0 0 0 0 rgba(47, 158, 110, 0.55);
+  animation: cx-pulse 2.2s infinite;
+}
+.cx-mast__pulse i.is-limited { background: #d99a2b; }
+.cx-mast__pulse i.is-busy { background: #d9473a; animation: none; }
+@keyframes cx-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(47, 158, 110, 0.55); }
+  70% { box-shadow: 0 0 0 8px rgba(47, 158, 110, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(47, 158, 110, 0); }
+}
+
+.cx-mast__titlewrap { display: flex; justify-content: center; align-items: flex-start; padding: 1.4vw 0; }
+.cx-mast__title {
+  margin: 0;
+  font: 400 clamp(68px, 16vw, 250px)/0.82 var(--ed-serif);
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.cx-mast__code {
+  margin-left: 0.6vw;
+  font: italic 400 clamp(15px, 1.8vw, 28px)/1 var(--ed-serif);
+  letter-spacing: 0.04em;
+  color: var(--cx-accent);
+  white-space: nowrap;
+}
+
+.cx-mast__facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.cx-mast__facts > div { padding: 14px 10px 12px; border-right: 1px solid var(--cx-line); text-align: center; }
+.cx-mast__facts > div:last-child { border-right: 0; }
+.cx-mast__facts dd {
+  margin: 7px 0 0;
+  font: 400 clamp(17px, 1.8vw, 26px)/1.15 var(--ed-serif);
+  font-variant-numeric: tabular-nums;
+}
+.cx-clock { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.cx-clock small { font: 500 10.5px/1 var(--ed-sans); color: var(--cx-ink-2); letter-spacing: 0.04em; }
+.cx-mast__lede { max-width: 640px; margin: 22px auto 0; font-size: clamp(15.5px, 1.2vw, 18px); line-height: 1.58; text-align: center; color: var(--cx-ink-2); }
+
+/* ── 01 · Perforated Postage Stamp Component ────────────────────────────── */
+.cx-stamp {
+  position: relative;
+  display: inline-flex;
+  width: 64px;
+  height: 78px;
+  padding: 5px;
+  flex: none;
+  background: var(--cx-card);
+  color: var(--stamp-accent, var(--cx-accent));
+  /* Authentic scalloped postage perforation edge */
+  -webkit-mask:
+    radial-gradient(circle at 4px 0, transparent 2.4px, black 2.6px) top / 8px 50% repeat-x,
+    radial-gradient(circle at 4px 100%, transparent 2.4px, black 2.6px) bottom / 8px 50% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.2));
+}
+.cx-stamp--mounted {
+  width: 92px;
+  height: 112px;
+  padding: 6px;
+}
+.cx-stamp__inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 5px 5px 4px;
+  border: 1.5px solid var(--stamp-accent, var(--cx-accent));
+  background: color-mix(in oklab, var(--stamp-accent, var(--cx-accent)) 11%, var(--cx-card));
+}
+.cx-stamp__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font: 700 7px/1 var(--ed-mono);
+  letter-spacing: 0.08em;
+}
+.cx-stamp--mounted .cx-stamp__top { font-size: 8.5px; }
+.cx-stamp__art {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  padding: 2px;
+}
+.cx-stamp__art svg { width: 28px; height: 28px; }
+.cx-stamp--mounted .cx-stamp__art svg { width: 42px; height: 42px; }
+.cx-stamp__bot {
+  text-align: center;
+  font: 400 10px/1 var(--ed-serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-top: 1px solid color-mix(in oklab, var(--stamp-accent, var(--cx-accent)) 35%, transparent);
+  padding-top: 3px;
+}
+.cx-stamp--mounted .cx-stamp__bot { font-size: 12px; padding-top: 4px; }
+
+/* ── Stamp Tray ──────────────────────────────────────────────────────────── */
+.cx-tray { max-width: var(--cx-measure); margin: clamp(44px, 5.5vw, 76px) auto 0; padding: 0 var(--cx-gutter); }
+.cx-tray__head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 18px; }
+.cx-tray__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.cx-tray__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--cx-card) 68%, transparent);
+  box-shadow: inset 0 0 0 1px var(--cx-line);
+  color: var(--cx-ink);
+  text-align: left;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: box-shadow 0.3s var(--ed-ease), background 0.3s;
+}
+.cx-tray__item .cx-stamp { transform: rotate(var(--tilt, -1deg)); transition: transform 0.35s var(--ed-ease); }
+.cx-tray__item:hover { box-shadow: inset 0 0 0 1px var(--stamp-accent, var(--cx-accent)); }
+.cx-tray__item:hover .cx-stamp { transform: rotate(0deg) scale(1.05); }
+.cx-tray__item.is-on {
+  background: color-mix(in oklab, var(--stamp-accent, var(--cx-accent)) 10%, var(--cx-card));
+  box-shadow: inset 0 0 0 1.5px var(--stamp-accent, var(--cx-accent)), 0 18px 40px -24px color-mix(in oklab, var(--stamp-accent) 45%, black);
+}
+.cx-tray__item.is-on .cx-stamp { transform: rotate(0deg) scale(1.04); }
+.cx-tray__copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cx-tray__code { font: 600 10px/1 var(--ed-mono); letter-spacing: 0.12em; color: var(--stamp-accent, var(--cx-accent)); }
+.cx-tray__copy strong { font: 400 22px/1.05 var(--ed-serif); letter-spacing: -0.01em; }
+.cx-tray__copy small { font-size: 12.5px; line-height: 1.4; color: var(--cx-ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ── 02 · Physical Two-Sided Airmail Postcard ────────────────────────────── */
+.cx-desk { max-width: var(--cx-measure); margin: clamp(34px, 4.5vw, 56px) auto 0; padding: 0 var(--cx-gutter); }
+.cx-desk__head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 16px; }
+
+.cx-card {
+  position: relative;
+  border-radius: 16px;
+  background: var(--cx-card);
+  box-shadow:
+    inset 0 0 0 1px var(--cx-line),
+    0 34px 90px -42px rgba(0, 0, 0, 0.42),
+    0 4px 14px -4px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  transition: transform 0.5s var(--ed-ease), box-shadow 0.4s;
+}
+.cx-card.is-sealing { pointer-events: none; filter: saturate(1.05); }
+
+/* Refined thin airmail stripe along top edge */
+.cx-card__airmail {
+  display: block;
+  height: 5px;
+  width: 100%;
+  background: repeating-linear-gradient(
+    -52deg,
+    var(--cx-accent) 0 14px,
+    transparent 14px 22px,
+    color-mix(in oklab, var(--cx-ink) 42%, transparent) 22px 36px,
+    transparent 36px 44px
+  );
+  opacity: 0.72;
+}
+
+.cx-card__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+}
+
+/* Left Side: Lined Letter Writing Area */
+.cx-card__letter {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(24px, 3.6vw, 48px);
+  border-right: 1px solid var(--cx-line);
+}
+.cx-card__salutation {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--cx-line);
+}
+.cx-card__dear { font: italic 400 clamp(28px, 3vw, 40px)/1 var(--ed-serif); color: var(--cx-ink); }
+.cx-card__date { font: 600 10.5px/1 var(--ed-mono); letter-spacing: 0.14em; color: var(--cx-ink-2); }
+
+.cx-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+.cx-prompts__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 10px/1 var(--ed-sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cx-ink-2);
+  margin-right: 4px;
+}
+.cx-prompt-chip {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--cx-accent) 10%, transparent);
+  color: var(--cx-ink);
+  font: 500 12px/1.2 var(--ed-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.cx-prompt-chip:hover { background: var(--cx-accent); color: #fff; }
+
+/* Ruled stationery lines aligned with textarea line-height (34px) */
+.cx-letter-field { display: block; flex: 1; margin-top: 16px; }
+.cx-letter-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 272px;
+  padding: 0 2px;
+  border: 0;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 33px,
+      color-mix(in oklab, var(--cx-ink) 13%, transparent) 33px 34px
+    );
+  color: var(--cx-ink);
+  font: 400 16.5px/34px var(--ed-sans);
+  resize: vertical;
+  outline: none;
+}
+.cx-letter-field textarea::placeholder { color: var(--cx-ink-2); font-style: italic; opacity: 0.72; }
+
+.cx-letter-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 24px;
+  margin-top: 10px;
+}
+.cx-wordcount { font: 600 10.5px/1 var(--ed-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cx-ink-2); }
+.cx-field-err { font: 600 12px/1.3 var(--ed-sans); color: #dc2626; }
+.theme-dark .cx-field-err, .ds-dark .cx-field-err { color: #f87171; }
+
+/* Right Side: Postage Corner + Lined Address Form + Handwritten Signature */
+.cx-card__address {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(24px, 3.6vw, 48px);
+  background: color-mix(in oklab, var(--cx-ink) 1.8%, transparent);
+}
+.cx-card__postal-corner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 118px;
+  margin-bottom: 20px;
+}
+.cx-card__stamp-slot { position: relative; z-index: 2; }
+
+/* Circular wavy ink Postmark */
+.cx-postmark {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: color-mix(in oklab, var(--cx-ink) 52%, transparent);
+  margin-right: -24px;
+  z-index: 3;
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+.cx-postmark__waves { width: 76px; height: 34px; opacity: 0.65; }
+.cx-postmark__ring {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 78px;
+  height: 78px;
+  margin-left: -12px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px color-mix(in oklab, currentColor 55%, transparent);
+  text-align: center;
+}
+.cx-postmark__ring b { font: 700 8px/1 var(--ed-mono); letter-spacing: 0.14em; }
+.cx-postmark__ring i { font: 600 8px/1 var(--ed-mono); font-style: normal; opacity: 0.85; }
+.cx-postmark__ring span { font: 600 6.5px/1 var(--ed-sans); letter-spacing: 0.18em; opacity: 0.72; }
+
+/* Lined address inputs */
+.cx-lines { display: flex; flex-direction: column; gap: 18px; }
+.cx-line-field { display: flex; flex-direction: column; gap: 6px; }
+.cx-line-field > span {
+  font: 600 10px/1 var(--ed-sans);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--cx-ink-2);
+}
+.cx-line-field input {
+  width: 100%;
+  padding: 6px 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--cx-line-strong);
+  background: transparent;
+  color: var(--cx-ink);
+  font: 400 17px/1.3 var(--ed-sans);
+  outline: none;
+  transition: border-color 0.25s;
+}
+.cx-line-field input::placeholder { color: var(--cx-ink-2); opacity: 0.6; }
+.cx-line-field input:focus { border-bottom-color: var(--cx-accent); box-shadow: 0 1px 0 var(--cx-accent); }
+.cx-line-field.has-err input { border-bottom-color: #dc2626; }
+.cx-line-field em { font: 600 11.5px/1.2 var(--ed-sans); font-style: normal; color: #dc2626; }
+.theme-dark .cx-line-field em, .ds-dark .cx-line-field em { color: #f87171; }
+
+.cx-ctx-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.cx-ctx-chip {
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--cx-line-strong);
+  color: var(--cx-ink);
+  font: 500 12px/1 var(--ed-sans);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.cx-ctx-chip:hover { box-shadow: inset 0 0 0 1px var(--cx-accent); }
+.cx-ctx-chip.is-on { background: var(--cx-accent); color: #fff; box-shadow: none; }
+
+/* Live Caveat Handwritten Signature */
+.cx-signature {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--cx-line);
+}
+.cx-signature__label { font: 600 9.5px/1 var(--ed-mono); letter-spacing: 0.2em; color: var(--cx-ink-2); }
+.cx-signature__hand {
+  font: 500 clamp(24px, 2.4vw, 32px)/1 "Caveat", cursive;
+  color: var(--cx-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Postcard Footer & Wax Seal Dispatch Button */
+.cx-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px clamp(24px, 3.6vw, 48px);
+  border-top: 1px solid var(--cx-line);
+  background: color-mix(in oklab, var(--cx-ink) 3%, transparent);
+}
+
+.cx-seal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 22px 8px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cx-ink);
+  color: var(--cx-paper);
+  cursor: pointer;
+  box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.45);
+  transition: background 0.3s var(--ed-ease), color 0.3s, box-shadow 0.3s;
+}
+.cx-seal-btn:hover:not(:disabled) {
+  background: var(--cx-accent);
+  color: #fff;
+  box-shadow: 0 20px 44px -14px color-mix(in oklab, var(--cx-accent) 60%, black);
+}
+.cx-seal-btn:disabled { opacity: 0.78; cursor: wait; }
+
+/* Sculpted Wax Seal Disc */
+.cx-wax {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.34), transparent 55%),
+    var(--cx-accent);
+  box-shadow:
+    inset 0 0 0 3px color-mix(in oklab, var(--cx-accent) 70%, black),
+    inset 0 2px 4px rgba(255, 255, 255, 0.3),
+    0 3px 8px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: italic 400 17px/1 var(--ed-serif);
+  letter-spacing: 0.02em;
+  transition: transform 0.35s var(--ed-ease);
+}
+.cx-seal-btn:hover .cx-wax { transform: rotate(-10deg) scale(1.06); background: #141312; }
+.cx-seal-btn.is-sealing .cx-wax { animation: cx-wax-press 0.7s ease-in-out infinite alternate; }
+@keyframes cx-wax-press { to { transform: scale(0.88) rotate(-14deg); } }
+
+.cx-seal-btn__text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.cx-seal-btn__text b { font: 600 12px/1 var(--ed-sans); letter-spacing: 0.16em; text-transform: uppercase; }
+.cx-seal-btn__text small { font: 500 10px/1 var(--ed-mono); opacity: 0.72; }
+.cx-seal-btn__ico { opacity: 0.85; transition: transform 0.3s var(--ed-ease); }
+.cx-seal-btn:hover .cx-seal-btn__ico { transform: translate(3px, -2px); }
+
+/* ── Dispatch Receipt (Post-submit Confirmation) ─────────────────────────── */
+.cx-receipt {
+  padding: clamp(28px, 4.5vw, 56px);
+  border-radius: 16px;
+  background: var(--cx-card);
+  box-shadow: inset 0 0 0 1px var(--cx-line-strong), 0 34px 90px -42px rgba(0, 0, 0, 0.42);
+}
+.cx-receipt__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.cx-receipt__ref { margin: 6px 0 0; font: 600 16px/1 var(--ed-mono); color: var(--cx-accent); letter-spacing: 0.12em; }
+.cx-receipt__stamp {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 2.5px double var(--cx-accent);
+  color: var(--cx-accent);
+  text-align: center;
+}
+.cx-receipt__stamp span { font: 400 20px/1 var(--ed-serif); letter-spacing: 0.06em; }
+.cx-receipt__stamp small { font: 700 9px/1 var(--ed-sans); letter-spacing: 0.2em; }
+.cx-receipt__title { margin: 18px 0 10px; font: 400 clamp(34px, 4.6vw, 68px)/0.96 var(--ed-serif); letter-spacing: -0.025em; }
+.cx-receipt__lede { margin: 0; max-width: 58ch; font-size: 16px; line-height: 1.6; color: var(--cx-ink-2); }
+.cx-receipt__meta {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0 0;
+  padding: 20px 0;
+  border-block: 1px dashed var(--cx-line-strong);
+}
+.cx-receipt__meta > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.cx-receipt__meta dt { font: 600 10px/1.4 var(--ed-sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--cx-ink-2); }
+.cx-receipt__meta dd { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; }
+.cx-receipt__actions { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ── 03 · Giant Direct Email Strip ───────────────────────────────────────── */
+.cx-direct { max-width: var(--cx-measure); margin: clamp(78px, 9vw, 140px) auto 0; padding: 0 var(--cx-gutter); }
+.cx-direct__head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 16px; }
+.cx-direct__email {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  width: 100%;
+  margin: 22px 0 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cx-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.cx-direct__email > span {
+  font: 400 clamp(30px, 6.2vw, 96px)/0.96 var(--ed-serif);
+  letter-spacing: -0.03em;
+  word-break: break-all;
+  transition: color 0.3s var(--ed-ease);
+}
+.cx-direct__email:hover > span { color: var(--cx-accent); font-style: italic; }
+.cx-direct__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--cx-line-strong);
+  font: 600 11px/1 var(--ed-sans);
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+}
+.cx-direct__email:hover .cx-direct__badge,
+.cx-direct__badge.is-on { background: var(--cx-accent); color: #fff; box-shadow: none; }
+.cx-direct__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ── 04–05 · Social Directory + Working Notes ────────────────────────────── */
+.cx-lower {
+  max-width: var(--cx-measure);
+  margin: clamp(68px, 8vw, 120px) auto 0;
+  padding: 0 var(--cx-gutter);
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(40px, 6vw, 96px);
+  align-items: start;
+}
+
+.cx-social-list { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--cx-ink); }
+.cx-social-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto 28px;
+  align-items: baseline;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--cx-line);
+  text-decoration: none;
+  transition: padding 0.4s var(--ed-ease);
+}
+.cx-social-row:hover { padding-left: 10px; }
+.cx-social-row__num { font: italic 400 18px/1 var(--ed-serif); color: var(--cx-ink-2); font-variant-numeric: tabular-nums; }
+.cx-social-row__name { font: 400 clamp(26px, 2.8vw, 40px)/1 var(--ed-serif); letter-spacing: -0.02em; transition: color 0.25s; }
+.cx-social-row:hover .cx-social-row__name { color: var(--cx-accent); font-style: italic; }
+.cx-social-row__hint { font-size: 13.5px; color: var(--cx-ink-2); }
+.cx-social-row__arrow { font-size: 20px; text-align: right; transition: transform 0.35s var(--ed-ease), color 0.25s; }
+.cx-social-row:hover .cx-social-row__arrow { transform: translate(4px, -4px); color: var(--cx-accent); }
+
+.cx-notes__list { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--cx-ink); }
+.cx-notes__list li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--cx-line);
+}
+.cx-notes__num { font: italic 400 18px/1.3 var(--ed-serif); color: var(--cx-accent); font-variant-numeric: tabular-nums; }
+.cx-notes__list h3 { margin: 0 0 6px; font: 400 clamp(22px, 2vw, 28px)/1.1 var(--ed-serif); }
+.cx-notes__list p { margin: 0; font-size: 14.5px; line-height: 1.62; color: var(--cx-ink-2); }
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 1060px) {
+  .cx-tray__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-card__grid { grid-template-columns: 1fr; }
+  .cx-card__letter { border-right: 0; border-bottom: 1px solid var(--cx-line); }
+  .cx-lower { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .cx-mast__top { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .cx-mast__facts { grid-template-columns: repeat(2, 1fr); }
+  .cx-mast__facts > div:nth-child(2) { border-right: 0; }
+  .cx-mast__facts > div:nth-child(-n + 2) { border-bottom: 1px solid var(--cx-line); }
+  .cx-tray__head .ed-eyebrow:last-child,
+  .cx-desk__head .ed-eyebrow:last-child,
+  .cx-direct__head .ed-eyebrow:last-child { display: none; }
+  .cx-tray__grid { grid-template-columns: 1fr; }
+  .cx-card__postal-corner { justify-content: space-between; min-height: 96px; }
+  .cx-postmark { margin-right: 0; }
+  .cx-card__footer { flex-direction: column; align-items: stretch; }
+  .cx-seal-btn { justify-content: center; }
+  .cx-receipt__top { flex-direction: column; }
+  .cx-receipt__meta > div { grid-template-columns: 1fr; gap: 4px; }
+  .cx-social-row { grid-template-columns: 32px minmax(0, 1fr) 24px; }
+  .cx-social-row__hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-mast__pulse i, .cx-seal-btn.is-sealing .cx-wax { animation: none; }
+  .cx-tray__item .cx-stamp, .cx-social-row, .cx-wax { transition: none; }
+}

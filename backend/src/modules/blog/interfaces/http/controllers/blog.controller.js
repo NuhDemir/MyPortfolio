@@ -59,8 +59,20 @@ export const createBlogController = (dependencies) => {
       ...req.body,
     };
 
-    if (req.file) {
+    if (req.file?.path) {
       payload.thumbnail = req.file.path;
+    } else if (req.body.thumbnailUrl !== undefined) {
+      payload.thumbnail = req.body.thumbnailUrl;
+    }
+
+    if (dependencies.blogTransferService && dependencies.blogRepository) {
+      const prev = await dependencies.blogRepository.findById(req.params.id);
+      if (prev) {
+        await dependencies.blogTransferService.recordRevision(prev, {
+          reason: "update",
+          actorId: req.user?.id ?? req.user?._id?.toString?.() ?? null,
+        });
+      }
     }
 
     const blog = await updateBlogUseCase(req.params.id, payload, dependencies);
@@ -68,6 +80,16 @@ export const createBlogController = (dependencies) => {
   });
 
   const remove = asyncHandler(async (req, res) => {
+    if (dependencies.blogTransferService && dependencies.blogRepository) {
+      const prev = await dependencies.blogRepository.findById(req.params.id);
+      if (prev) {
+        await dependencies.blogTransferService.recordRevision(prev, {
+          reason: "delete",
+          actorId: req.user?.id ?? req.user?._id?.toString?.() ?? null,
+        });
+      }
+    }
+
     const result = await deleteBlogUseCase(req.params.id, dependencies);
     res.json(result);
   });

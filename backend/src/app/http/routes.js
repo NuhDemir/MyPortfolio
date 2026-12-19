@@ -5,6 +5,7 @@ import initCommentModule from "../../modules/comment/comment.module.js";
 import initAboutModule from "../../modules/about/about.module.js";
 import initResourceModule from "../../modules/resources/resources.module.js";
 import initNewsletterModule from "../../modules/newsletter/newsletter.module.js";
+import initAnalyticsModule from "../../modules/analytics/analytics.module.js";
 import { createAdminDashboardRouter } from "./routes/admin-dashboard.routes.js";
 
 const modules = {
@@ -15,6 +16,7 @@ const modules = {
   about: null,
   resource: null,
   newsletter: null,
+  analytics: null,
 };
 
 export const registerRoutes = (app) => {
@@ -34,6 +36,7 @@ export const registerRoutes = (app) => {
   modules.about = initAboutModule({ authModule: modules.auth });
   modules.resource = initResourceModule({ authModule: modules.auth });
   modules.newsletter = initNewsletterModule();
+  modules.analytics = initAnalyticsModule({ authModule: modules.auth });
   
   const adminDashboardRouter = createAdminDashboardRouter({
     middleware: modules.auth.middleware,
@@ -48,6 +51,7 @@ export const registerRoutes = (app) => {
   app.use("/api/about", modules.about.router);
   app.use("/api/resources", modules.resource.router);
   app.use("/api/newsletter", modules.newsletter.router);
+  app.use("/api/analytics", modules.analytics.router);
   app.use("/api/admin/dashboard", adminDashboardRouter);
 };
 

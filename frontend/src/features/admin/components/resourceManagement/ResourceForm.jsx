@@ -244,237 +244,276 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
   };
 
   return (
-    <div className="admin-form-container">
+    <div className="admin-form-container res-form">
       <div className="admin-form-header">
-        <button type="button" className="admin-btn-icon" onClick={onCancel} title="Geri don">
+        <button type="button" className="admin-btn-icon" onClick={onCancel} title="Geri dön">
           <ArrowLeft size={18} />
         </button>
-        <h2>{editData ? "Kaynagi Duzenle" : "Yeni Kaynak Ekle"}</h2>
+        <h2>{editData ? "Kaynağı Düzenle" : "Yeni Kaynak Ekle"}</h2>
       </div>
+
       <form className="admin-form" onSubmit={handleSubmit}>
-        <div className="form-grid">
-          <div className="form-group">
-            <label>Baslik *</label>
-            <input type="text" value={form.title} onChange={handleChange("title")} required />
+        {/* 1. Temel Kimlik */}
+        <fieldset className="res-form__section">
+          <legend>1 · Temel Bilgiler</legend>
+          <div className="form-grid">
+            <div className="form-group">
+              <label>Başlık *</label>
+              <input type="text" value={form.title} onChange={handleChange("title")} required />
+            </div>
+            <div className="form-group">
+              <label>URL *</label>
+              <input type="url" value={form.url} onChange={handleChange("url")} required placeholder="https://" />
+            </div>
+            <div className="form-group">
+              <label>Tür</label>
+              <select value={form.type} onChange={handleChange("type")}>
+                {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Yazar / Üretici</label>
+              <input type="text" value={form.author} onChange={handleChange("author")} placeholder="Örn: Martin Kleppmann" />
+            </div>
+            <div className="form-group">
+              <label>Dil</label>
+              <select value={form.language} onChange={handleChange("language")}>
+                {LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Seviye</label>
+              <select value={form.difficulty} onChange={handleChange("difficulty")}>
+                {DIFFICULTIES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Puan ({form.rating || 0} / 5)</label>
+              <div className="res-form__stars" role="radiogroup" aria-label="Kaynak puanı">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`res-form__star ${Number(form.rating) >= n ? "is-on" : ""}`}
+                    onClick={() => setForm((prev) => ({ ...prev, rating: Number(prev.rating) === n ? 0 : n }))}
+                    aria-label={`${n} yıldız`}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="form-group">
+              <label>Etiketler (virgülle ayırın)</label>
+              <input type="text" value={form.tags} onChange={handleChange("tags")} placeholder="mimari, react, backend" />
+            </div>
+            <div className="form-group form-group--full">
+              <label>Kısa Açıklama</label>
+              <textarea rows="2" value={form.description} onChange={handleChange("description")} placeholder="Kaynağın ne anlattığını 1-2 cümleyle özetle..." />
+            </div>
           </div>
-          <div className="form-group">
-            <label>URL *</label>
-            <input type="url" value={form.url} onChange={handleChange("url")} required placeholder="https://" />
-          </div>
-          <div className="form-group">
-            <label>Tur</label>
-            <select value={form.type} onChange={handleChange("type")}>
-              {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Yazar / Kaynak</label>
-            <input type="text" value={form.author} onChange={handleChange("author")} />
-          </div>
-          <div className="form-group">
-            <label>Dil</label>
-            <select value={form.language} onChange={handleChange("language")}>
-              {LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Zorluk</label>
-            <select value={form.difficulty} onChange={handleChange("difficulty")}>
-              {DIFFICULTIES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Puan (0-5)</label>
-            <input type="number" min="0" max="5" step="1" value={form.rating} onChange={handleChange("rating")} />
-          </div>
-          <div className="form-group">
-            <label>Etiketler (virgulle ayirin)</label>
-            <input type="text" value={form.tags} onChange={handleChange("tags")} placeholder="react, frontend" />
-          </div>
-          <div className="form-group form-group--full">
-            <label>Açıklama</label>
-            <textarea rows="3" value={form.description} onChange={handleChange("description")} />
-          </div>
-          <div className="form-group form-group--full">
-            <label>Neden Öneriyorum? (Kısa Küratör Gerekçesi)</label>
-            <textarea rows="2" value={form.whyRecommend} onChange={handleChange("whyRecommend")} placeholder="Bu kaynağı rafıma alma nedenim..." />
-          </div>
+        </fieldset>
 
-          <div className="form-group">
-            <label>Okuma / İnceleme Durumu</label>
-            <select value={form.curationStatus} onChange={handleChange("curationStatus")}>
-              {CURATION_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
+        {/* 2. Kürasyon & Kütüphane Meta */}
+        <fieldset className="res-form__section">
+          <legend>2 · Kürasyon & Kütüphane Bilgileri</legend>
+          <div className="form-grid">
+            <div className="form-group form-group--full">
+              <label>Neden Öneriyorum? (Katalog Fişi ve Detay Sayfası Vurgusu)</label>
+              <textarea rows="2" value={form.whyRecommend} onChange={handleChange("whyRecommend")} placeholder="Bu kaynağı rafıma alma nedenim ve bana kattığı bakış açısı..." />
+            </div>
+            <div className="form-group">
+              <label>Okuma / İnceleme Durumu</label>
+              <select value={form.curationStatus} onChange={handleChange("curationStatus")}>
+                {CURATION_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Erişim / Ücret Modeli</label>
+              <select value={form.priceModel} onChange={handleChange("priceModel")}>
+                {PRICE_MODELS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Koleksiyon / Patika</label>
+              <input type="text" value={form.collection} onChange={handleChange("collection")} placeholder="Örn: Mimari Temeller" />
+            </div>
+            <div className="form-group">
+              <label>Tahmini Süre</label>
+              <input type="text" value={form.estimatedTime} onChange={handleChange("estimatedTime")} placeholder="Örn: ~14 saat, 45 dk, Sürekli referans" />
+            </div>
+            <div className="form-group">
+              <label>Yayın Yılı</label>
+              <input type="number" min="1950" max="2035" value={form.releaseYear} onChange={handleChange("releaseYear")} placeholder="2024" />
+            </div>
           </div>
-          <div className="form-group">
-            <label>Erişim / Ücret Modeli</label>
-            <select value={form.priceModel} onChange={handleChange("priceModel")}>
-              {PRICE_MODELS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Koleksiyon / Patika</label>
-            <input type="text" value={form.collection} onChange={handleChange("collection")} placeholder="Örn: Mimari Temeller" />
-          </div>
-          <div className="form-group">
-            <label>Tahmini Süre</label>
-            <input type="text" value={form.estimatedTime} onChange={handleChange("estimatedTime")} placeholder="Örn: ~10 saat, 45 dk, Sürekli referans" />
-          </div>
-          <div className="form-group">
-            <label>Yayın Yılı</label>
-            <input type="number" min="1950" max="2035" value={form.releaseYear} onChange={handleChange("releaseYear")} placeholder="2024" />
-          </div>
+        </fieldset>
 
-          <div className="form-group form-group--full">
-            <label>Öne Çıkan Çıkarımlar (her satır 1 madde)</label>
-            <textarea rows="3" value={form.keyTakeawaysText} onChange={handleChange("keyTakeawaysText")} placeholder="Her satıra bir temel ders yazın..." />
+        {/* 3. Çıkarımlar & Kime Göre */}
+        <fieldset className="res-form__section">
+          <legend>3 · Çıkarımlar & Hedef Kitle</legend>
+          <div className="form-grid">
+            <div className="form-group form-group--full">
+              <label>Aklımda Kalan Çıkarımlar (her satır 1 madde)</label>
+              <textarea rows="3" value={form.keyTakeawaysText} onChange={handleChange("keyTakeawaysText")} placeholder="Her satıra bir temel ders yaz..." />
+            </div>
+            <div className="form-group">
+              <label>Tam Sana Göre, Eğer… (her satır 1 madde)</label>
+              <textarea rows="3" value={form.idealForText} onChange={handleChange("idealForText")} placeholder="Örn: Dağıtık sistem tasarlayan backend geliştiriciler" />
+            </div>
+            <div className="form-group">
+              <label>Atlayabilirsin, Eğer… (her satır 1 madde)</label>
+              <textarea rows="3" value={form.skipIfText} onChange={handleChange("skipIfText")} placeholder="Örn: Hızlı başlangıç tutorial'ı arayanlar" />
+            </div>
           </div>
-          <div className="form-group">
-            <label>Kime Göre? (her satır 1 madde)</label>
-            <textarea rows="3" value={form.idealForText} onChange={handleChange("idealForText")} placeholder="Örn: Dağıtık sistem tasarlayan backend geliştiriciler" />
-          </div>
-          <div className="form-group">
-            <label>Kime Göre Değil? (her satır 1 madde)</label>
-            <textarea rows="3" value={form.skipIfText} onChange={handleChange("skipIfText")} placeholder="Örn: Hızlı başlangıç arayan yeni başlayanlar" />
-          </div>
+        </fieldset>
 
-          <div className="form-group form-group--full">
-            <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span>Altını Çizdiğim Alıntılar</span>
-              <button type="button" className="admin-btn admin-btn--cancel" onClick={addQuote} style={{ padding: "4px 10px", fontSize: 12 }}>
-                <Plus size={14} /> Alıntı Ekle
-              </button>
-            </label>
-            {quotes.map((q, i) => (
-              <div key={i} style={{ display: "grid", gap: 8, padding: 10, border: "1px solid rgba(128,128,128,0.25)", borderRadius: 8, marginTop: 8 }}>
-                <textarea rows="2" value={q.text} onChange={(e) => updateQuote(i, "text", e.target.value)} placeholder="Alıntı metni..." />
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8 }}>
-                  <input type="text" value={q.locator} onChange={(e) => updateQuote(i, "locator", e.target.value)} placeholder="Sayfa / Dakika (ör. Bölüm 3 · s. 84)" />
-                  <input type="text" value={q.note} onChange={(e) => updateQuote(i, "note", e.target.value)} placeholder="Kısa kenar notu (opsiyonel)" />
-                  <button type="button" className="admin-btn-icon" onClick={() => removeQuote(i)} aria-label="Alıntıyı sil">
+        {/* 4. Alıntılar & Ek Bağlantılar & Notlar */}
+        <fieldset className="res-form__section">
+          <legend>4 · Alıntılar, Ek Bağlantılar & Detaylı Notlar</legend>
+          <div className="form-grid">
+            <div className="form-group form-group--full">
+              <div className="res-form__repeat-head">
+                <label>Altını Çizdiğim Alıntılar</label>
+                <button type="button" className="admin-btn admin-btn--secondary" onClick={addQuote}>
+                  <Plus size={14} /> Alıntı Ekle
+                </button>
+              </div>
+              {quotes.map((q, i) => (
+                <div key={i} className="res-form__repeat-card">
+                  <textarea rows="2" value={q.text} onChange={(e) => updateQuote(i, "text", e.target.value)} placeholder="Alıntı metni..." />
+                  <div className="res-form__repeat-row">
+                    <input type="text" value={q.locator} onChange={(e) => updateQuote(i, "locator", e.target.value)} placeholder="Bölüm / Sayfa / Dakika (ör. Bölüm 3 · s. 84)" />
+                    <input type="text" value={q.note} onChange={(e) => updateQuote(i, "note", e.target.value)} placeholder="Kısa kenar notu (opsiyonel)" />
+                    <button type="button" className="admin-btn-icon admin-btn-icon--danger" onClick={() => removeQuote(i)} aria-label="Alıntıyı sil">
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="form-group form-group--full">
+              <div className="res-form__repeat-head">
+                <label>Ek Bağlantılar (GitHub, Özet, Çeviri vb.)</label>
+                <button type="button" className="admin-btn admin-btn--secondary" onClick={addLink}>
+                  <Plus size={14} /> Link Ekle
+                </button>
+              </div>
+              {links.map((l, i) => (
+                <div key={i} className="res-form__repeat-row">
+                  <input type="text" value={l.label} onChange={(e) => updateLink(i, "label", e.target.value)} placeholder="Etiket (ör. GitHub)" />
+                  <input type="url" value={l.url} onChange={(e) => updateLink(i, "url", e.target.value)} placeholder="https://..." />
+                  <button type="button" className="admin-btn-icon admin-btn-icon--danger" onClick={() => removeLink(i)} aria-label="Linki sil">
                     <Trash2 size={15} />
                   </button>
                 </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="form-group form-group--full">
-            <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span>Ek Bağlantılar (GitHub, Çeviri, Özet vb.)</span>
-              <button type="button" className="admin-btn admin-btn--cancel" onClick={addLink} style={{ padding: "4px 10px", fontSize: 12 }}>
-                <Plus size={14} /> Link Ekle
-              </button>
-            </label>
-            {links.map((l, i) => (
-              <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 2fr auto", gap: 8, marginTop: 8 }}>
-                <input type="text" value={l.label} onChange={(e) => updateLink(i, "label", e.target.value)} placeholder="Etiket (ör. GitHub)" />
-                <input type="url" value={l.url} onChange={(e) => updateLink(i, "url", e.target.value)} placeholder="https://..." />
-                <button type="button" className="admin-btn-icon" onClick={() => removeLink(i)} aria-label="Linki sil">
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div className="form-group form-group--full">
-            <label>Kişisel Notlar (Markdown destekli)</label>
-            <textarea rows="4" value={form.notes} onChange={handleChange("notes")} />
-          </div>
-
-          <div className="form-group form-group--full">
-            <label>Kapak Gorseli</label>
-
-            {coverPreview && (
-              <div className="res-cover-preview">
-                <img src={coverPreview} alt="Onizleme" />
-                <button type="button" className="res-cover-clear" onClick={clearCover} aria-label="Gorseli kaldir">
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-
-            <div className="res-cover-mode-tabs">
-              <button
-                type="button"
-                className={`res-cover-mode-btn ${coverMode === "url" ? "res-cover-mode-btn--active" : ""}`}
-                onClick={() => switchCoverMode("url")}
-              >
-                <Link2 size={14} /> URL
-              </button>
-              <button
-                type="button"
-                className={`res-cover-mode-btn ${coverMode === "file" ? "res-cover-mode-btn--active" : ""}`}
-                onClick={() => switchCoverMode("file")}
-              >
-                <Upload size={14} /> Dosya Yukle
-              </button>
+              ))}
             </div>
 
-            {coverMode === "url" ? (
-              <input
-                type="url"
-                value={coverUrl}
-                onChange={handleCoverUrlChange}
-                placeholder="https://example.com/image.jpg"
-                className="res-cover-url-input"
-              />
-            ) : (
-              <div className="form-file-field">
-                <ImageIcon size={16} />
-                <input type="file" accept="image/*" onChange={handleCoverFileChange} />
-                {coverFile && <span className="res-cover-file-name">{coverFile.name}</span>}
-              </div>
-            )}
-          </div>
-
-          <div className="form-group">
-            <label>Gorsel Boyutlandirma</label>
-            <div className="res-cover-mode-tabs">
-              <button
-                type="button"
-                className={`res-cover-mode-btn ${form.coverImageFit === "cover" ? "res-cover-mode-btn--active" : ""}`}
-                onClick={() => setForm((prev) => ({ ...prev, coverImageFit: "cover" }))}
-              >
-                Kapla
-              </button>
-              <button
-                type="button"
-                className={`res-cover-mode-btn ${form.coverImageFit === "contain" ? "res-cover-mode-btn--active" : ""}`}
-                onClick={() => setForm((prev) => ({ ...prev, coverImageFit: "contain" }))}
-              >
-                Sigdir
-              </button>
-              <button
-                type="button"
-                className={`res-cover-mode-btn ${form.coverImageFit === "auto" ? "res-cover-mode-btn--active" : ""}`}
-                onClick={() => setForm((prev) => ({ ...prev, coverImageFit: "auto" }))}
-              >
-                Orjinal
-              </button>
+            <div className="form-group form-group--full">
+              <label>Kişisel İnceleme Notları (Markdown destekli)</label>
+              <textarea rows="4" value={form.notes} onChange={handleChange("notes")} placeholder="Markdown destekli uzun inceleme notların..." />
             </div>
           </div>
+        </fieldset>
 
-          <div className="form-group form-group--checkbox">
-            <label>
-              <input type="checkbox" checked={form.isActive} onChange={handleChange("isActive")} />
-              Aktif
-            </label>
+        {/* 5. Kapak & Yayın Ayarları */}
+        <fieldset className="res-form__section">
+          <legend>5 · Kapak Görseli & Yayın Ayarları</legend>
+          <div className="form-grid">
+            <div className="form-group form-group--full">
+              <label>Kapak Görseli</label>
+
+              {coverPreview && (
+                <div className="res-cover-preview">
+                  <img src={coverPreview} alt="Önizleme" />
+                  <button type="button" className="res-cover-clear" onClick={clearCover} aria-label="Görseli kaldır">
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
+              <div className="res-cover-mode-tabs">
+                <button
+                  type="button"
+                  className={`res-cover-mode-btn ${coverMode === "url" ? "res-cover-mode-btn--active" : ""}`}
+                  onClick={() => switchCoverMode("url")}
+                >
+                  <Link2 size={14} /> URL
+                </button>
+                <button
+                  type="button"
+                  className={`res-cover-mode-btn ${coverMode === "file" ? "res-cover-mode-btn--active" : ""}`}
+                  onClick={() => switchCoverMode("file")}
+                >
+                  <Upload size={14} /> Dosya Yükle
+                </button>
+              </div>
+
+              {coverMode === "url" ? (
+                <input
+                  type="url"
+                  value={coverUrl}
+                  onChange={handleCoverUrlChange}
+                  placeholder="https://example.com/image.jpg"
+                  className="res-cover-url-input"
+                />
+              ) : (
+                <div className="form-file-field">
+                  <ImageIcon size={16} />
+                  <input type="file" accept="image/*" onChange={handleCoverFileChange} />
+                  {coverFile && <span className="res-cover-file-name">{coverFile.name}</span>}
+                </div>
+              )}
+            </div>
+
+            <div className="form-group">
+              <label>Görsel Sığdırma (Kitap kapakları için Sığdır önerilir)</label>
+              <div className="res-cover-mode-tabs">
+                <button
+                  type="button"
+                  className={`res-cover-mode-btn ${form.coverImageFit === "cover" ? "res-cover-mode-btn--active" : ""}`}
+                  onClick={() => setForm((prev) => ({ ...prev, coverImageFit: "cover" }))}
+                >
+                  Kapla
+                </button>
+                <button
+                  type="button"
+                  className={`res-cover-mode-btn ${form.coverImageFit === "contain" ? "res-cover-mode-btn--active" : ""}`}
+                  onClick={() => setForm((prev) => ({ ...prev, coverImageFit: "contain" }))}
+                >
+                  Sığdır
+                </button>
+                <button
+                  type="button"
+                  className={`res-cover-mode-btn ${form.coverImageFit === "auto" ? "res-cover-mode-btn--active" : ""}`}
+                  onClick={() => setForm((prev) => ({ ...prev, coverImageFit: "auto" }))}
+                >
+                  Orijinal
+                </button>
+              </div>
+            </div>
+
+            <div className="form-group res-form__checks">
+              <label>
+                <input type="checkbox" checked={form.isActive} onChange={handleChange("isActive")} />
+                Yayında (Aktif)
+              </label>
+              <label>
+                <input type="checkbox" checked={form.isFeatured} onChange={handleChange("isFeatured")} />
+                Başucu Rafında Öne Çıkar
+              </label>
+            </div>
           </div>
-          <div className="form-group form-group--checkbox">
-            <label>
-              <input type="checkbox" checked={form.isFeatured} onChange={handleChange("isFeatured")} />
-              One Cikan
-            </label>
-          </div>
-        </div>
+        </fieldset>
 
         <div className="form-actions">
           <button type="submit" className="admin-btn admin-btn--primary" disabled={submitting}>
-            {submitting ? "Kaydediliyor..." : editData ? "Guncelle" : "Olustur"}
+            {submitting ? "Kaydediliyor…" : editData ? "Güncelle" : "Oluştur"}
           </button>
           <button type="button" className="admin-btn admin-btn--cancel" onClick={onCancel}>
-            Iptal
+            İptal
           </button>
         </div>
       </form>

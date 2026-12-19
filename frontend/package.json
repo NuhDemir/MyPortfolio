@@ -30,6 +30,7 @@
     "lucide-react": "^0.511.0",
     "mermaid": "^11.17.2",
     "myportfolio": "file:..",
+    "posthog-js": "^1.467.2",
     "postprocessing": "6.39.5",
     "prop-types": "^15.8.1",
     "react": "^19.0.0",
@@ -46,7 +47,8 @@
     "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.1",
     "styled-components": "^6.1.17",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "web-vitals": "^6.2.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

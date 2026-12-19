@@ -213,7 +213,7 @@ const ProjectsListPage = () => {
       <section className="px-call" aria-label="İletişim">
         <span className="px-rule" />
         <span className="ed-eyebrow">Sıradaki proje seninki olabilir</span>
-        <Link to="/iletisim" className="px-call__link">
+        <Link to="/iletisim?konu=proje" className="px-call__link">
           <SplitTitle as="span" text="Birlikte yapalım" className="px-call__title" reduced={reduced} inView />
           <span className="px-call__arrow" aria-hidden="true">→</span>
         </Link>

@@ -120,3 +120,70 @@ export const exportBlogsJson = async () => {
     );
   }
 };
+
+/* ── JSON transfer & revision history (Admin About / Projects pattern) ─── */
+
+const toTransferError = (error, fallback) => {
+  const data = error?.response?.data;
+  const err = new Error(data?.message ?? error?.message ?? fallback);
+  err.status = error?.response?.status;
+  err.items = Array.isArray(data?.items) ? data.items : [];
+  err.summary = data?.summary;
+  err.issues = Array.isArray(data?.errors)
+    ? data.errors.map((i) => ({ path: (i.path || []).join("."), message: i.message }))
+    : [];
+  return err;
+};
+
+const call = async (request, fallback) => {
+  try {
+    return (await request()).data;
+  } catch (error) {
+    throw toTransferError(error, fallback);
+  }
+};
+
+export const exportBlogsEnvelope = (ids = []) =>
+  call(
+    () =>
+      axiosClient.get("/blog/admin/export", {
+        params: { download: 0, ids: ids.join(",") || undefined },
+      }),
+    "Bloglar dışa aktarılamadı.",
+  );
+
+export const exportBlogEnvelope = (idOrSlug) =>
+  call(
+    () =>
+      axiosClient.get(`/blog/admin/export/${encodeURIComponent(idOrSlug)}`, {
+        params: { download: 0 },
+      }),
+    "Blog yazısı dışa aktarılamadı.",
+  );
+
+export const getBlogTemplate = () =>
+  call(() => axiosClient.get("/blog/admin/template"), "Şablon alınamadı.");
+
+export const importBlogsJson = ({ data, mode = "merge", dryRun = false, note = "" }) =>
+  call(
+    () => axiosClient.post("/blog/admin/import", { data, mode, dryRun, note }),
+    "İçe aktarma başarısız.",
+  );
+
+export const listBlogRevisions = ({ blogId, limit = 40 } = {}) =>
+  call(
+    () =>
+      axiosClient.get("/blog/admin/revisions", {
+        params: { blogId: blogId || undefined, limit },
+      }),
+    "Sürüm geçmişi alınamadı.",
+  );
+
+export const getBlogRevision = (id) =>
+  call(() => axiosClient.get(`/blog/admin/revisions/${id}`), "Sürüm alınamadı.");
+
+export const restoreBlogRevision = (id, note = "") =>
+  call(
+    () => axiosClient.post(`/blog/admin/revisions/${id}/restore`, { note }),
+    "Sürüm geri yüklenemedi.",
+  );

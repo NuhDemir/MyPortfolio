@@ -79,9 +79,18 @@ export const createProjectController = (dependencies) => {
       payload.visuals = {
         ...(payload.visuals ?? {}),
         thumbnailUrl: req.file.path,
+        ...(req.body.syncHero === "true" ? { heroImageUrl: req.file.path } : {}),
       };
     } else if (payload?.visuals?.thumbnailUrl && !payload.imageUrl) {
       payload.imageUrl = payload.visuals.thumbnailUrl;
+    } else if (payload?.imageUrl && !payload?.visuals?.thumbnailUrl) {
+      payload.visuals = {
+        ...(payload.visuals ?? {}),
+        thumbnailUrl: payload.imageUrl,
+        ...(req.body.syncHero === "true" || req.body.syncHero === true
+          ? { heroImageUrl: payload.imageUrl }
+          : {}),
+      };
     }
 
     await dependencies.projectTransferService?.snapshotById(req.params.id, {

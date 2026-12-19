@@ -497,7 +497,7 @@ const ResourcesPage = () => {
       <section className="rx-call" aria-label="Kaynak öner">
         <span className="rx-rule" />
         <span className="ed-eyebrow">Bu rafta mutlaka olmalı dediğin bir kitap, video ya da araç mı var?</span>
-        <Link to="/iletisim" className="rx-call__link">
+        <Link to="/iletisim?konu=kaynak" className="rx-call__link">
           <SplitTitle as="span" text="Kaynak öner" className="rx-call__title" reduced={reduced} inView />
           <span className="rx-call__arrow" aria-hidden="true">→</span>
         </Link>

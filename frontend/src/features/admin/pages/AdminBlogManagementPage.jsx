@@ -1,4 +1,5 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
+import { BarChart3, Braces, LayoutGrid } from "lucide-react";
 import { ErrorMessage } from "@shared";
 import BlogStatsBar from "../components/blogManagement/BlogStatsBar.jsx";
 import BlogFilters from "../components/blogManagement/BlogFilters.jsx";
@@ -6,27 +7,25 @@ import BlogManagementActions from "../components/blogManagement/BlogManagementAc
 import BlogForm from "../components/blogManagement/BlogForm.jsx";
 import BlogCardGrid from "../components/blogManagement/BlogCardGrid.jsx";
 import BlogPreviewModal from "../components/blogManagement/BlogPreviewModal.jsx";
-import JsonTemplateModal from "../components/common/JsonTemplateModal.jsx";
-import JsonUploadModal from "../components/common/JsonUploadModal.jsx";
 import BlogStatisticsPanel from "../components/blogManagement/BlogStatisticsPanel.jsx";
+import BlogJsonPanel from "../components/blogManagement/BlogJsonPanel.jsx";
+import QuickCoverModal from "../components/common/QuickCoverModal.jsx";
 import { useAdminBlogs } from "../hooks/useAdminBlogs";
 import { useBlogEditor } from "../hooks/useBlogEditor";
-import { useBlogJsonImport } from "../hooks/useBlogJsonImport";
-import { exportBlogsJson } from "../services/blogService";
-import { downloadFromAxiosBlobResponse } from "../utils/download";
+import { useBlogTransfer } from "../hooks/useBlogTransfer";
+import { updateBlog } from "../services/blogService";
+import { resolveBlogId, resolveThumbnailUrl } from "../utils/blogManagement";
 import { showAdminToast } from "../utils/adminToast";
-import {
-  BLOG_JSON_TEMPLATE as blogJsonTemplate,
-  BLOG_JSON_TEMPLATE_INFO as blogJsonTemplateInfoItems,
-  validateBlogJson,
-} from "../utils/blogJsonValidator.js";
-
-const blogJsonUploadTitle = "JSON ile Blog Yükle";
-const blogJsonUploadPlaceholder = "JSON verilerini buraya yapıştırın...";
-const blogJsonTemplateDescription = "Blog yazısı eklemek için aşağıdaki JSON formatını kullanın:";
 import "../styles/admin-shared.css";
+import "../styles/about-management.css";
 
 const INITIAL_FILTERS = { query: "", tag: "", status: "", isPublished: "", dateFrom: "", dateTo: "", sort: "newest" };
+
+const TABS = [
+  { id: "management", label: "Yazılar", Icon: LayoutGrid },
+  { id: "json", label: "JSON & Sürümler", Icon: Braces },
+  { id: "statistics", label: "İstatistikler", Icon: BarChart3 },
+];
 
 const AdminBlogManagementPage = () => {
   const {
@@ -49,10 +48,11 @@ const AdminBlogManagementPage = () => {
   } = useAdminBlogs();
 
   const editor = useBlogEditor({ fetchBlogs, setError, setLoading });
-  const jsonImport = useBlogJsonImport({ fetchBlogs, setError, setLoading });
+  const transfer = useBlogTransfer({ onApplied: () => fetchBlogs(true) });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [previewBlog, setPreviewBlog] = useState(null);
-  const [activeTab, setActiveTab] = useState("management"); // "management" | "statistics"
+  const [coverTarget, setCoverTarget] = useState(null);
+  const [activeTab, setActiveTab] = useState("management");
 
   const filteredBlogs = blogs
     .filter((b) => {
@@ -74,51 +74,47 @@ const AdminBlogManagementPage = () => {
       }
     });
 
-  const handleExportJson = async () => {
-    setLoading(true);
-    try {
-      const response = await exportBlogsJson();
-      downloadFromAxiosBlobResponse(response, "blogs-export.json");
-    } catch (err) {
-      setError(err?.message || "Blog yazıları dışa aktarılırken hata oluştu.");
-    } finally {
-      setLoading(false);
-    }
+  const openJsonFor = (blog) => {
+    setActiveTab("json");
+    if (blog) transfer.loadOne(blog.slug || resolveBlogId(blog));
   };
 
-  const handleCopyTemplate = useCallback(() => {
-    navigator.clipboard.writeText(JSON.stringify(blogJsonTemplate, null, 2));
-    showAdminToast("Şablon panoya kopyalandı!", { type: "success" });
-  }, []);
+  const handleSaveQuickCover = async ({ file, url }) => {
+    if (!coverTarget) return;
+    const id = resolveBlogId(coverTarget);
+    if (!id) throw new Error("Blog kimliği bulunamadı.");
+    await updateBlog(id, file ? { thumbnail: file } : { thumbnailUrl: url });
+    showAdminToast("Kapak görseli güncellendi.", { type: "success" });
+    await fetchBlogs(true);
+  };
 
   return (
     <div className="admin-management-page">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "2rem", flexWrap: "wrap", gap: "1rem" }}>
-        <h1 style={{ margin: 0 }}>Blog Yönetimi</h1>
-        
-        <div className="res-cover-mode-tabs" style={{ margin: 0, padding: "4px", background: "var(--bg-secondary)", borderRadius: "12px" }}>
-          <button
-            type="button"
-            className={`res-cover-mode-btn ${activeTab === "management" ? "res-cover-mode-btn--active" : ""}`}
-            onClick={() => setActiveTab("management")}
-            style={{ border: "none", borderRadius: "8px", padding: "8px 20px", fontWeight: "500" }}
-          >
-            İçerik Yönetimi
-          </button>
-          <button
-            type="button"
-            className={`res-cover-mode-btn ${activeTab === "statistics" ? "res-cover-mode-btn--active" : ""}`}
-            onClick={() => setActiveTab("statistics")}
-            style={{ border: "none", borderRadius: "8px", padding: "8px 20px", fontWeight: "500" }}
-          >
-            İstatistikler & Analiz
-          </button>
-        </div>
-      </div>
-
+      <h1>Blog Yönetimi</h1>
       {error && <ErrorMessage message={error} />}
 
-      {activeTab === "management" ? (
+      <nav className="abt-tabs" role="tablist" aria-label="Blog yönetimi sekmeleri">
+        {TABS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            className={`abt-tab-btn ${activeTab === id ? "abt-tab-btn--active" : ""}`}
+            onClick={() => setActiveTab(id)}
+          >
+            <Icon size={15} /> {label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === "json" ? (
+        <BlogJsonPanel
+          blogs={allBlogs || blogs}
+          transfer={transfer}
+          onQuickCover={(item) => setCoverTarget(item)}
+        />
+      ) : activeTab === "management" ? (
         <>
           <BlogStatsBar stats={stats} />
 
@@ -126,9 +122,12 @@ const AdminBlogManagementPage = () => {
             <>
               <BlogManagementActions
                 onNew={editor.startNew}
-                onOpenJson={jsonImport.openJsonModal}
-                onExportJson={handleExportJson}
-                loading={loading}
+                onOpenJson={() => {
+                  setActiveTab("json");
+                  transfer.loadTemplate();
+                }}
+                onExportJson={transfer.exportFile}
+                loading={loading || !!transfer.busy}
               />
               <BlogFilters filters={filters} onChange={setFilters} tags={tags} />
             </>
@@ -161,6 +160,8 @@ const AdminBlogManagementPage = () => {
             hasMore={hasMore}
             onLoadMore={loadMore}
             onEdit={editor.startEdit}
+            onJson={openJsonFor}
+            onQuickCover={(b) => setCoverTarget(b)}
             onDelete={handleDelete}
             onToggleStatus={handleToggleStatus}
             onToggleFeatured={handleToggleFeatured}
@@ -174,36 +175,22 @@ const AdminBlogManagementPage = () => {
             isOpen={!!previewBlog}
             onClose={() => setPreviewBlog(null)}
           />
-
-          <JsonUploadModal
-            isOpen={jsonImport.isJsonModalOpen}
-            loading={loading}
-            title={blogJsonUploadTitle}
-            jsonInput={jsonImport.jsonInput}
-            onChangeJsonInput={jsonImport.setJsonInput}
-            onClose={jsonImport.closeJsonModal}
-            onSubmit={jsonImport.handleJsonSubmit}
-            onOpenTemplate={() => jsonImport.setIsTemplateModalOpen(true)}
-            placeholder={blogJsonUploadPlaceholder}
-            validator={validateBlogJson}
-          />
-
-          <JsonTemplateModal
-            isOpen={jsonImport.isTemplateModalOpen}
-            onClose={() => jsonImport.setIsTemplateModalOpen(false)}
-            template={blogJsonTemplate}
-            onCopy={handleCopyTemplate}
-            description={blogJsonTemplateDescription}
-            infoItems={blogJsonTemplateInfoItems}
-          />
         </>
       ) : (
-        <BlogStatisticsPanel 
-          blogs={allBlogs || []} 
+        <BlogStatisticsPanel
+          blogs={allBlogs || []}
           onRefresh={() => fetchBlogs(true)}
           loading={loading}
         />
       )}
+
+      <QuickCoverModal
+        isOpen={Boolean(coverTarget)}
+        title={coverTarget?.title}
+        currentUrl={coverTarget ? resolveThumbnailUrl(coverTarget) : ""}
+        onClose={() => setCoverTarget(null)}
+        onSave={handleSaveQuickCover}
+      />
     </div>
   );
 };

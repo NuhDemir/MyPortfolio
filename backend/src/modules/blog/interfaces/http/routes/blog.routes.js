@@ -2,6 +2,7 @@ import express from "express";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
 import createBlogUpload from "../../../infrastructure/storage/CloudinaryStorageService.js";
 import createBlogController from "../controllers/blog.controller.js";
+import createBlogAdminController from "../controllers/blogAdmin.controller.js";
 import {
   createBlogSchema,
   updateBlogSchema,
@@ -10,8 +11,20 @@ import {
 export const createBlogRouter = ({ middleware, ...dependencies }) => {
   const router = express.Router();
   const controller = createBlogController(dependencies);
+  const adminController = createBlogAdminController(dependencies);
   const upload = createBlogUpload();
+  const admin = [middleware.protect, middleware.authorizeAdmin];
 
+  // ── Admin: JSON transfer & revisions (must stay before "/:slug") ─────────
+  router.get("/admin/export", ...admin, adminController.exportAll);
+  router.get("/admin/export/:idOrSlug", ...admin, adminController.exportOne);
+  router.get("/admin/template", ...admin, adminController.template);
+  router.post("/admin/import", ...admin, adminController.importJson);
+  router.get("/admin/revisions", ...admin, adminController.listRevisions);
+  router.get("/admin/revisions/:id", ...admin, adminController.getRevision);
+  router.post("/admin/revisions/:id/restore", ...admin, adminController.restoreRevision);
+
+  // ── Public & CRUD ────────────────────────────────────────────────────────
   router.get("/", middleware.optionalAuth, controller.list);
   router.get(
     "/export/json",
