@@ -108,7 +108,7 @@ const BlogListPage = () => {
 
   return (
     <main className="bx bx-list" style={vars} id="blog">
-      <BlogAmbience />
+      <BlogAmbience artUrl={hovered?.cover || featured?.cover} />
       <EditorialNav night={theme === "dark"} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />
       {fine && <CursorPolaroid post={hovered} reduced={reduced} />}
 

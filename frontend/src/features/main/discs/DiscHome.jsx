@@ -108,7 +108,7 @@ const DiscHome = ({ onIsPlayingChange }) => {
 
   /* ── Stage ref read by the WebGL scene every frame ────────────────────── */
   const stage = useRef({ position, focus: { value: 0 }, focusedIndex: null, playing: false, reduced, k: 1 });
-  Object.assign(stage.current, { position, playing: sc.isPlaying, reduced });
+  Object.assign(stage.current, { position, playing: sc.isPlaying, reduced, count: tracks.length });
   useEffect(() => {
     const s = stage.current;
     const tl = gsap.timeline();
@@ -195,6 +195,7 @@ const DiscHome = ({ onIsPlayingChange }) => {
                   centered={centered}
                   stage={stage}
                   accent={palette.accent}
+                  deep={palette.deep}
                   onSelect={select}
                   active
                 />

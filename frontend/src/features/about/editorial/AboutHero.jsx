@@ -160,7 +160,7 @@ export const AboutHero = ({ view, clock, reduced, onVCard, onCopyEmail, copied }
           {clock && (
             <>
               {" · "}
-              <span className={`ax-clock ${clock.awake ? "is-awake" : "is-asleep"}`} title={clock.awake ? "Muhtemelen uyanık" : "Muhtemelen uyuyor"}>
+              <span className="ax-clock">
                 {clock.time}
               </span>
               {clock.diff !== 0 && <span className="ax-hero__diff"> ({clock.diff > 0 ? "+" : ""}{clock.diff} sa)</span>}
@@ -178,11 +178,10 @@ export const AboutHero = ({ view, clock, reduced, onVCard, onCopyEmail, copied }
           </motion.p>
 
           <motion.div className="ax-hero__meta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.8 }}>
-            <span className={`ax-avail ax-avail--${avail.tone}`}>
-              <i aria-hidden="true" />
-              {p.availability.label || avail.label}
-            </span>
-            {p.availability.note && <span className="ax-hero__note">{p.availability.note}</span>}
+            <span className="ax-avail__kicker">Durum</span>
+            <span className="ax-avail__sep" aria-hidden="true">—</span>
+            <span className="ax-avail">{p.availability.label || avail.label}</span>
+            {p.availability.note && <span className="ax-hero__note">· {p.availability.note}</span>}
           </motion.div>
 
           <motion.div className="ax-hero__actions" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease: EASE_OUT, delay: 0.9 }}>

@@ -68,6 +68,26 @@ export class MongooseResourceRepository extends ResourceRepository {
     await ResourceModel.deleteOne({ _id: normalizedId });
     return { message: "Kaynak başarıyla silindi." };
   }
+
+  async incrementCounter(id, field, delta = 1) {
+    if (!id || !["views", "upvotes", "clicks"].includes(field)) return null;
+    if (!mongoose.Types.ObjectId.isValid(id)) return null;
+
+    const step = Number(delta) >= 0 ? 1 : -1;
+    const filter = step < 0 ? { _id: id, [field]: { $gt: 0 } } : { _id: id };
+
+    let updated = await ResourceModel.findOneAndUpdate(
+      filter,
+      { $inc: { [field]: step } },
+      { new: true },
+    ).lean();
+
+    if (!updated && step < 0) {
+      updated = await ResourceModel.findById(id).lean();
+    }
+
+    return Resource.fromPersistence(updated);
+  }
 }
 
 export default MongooseResourceRepository;

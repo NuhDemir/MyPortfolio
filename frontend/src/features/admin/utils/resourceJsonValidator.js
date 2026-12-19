@@ -3,6 +3,8 @@ import { formatJson } from "./jsonHighlighter.js";
 const VALID_TYPES = ["kitap", "video", "makale", "kurs", "arac", "diger"];
 const VALID_DIFFICULTIES = ["baslangic", "orta", "ileri", "uzman"];
 const VALID_LANGUAGES = ["tr", "en", "de", "fr", "es"];
+const VALID_STATUSES = ["okudum", "okuyorum", "referans", "sirada"];
+const VALID_PRICES = ["ucretsiz", "ucretli", "freemium"];
 
 export const validateResourceJson = (text) => {
   if (!text || !text.trim()) {
@@ -81,6 +83,27 @@ export const validateResourceJson = (text) => {
     errors.push("isFeatured: true veya false olmali.");
   }
 
+  if (data.whyRecommend !== undefined && data.whyRecommend !== null && typeof data.whyRecommend !== "string") {
+    errors.push("whyRecommend: String olmali.");
+  }
+
+  if (data.keyTakeaways !== undefined && data.keyTakeaways !== null && !Array.isArray(data.keyTakeaways)) {
+    errors.push("keyTakeaways: String dizisi olmali.");
+  }
+
+  if (data.quotes !== undefined && data.quotes !== null && !Array.isArray(data.quotes)) {
+    errors.push("quotes: [{ text, locator, note }] dizisi olmali.");
+  }
+
+  if (data.curation && typeof data.curation === "object") {
+    if (data.curation.status && !VALID_STATUSES.includes(data.curation.status)) {
+      errors.push(`curation.status: ${VALID_STATUSES.join(", ")} degerlerinden biri olmali.`);
+    }
+    if (data.curation.priceModel && !VALID_PRICES.includes(data.curation.priceModel)) {
+      errors.push(`curation.priceModel: ${VALID_PRICES.join(", ")} degerlerinden biri olmali.`);
+    }
+  }
+
   return {
     valid: errors.length === 0,
     errors,
@@ -89,33 +112,65 @@ export const validateResourceJson = (text) => {
 };
 
 export const RESOURCE_JSON_TEMPLATE = {
-  title: "Kaynak Basligi",
+  title: "Kaynak Başlığı",
   url: "https://example.com/kaynak",
-  type: "makale",
-  description: "Kaynak aciklamasi...",
-  tags: ["javascript", "frontend"],
-  author: "Yazar Adi",
-  rating: 4,
-  language: "tr",
-  difficulty: "orta",
-  notes: "",
+  type: "kitap",
+  description: "Kaynağın genel özeti...",
+  whyRecommend: "Bu kaynağı rafıma alma nedenim ve bana kattığı bakış açısı.",
+  tags: ["mimari", "backend"],
+  author: "Yazar Adı",
+  rating: 5,
+  language: "en",
+  difficulty: "ileri",
+  curation: {
+    status: "referans",
+    priceModel: "ucretli",
+    estimatedTime: "~18 saat",
+    releaseYear: 2017,
+    collection: "Mimari Temeller",
+  },
+  keyTakeaways: [
+    "İlk temel çıkarım",
+    "İkinci temel çıkarım",
+  ],
+  quotes: [
+    {
+      text: "Altını çizdiğim güçlü bir alıntı.",
+      locator: "Bölüm 3 · s. 84",
+      note: "Üretimde birebir yaşadığım senaryo.",
+    },
+  ],
+  audience: {
+    idealFor: ["Sistem tasarımı derinleştirmek isteyenler"],
+    skipIf: ["Hızlı pratik tutorial arayanlar"],
+  },
+  links: [
+    { label: "GitHub Özetleri", url: "https://github.com/example" },
+  ],
+  notes: "Detaylı **Markdown** notlarım...",
   coverImage: "https://example.com/cover.jpg",
+  coverImageFit: "contain",
   isActive: true,
   isFeatured: false,
 };
 
 export const RESOURCE_JSON_TEMPLATE_INFO = [
-  { label: "title", text: "Kaynak basligi (zorunlu, en az 2 karakter)" },
+  { label: "title", text: "Kaynak başlığı (zorunlu, en az 2 karakter)" },
   { label: "url", text: "Kaynak URL'i (zorunlu, http:// veya https://)" },
-  { label: "type", text: "Tur: kitap | video | makale | kurs | arac | diger (varsayilan: diger)" },
-  { label: "description", text: "Aciklama (opsiyonel)" },
-  { label: "tags", text: "Etiketler dizisi (opsiyonel, orn: [\"react\", \"web\"])" },
-  { label: "author", text: "Yazar / kaynak adi (opsiyonel)" },
+  { label: "type", text: "Tür: kitap | video | makale | kurs | arac | diger" },
+  { label: "description", text: "Açıklama (opsiyonel)" },
+  { label: "whyRecommend", text: "Neden öneriyorum? Kısa küratör gerekçesi (opsiyonel)" },
+  { label: "curation", text: "{ status, priceModel, estimatedTime, releaseYear, collection }" },
+  { label: "keyTakeaways", text: "Öne çıkan çıkarımlar dizisi (opsiyonel)" },
+  { label: "quotes", text: "Alıntılar: [{ text, locator, note }] (opsiyonel)" },
+  { label: "audience", text: "{ idealFor: [...], skipIf: [...] } (opsiyonel)" },
+  { label: "links", text: "Ek bağlantılar: [{ label, url }] (opsiyonel)" },
+  { label: "tags", text: "Etiketler dizisi (opsiyonel)" },
+  { label: "author", text: "Yazar / üretici (opsiyonel)" },
   { label: "rating", text: "Puan 0-5 (opsiyonel)" },
-  { label: "language", text: "Dil: tr | en | de | fr | es (varsayilan: tr)" },
-  { label: "difficulty", text: "Zorluk: baslangic | orta | ileri | uzman (opsiyonel)" },
-  { label: "notes", text: "Notlar (opsiyonel)" },
-  { label: "coverImage", text: "Kapak gorseli URL'i (opsiyonel)" },
-  { label: "isActive", text: "Aktif mi? true/false (varsayilan: true)" },
-  { label: "isFeatured", text: "One cikan mi? true/false (varsayilan: false)" },
+  { label: "language", text: "Dil: tr | en | de | fr | es" },
+  { label: "difficulty", text: "Zorluk: baslangic | orta | ileri | uzman" },
+  { label: "notes", text: "Detaylı kişisel notlar, Markdown destekli (opsiyonel)" },
+  { label: "coverImage", text: "Kapak görseli URL'i (opsiyonel)" },
+  { label: "coverImageFit", text: "cover | contain | auto (kitap kapakları için contain önerilir)" },
 ];

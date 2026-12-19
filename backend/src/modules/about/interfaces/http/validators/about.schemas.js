@@ -104,6 +104,9 @@ const experienceSchema = z.object({
 const skillSchema = z.object({
   name: reqText(1, 60),
   category: z.enum(["language", "frontend", "backend", "mobile", "data", "devops", "design", "other"]).optional(),
+  cadence: z.enum(["daily", "often", "familiar"]).optional(),
+  note: optText(200),
+  usedIn: z.array(reqText(1, 80)).max(12).optional(),
   level: z.coerce.number().min(0).max(100).optional(),
   years: z.coerce.number().min(0).max(60).optional(),
   icon: optLink,

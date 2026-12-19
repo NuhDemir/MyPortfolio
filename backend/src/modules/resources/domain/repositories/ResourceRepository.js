@@ -22,6 +22,10 @@ export class ResourceRepository {
   async deleteById(_id) {
     throw new Error("ResourceRepository#deleteById must be implemented");
   }
+
+  async incrementCounter(_id, _field, _delta = 1) {
+    throw new Error("ResourceRepository#incrementCounter must be implemented");
+  }
 }
 
 export default ResourceRepository;

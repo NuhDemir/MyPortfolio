@@ -1,28 +1,30 @@
 /**
  * layout — where each disc sits (pure math, no three.js).
  *
- * Browse: discs ride a diagonal "string" from lower-left to upper-right,
- *         the centred one slightly larger and closer to the camera.
+ * Browse: discs ride a great "ferris wheel" — a wide arc whose apex sits
+ *         just above the middle of the screen and whose rim dips into the
+ *         bottom corners. Scrolling turns the wheel: each disc, in turn,
+ *         is carried over the apex (the browse position) and away again.
+ *         The wheel is endless — `d` is wrapped mod count, so scrolling
+ *         past the last disc carries straight on into the first.
  * Focus : the chosen disc flies to the middle and faces the camera like a
  *         record on a platter; the rest scatter left/right off its axis.
  *
- * `d`     = disc index − scroll position (float; 0 = centred)
+ * `d`     = disc index − scroll position (float; 0 = on the apex)
  * `focus` = 0…1 progress of the focus flight (tweened by the scene)
  * `k`     = responsive factor (1 on wide screens, < 1 on narrow ones)
  */
 export const LAYOUT = Object.freeze({
-  stepX: 2.45,
-  stepY: 0.92,
-  stepZ: 0.62,
+  wheel: { radius: 4.4, apexY: 0.22, step: 0.5 }, // arc radius / apex height / radians per disc
   centerScale: 1.14,
   sideScale: 0.96,
-  browseRot: [-0.86, 0.2, 0.34],
+  browseRot: [-0.3, 0, 0],
   focusRot: [-0.38, 0, 0],
   focusScale: 1.3,
   focusY: 0.32,
   scatterX: 5.6,
   scatterGap: 2.1,
-  windowRadius: 4.6, // discs further than this are not rendered
+  windowRadius: 3.4, // discs further than this are not rendered
 });
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -30,13 +32,15 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export const browsePose = (d, k = 1) => {
   const ad = Math.abs(d);
   const near = Math.min(1, ad);
+  const { radius, apexY, step } = LAYOUT.wheel;
+  const th = d * step; // angle around the wheel (0 = apex)
   return {
-    x: d * LAYOUT.stepX * k,
-    y: d * LAYOUT.stepY * k - 0.18,
-    z: -ad * LAYOUT.stepZ + (1 - near) * 0.35,
-    rx: LAYOUT.browseRot[0] + (1 - near) * 0.12,
-    ry: LAYOUT.browseRot[1] - d * 0.05,
-    rz: LAYOUT.browseRot[2],
+    x: radius * Math.sin(th) * k,
+    y: (apexY + radius * (Math.cos(th) - 1)) * k,
+    z: -0.16 * ad,
+    rx: LAYOUT.browseRot[0],
+    ry: -th * 0.42, // turn edge-on as they ride down the rim
+    rz: th * 0.1,
     s: lerp(LAYOUT.centerScale, LAYOUT.sideScale, near) * (k < 1 ? lerp(0.82, 1, k) : 1),
   };
 };

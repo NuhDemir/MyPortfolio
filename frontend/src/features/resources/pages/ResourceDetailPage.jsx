@@ -1,163 +1,326 @@
-import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { LoadingSpinner, useDominantColor } from "@shared";
-import { ArrowLeft, ExternalLink, Star, BookOpen, Play, FileText, GraduationCap, Wrench, Ellipsis } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
+import { useReducedMotion } from "framer-motion";
+import { useTheme } from "@core";
+import { usePalette } from "@shared/editorial/usePalette.js";
+import { useLenis } from "@shared/editorial/useLenis.js";
+import { useEditorialBody } from "@shared/editorial/useEditorialBody.js";
+import EditorialNav from "@shared/editorial/EditorialNav.jsx";
+import "@shared/editorial/editorial.css";
 import { fetchResourceBySlug } from "../services/resourceService.js";
-import "./styles/ResourceDetailPage.css";
+import {
+  useResourceEngagement,
+  useResourcesData,
+  useResourceUpvotes,
+} from "../editorial/useResourcesData.js";
+import { useReadingList } from "../editorial/useReadingList.js";
+import { neighboursOf, relatedOf, toResource } from "../editorial/resource.js";
+import { ResourceAmbience } from "../editorial/parts.jsx";
+import { ReadingListDrawer } from "../editorial/shelfParts.jsx";
+import {
+  AudienceFit,
+  CuratorOverview,
+  DossierSpread,
+  HighlightsQuotes,
+  KeyTakeaways,
+  LibraryDock,
+  NextDossierCard,
+  PersonalNotes,
+  RelatedShelf,
+} from "../editorial/dossierParts.jsx";
+import "../editorial/resources-editorial.css";
 
-const TYPE_ICONS = {
-  kitap: BookOpen, video: Play, makale: FileText,
-  kurs: GraduationCap, arac: Wrench, diger: Ellipsis,
+const SITE = "https://nuhdemir.dev";
+
+const SCHEMA_TYPE = {
+  kitap: "Book",
+  video: "VideoObject",
+  makale: "Article",
+  kurs: "Course",
+  arac: "SoftwareApplication",
+  diger: "CreativeWork",
 };
 
-const TYPE_LABELS = {
-  kitap: "Kitap", video: "Video", makale: "Makale",
-  kurs: "Kurs", arac: "Arac", diger: "Diger",
+/** JSON-LD + Open Graph metadata tailored to the resource type. */
+const ResourceMeta = ({ resource }) => {
+  const title = `${resource.title} — Kaynaklar · Nuh Demir`;
+  const description =
+    resource.whyRecommend || resource.description || resource.notes || `${resource.title} (${resource.typeLabel})`;
+  const url = `${SITE}/kaynaklar/${resource.slug}`;
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": SCHEMA_TYPE[resource.type] || "CreativeWork",
+    name: resource.title,
+    description,
+    url: resource.url || url,
+    ...(resource.cover && { image: resource.cover }),
+    ...(resource.author && { author: { "@type": "Person", name: resource.author } }),
+    ...(resource.language && { inLanguage: resource.language }),
+    ...(resource.tags.length > 0 && { keywords: resource.tags.join(", ") }),
+  };
+
+  return (
+    <Helmet>
+      <title>{title}</title>
+      <meta name="description" content={description} />
+      <link rel="canonical" href={url} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:type" content="article" />
+      <meta property="og:url" content={url} />
+      {resource.cover && <meta property="og:image" content={resource.cover} />}
+      <meta name="twitter:card" content="summary_large_image" />
+      <script type="application/ld+json">{JSON.stringify(schema)}</script>
+    </Helmet>
+  );
 };
 
-const DIFFICULTY_LABELS = {
-  baslangic: "Baslangic", orta: "Orta",
-  ileri: "Ileri", uzman: "Uzman",
-};
-
-const ResourceDetailPage = () => {
-  const { slug } = useParams();
+/**
+ * ResourceDetailView — Open Editorial Book/Dossier Spread:
+ *   DossierSpread (3D physical book/media object + Ink Seal + title/actions)
+ *   → CuratorOverview ("Neden rafımda?" ScrollWords + archival credits)
+ *   → AudienceFit ("Sana göre mi?")
+ *   → KeyTakeaways ("Aklımda kalanlar")
+ *   → HighlightsQuotes ("Altını çizdiklerim")
+ *   → PersonalNotes (Markdown + ek bağlantılar)
+ *   → RelatedShelf ("Aynı raftan")
+ *   → NextDossierCard + LibraryDock + ReadingListDrawer.
+ * Keys: ← / → prev / next, Esc back to /kaynaklar, B bookmark, O open external link.
+ */
+const ResourceDetailView = ({ slug }) => {
+  useLenis();
   const navigate = useNavigate();
-  const [resource, setResource] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { theme, toggleTheme } = useTheme();
+  const reduced = !!useReducedMotion();
+  const { resources, status } = useResourcesData();
+  const upvotes = useResourceUpvotes();
+  const readingList = useReadingList();
+
+  const cached = useMemo(
+    () => resources.find((r) => r.slug === slug || r.id === slug) || null,
+    [resources, slug],
+  );
+  const [fetched, setFetched] = useState(null);
+  const [fetching, setFetching] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
+    if (cached || status === "loading") return undefined;
+    let alive = true;
     const controller = new AbortController();
-
-    const load = async () => {
-      const data = await fetchResourceBySlug(slug, { signal: controller.signal });
-      if (data) {
-        setResource(data);
-        document.title = `${data.title} | Nuh Demir`;
-      }
-      setLoading(false);
+    setFetching(true);
+    fetchResourceBySlug(slug, { signal: controller.signal })
+      .then((data) => {
+        if (alive) setFetched(data ? toResource(data, 0) : null);
+      })
+      .finally(() => {
+        if (alive) setFetching(false);
+      });
+    return () => {
+      alive = false;
+      controller.abort();
     };
+  }, [cached, status, slug]);
 
-    load();
-    return () => controller.abort();
+  const resource = cached || fetched;
+  const loading = !resource && (status === "loading" || fetching);
+  const engagement = useResourceEngagement(resource);
+  const { prev, next } = useMemo(
+    () => neighboursOf(resources, resource?.slug || slug),
+    [resources, resource, slug],
+  );
+  const related = useMemo(() => relatedOf(resources, resource, 3), [resources, resource]);
+
+  const palette = usePalette(resource?.cover);
+  useEditorialBody({ ...palette, dark: theme === "dark" });
+  const vars = {
+    "--rx-accent": palette.accent,
+    "--rx-deep": palette.deep,
+    "--rx-soft": palette.soft,
+  };
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
   }, [slug]);
 
-  const glowColor = useDominantColor(resource?.coverImage || null);
+  const go = useCallback(
+    (target) => {
+      if (!target) {
+        navigate("/kaynaklar");
+        return;
+      }
+      navigate(`/kaynaklar/${target.slug}`);
+    },
+    [navigate],
+  );
+
+  const saved = resource ? readingList.isSaved(resource.id) : false;
+  const toggleSave = useCallback(() => {
+    if (resource?.id) readingList.toggleSave(resource.id);
+  }, [resource?.id, readingList]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (
+        drawerOpen ||
+        e.target.closest?.("input, textarea, select, [contenteditable], [role='dialog']") ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      ) {
+        return;
+      }
+      if (e.key === "ArrowRight" && next) go(next);
+      if (e.key === "ArrowLeft" && prev) go(prev);
+      if (e.key === "Escape") go(null);
+      if ((e.key === "b" || e.key === "B") && resource?.id) toggleSave();
+      if ((e.key === "o" || e.key === "O") && resource?.url) {
+        engagement.onExternalClick();
+        window.open(resource.url, "_blank", "noopener,noreferrer");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen, prev, next, go, resource, toggleSave, engagement]);
+
+  const share = useCallback(async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: resource?.title,
+          text: resource?.whyRecommend || resource?.description,
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* cancelled */
+    }
+  }, [resource]);
 
   if (loading) {
     return (
-      <div className="rdp">
-        <LoadingSpinner />
-      </div>
+      <main className="rx rx-detail rx-detail--loading" style={vars}>
+        <ResourceAmbience />
+        <div className="rx-loading" role="status">
+          <span className="rx-loading__spines" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+          Katalog dosyası açılıyor…
+        </div>
+      </main>
     );
   }
 
   if (!resource) {
     return (
-      <div className="rdp">
-        <div className="rdp__container">
-          <button className="rdp__back" onClick={() => navigate("/kaynaklar")}>
-            <ArrowLeft size={18} /> Kaynaklara Don
-          </button>
-          <p className="rdp__not-found">Kaynak bulunamadi.</p>
+      <main className="rx rx-detail rx-detail--missing" style={vars}>
+        <ResourceAmbience />
+        <EditorialNav night={theme === "dark"} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />
+        <div className="rx-missing">
+          <span className="ed-eyebrow">404 — Kütüphanede yok</span>
+          <h1>Bu kaynak kaldırılmış ya da bağlantı hatalı.</h1>
+          <Link to="/kaynaklar" className="rx-pill is-primary">
+            Tüm kaynaklar
+          </Link>
         </div>
-      </div>
+      </main>
     );
   }
 
-  const TypeIcon = TYPE_ICONS[resource.type] || Ellipsis;
-  const fitMode = resource.coverImageFit || "cover";
+  let sectionIndex = 0;
+  const nextNum = () => String(++sectionIndex).padStart(2, "0");
 
   return (
-    <div className="rdp">
-      <div className="rdp__glow" style={{ "--glow-color": glowColor }} />
-      <div className="rdp__container">
-        <button className="rdp__back" onClick={() => navigate("/kaynaklar")}>
-          <ArrowLeft size={18} /> Kaynaklara Don
-        </button>
+    <main className="rx rx-detail" style={vars}>
+      <ResourceMeta resource={resource} />
+      <ResourceAmbience artUrl={resource.cover} dim />
+      <EditorialNav night={theme === "dark"} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />
 
-        <div className={`rdp__hero rdp__hero--${fitMode}`}>
-          {resource.coverImage ? (
-            <div className={`rdp__cover rdp__cover--${fitMode}`}>
-              <img
-                src={resource.coverImage}
-                alt={resource.title}
-                className={`rdp__cover-img rdp__cover-img--${fitMode}`}
-              />
-            </div>
-          ) : (
-            <div className="rdp__cover rdp__cover--empty">
-              <TypeIcon size={48} />
-            </div>
-          )}
+      <div className="rx-detail__body">
+        <DossierSpread
+          resource={resource}
+          total={resources.length}
+          engagement={engagement}
+          isSaved={saved}
+          onToggleSave={toggleSave}
+          onShare={share}
+          copied={copied}
+          reduced={reduced}
+        />
 
-          <div className="rdp__hero-body">
-            <div className="rdp__badges">
-              <span className="rdp__badge rdp__badge--type">
-                <TypeIcon size={14} />
-                {TYPE_LABELS[resource.type] || "Diger"}
-              </span>
-              {resource.difficulty && (
-                <span className="rdp__badge rdp__badge--difficulty">
-                  {DIFFICULTY_LABELS[resource.difficulty] || resource.difficulty}
-                </span>
-              )}
-              {resource.language && (
-                <span className="rdp__badge rdp__badge--lang">
-                  {resource.language.toUpperCase()}
-                </span>
-              )}
-            </div>
+        <CuratorOverview resource={resource} engagement={engagement} reduced={reduced} />
 
-            <h1 className="rdp__title">{resource.title}</h1>
+        {(resource.audience.idealFor.length > 0 || resource.audience.skipIf.length > 0) && (
+          <AudienceFit resource={resource} number={nextNum()} reduced={reduced} />
+        )}
 
-            {resource.author && (
-              <p className="rdp__author">{resource.author}</p>
-            )}
+        {resource.keyTakeaways.length > 0 && (
+          <KeyTakeaways resource={resource} number={nextNum()} reduced={reduced} />
+        )}
 
-            <div className="rdp__rating">
-              {Array.from({ length: 5 }, (_, i) => (
-                <Star key={i} size={16} className={i < (resource.rating || 0) ? "filled" : ""} />
-              ))}
-            </div>
+        {resource.quotes.length > 0 && (
+          <HighlightsQuotes resource={resource} number={nextNum()} reduced={reduced} />
+        )}
 
-            {resource.url && (
-              <a href={resource.url} target="_blank" rel="noopener noreferrer" className="rdp__cta">
-                <ExternalLink size={16} /> Kaynaga Git
-              </a>
-            )}
-          </div>
-        </div>
+        {(resource.notes || resource.links.length > 0) && (
+          <PersonalNotes resource={resource} number={nextNum()} reduced={reduced} />
+        )}
 
-        <div className="rdp__body">
-          {resource.description && (
-            <div className="rdp__section">
-              <h2 className="rdp__section-title">Aciklama</h2>
-              <p className="rdp__text">{resource.description}</p>
-            </div>
-          )}
-
-          {resource.notes && (
-            <div className="rdp__section">
-              <h2 className="rdp__section-title">Notlar</h2>
-              <p className="rdp__text">{resource.notes}</p>
-            </div>
-          )}
-
-          {resource.tags?.length > 0 && (
-            <div className="rdp__section">
-              <h2 className="rdp__section-title">Etiketler</h2>
-              <div className="rdp__tags">
-                {resource.tags.map((tag) => (
-                  <span key={tag} className="rdp__tag">{tag}</span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        {related.length > 0 && (
+          <RelatedShelf
+            items={related}
+            number={nextNum()}
+            onOpen={go}
+            isSaved={readingList.isSaved}
+            onToggleSave={readingList.toggleSave}
+            isUpvoted={upvotes.isUpvoted}
+            onToggleUpvote={upvotes.toggle}
+            onExternalClick={upvotes.recordClick}
+            reduced={reduced}
+          />
+        )}
       </div>
-    </div>
+
+      <NextDossierCard next={next} onOpen={go} reduced={reduced} />
+
+      <LibraryDock
+        resource={resource}
+        prev={prev}
+        next={next}
+        engagement={engagement}
+        isSaved={saved}
+        onToggleSave={toggleSave}
+        onOpen={go}
+        onOpenDrawer={() => setDrawerOpen(true)}
+        readingCount={readingList.count}
+      />
+
+      <ReadingListDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        resources={resources}
+        readingList={readingList}
+        onOpenResource={go}
+        onExternalClick={upvotes.recordClick}
+        reduced={reduced}
+      />
+    </main>
   );
+};
+
+const ResourceDetailPage = () => {
+  const { slug } = useParams();
+  return <ResourceDetailView key={slug} slug={slug} />;
 };
 
 export default ResourceDetailPage;

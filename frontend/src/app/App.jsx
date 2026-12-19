@@ -57,12 +57,13 @@ const AppLayout = () => {
     (role === "developer" || role === "recruiter");
 
   const isHome = location.pathname === "/";
-  // Editorial pages (homepage, blog) render their own EditorialNav.
+  // Editorial pages render their own EditorialNav.
   const isEditorial =
     isHome ||
     location.pathname === "/hakkimda" ||
     location.pathname === "/blog" || location.pathname.startsWith("/blog/") ||
-    location.pathname === "/projects" || location.pathname.startsWith("/projects/");
+    location.pathname === "/projects" || location.pathname.startsWith("/projects/") ||
+    location.pathname === "/kaynaklar" || location.pathname.startsWith("/kaynaklar/");
 
   return (
     <div className={`app-container show theme-${theme}`}>

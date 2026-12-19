@@ -30,18 +30,22 @@ const Studio = ({ accent }) => (
  * DiscScene — the WebGL layer. Renders only the discs near the scroll
  * position (windowed), everything else is pure layout math in each disc.
  */
-const DiscScene = ({ tracks, centered, stage, accent, onSelect, active }) => {
-  const r = Math.ceil(LAYOUT.windowRadius);
-  const from = Math.max(0, centered - r);
-  const to = Math.min(tracks.length - 1, centered + r);
+const DiscScene = ({ tracks, centered, stage, accent, deep, onSelect, active }) => {
+  // Light mode on narrow screens: fewer discs rendered, lower pixel ratio.
+  const compact = typeof window !== "undefined" && window.innerWidth < 640;
+  const r = Math.ceil(compact ? 2.4 : LAYOUT.windowRadius);
+  const n = tracks.length;
+  // Windowed render that wraps: offsets around the apex, taken mod count,
+  // so the wheel is seamless across the first ↔ last disc join.
+  const half = Math.min(r, n > 1 ? Math.floor((n - 1) / 2) : 0);
   const visible = [];
-  for (let i = from; i <= to; i += 1) visible.push(i);
+  for (let o = -half; o <= half; o += 1) visible.push(((centered + o) % n + n) % n);
 
   return (
     <Canvas
       className="dh-canvas"
       camera={{ position: [0, 0, 9], fov: 30, near: 0.1, far: 60 }}
-      dpr={[1, 1.8]}
+      dpr={compact ? [1, 1.25] : [1, 1.8]}
       frameloop={active ? "always" : "never"}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
@@ -55,7 +59,7 @@ const DiscScene = ({ tracks, centered, stage, accent, onSelect, active }) => {
       <directionalLight position={[-4, -2, 3]} intensity={0.35} color={accent} />
       <Studio accent={accent} />
       {visible.map((i) => (
-        <Disc key={tracks[i].key} track={tracks[i]} index={i} stage={stage} onSelect={onSelect} />
+        <Disc key={tracks[i].key} track={tracks[i]} index={i} stage={stage} accent={accent} deep={deep} onSelect={onSelect} />
       ))}
     </Canvas>
   );

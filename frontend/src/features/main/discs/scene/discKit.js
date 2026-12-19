@@ -29,12 +29,14 @@ export const getDiscKit = () => {
   matrixRing.translate(0, 0, half + 0.001);
   const platter = new THREE.CircleGeometry(radius * 1.16, 96);
   platter.translate(0, 0, -half - 0.05);
+  const rim = new THREE.RingGeometry(radius * 1.14, radius * 1.16, 128);
+  rim.translate(0, 0, -half - 0.048);
   const shadow = new THREE.PlaneGeometry(radius * 3.2, radius * 3.2);
   shadow.translate(0, 0, -half - 0.12);
   const hit = new THREE.CircleGeometry(radius, 32);
 
   kit = {
-    geo: { front, back, edge, inner, hubRing, matrixRing, platter, shadow, hit },
+    geo: { front, back, edge, inner, hubRing, matrixRing, platter, rim, shadow, hit },
     mat: {
       back: new THREE.MeshPhysicalMaterial({
         color: "#c9ccd4",

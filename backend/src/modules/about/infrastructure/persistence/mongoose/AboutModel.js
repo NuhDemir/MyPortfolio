@@ -259,7 +259,10 @@ const experienceSchema = sub({
 const skillSchema = sub({
   name: str(60, { required: true }),
   category: { type: String, enum: ["language", "frontend", "backend", "mobile", "data", "devops", "design", "other"], default: "other" },
-  level: { type: Number, min: 0, max: 100, default: 60 },
+  cadence: { type: String, enum: ["daily", "often", "familiar"] },
+  note: str(200),
+  usedIn: { type: [str(80)], default: [] },
+  level: { type: Number, min: 0, max: 100 },
   years: { type: Number, min: 0, max: 60 },
   icon: str(500),
   featured: { type: Boolean, default: false },

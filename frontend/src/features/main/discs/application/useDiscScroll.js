@@ -4,15 +4,22 @@ import Snap from "lenis/snap";
 
 const stepFor = (h) => Math.round(Math.max(320, h * 0.62));
 const easeOutExpo = (t) => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
+const mod = (x, n) => ((x % n) + n) % n;
+// The virtual track is far taller than the playlist: the visitor can ride the
+// wheel a long way in either direction before any end is even in sight.
+const halfStepsFor = (count) => 15 * Math.max(1, count);
 
 /**
- * useDiscScroll — the carousel position is a real (virtual) scroll track,
- * smoothed by Lenis and snapped per disc by lenis/snap — the same recipe the
- * reference uses. Scroll Y / step = a float "disc index".
+ * useDiscScroll — an endless carousel. The position is a real (virtual)
+ * scroll track, smoothed by Lenis and snapped per disc by lenis/snap.
+ * Scroll Y / step = a float raw position; the disc on the apex is
+ * `rawPosition mod count`, so the wheel loops forever — it never ends
+ * at the first or the last disc.
  *
- *  position : ref<number> read every frame by the 3D scene (no re-renders)
- *  centered : rounded index, as React state (drives DOM copy)
- *  goTo(i)  : animate the track to disc i
+ *  position : ref<number> raw (unwrapped) index — read every frame by the
+ *             3D scene, which wraps it per disc (no re-renders)
+ *  centered : apex index (position mod count), as React state
+ *  goTo(i)  : animate the wheel the short way around to disc i
  *  onIntent : fires when the *visitor* scrolls (wheel / touch), not on goTo
  */
 export const useDiscScroll = ({ count, reduced, onIntent }) => {
@@ -26,6 +33,7 @@ export const useDiscScroll = ({ count, reduced, onIntent }) => {
   intentRef.current = onIntent;
   const countRef = useRef(count);
   countRef.current = count;
+  const prevCountRef = useRef(count);
 
   useEffect(() => {
     const onResize = () => setStep(stepFor(window.innerHeight));
@@ -53,11 +61,12 @@ export const useDiscScroll = ({ count, reduced, onIntent }) => {
       prevent: (node) => node?.closest?.("[data-lenis-prevent]") != null,
     });
     lenisRef.current = lenis;
+    // Park in the middle of the virtual span so both directions feel endless.
+    lenis.scrollTo(halfStepsFor(countRef.current) * stepFor(window.innerHeight), { immediate: true, force: true });
     const onScroll = ({ scroll }) => {
       const s = stepFor(window.innerHeight);
-      const p = Math.max(0, Math.min(countRef.current - 1, scroll / s));
-      position.current = p;
-      const r = Math.round(p);
+      position.current = scroll / s;
+      const r = mod(Math.round(position.current), Math.max(1, countRef.current));
       setCentered((c) => (c === r ? c : r));
     };
     lenis.on("scroll", onScroll);
@@ -69,10 +78,19 @@ export const useDiscScroll = ({ count, reduced, onIntent }) => {
 
   useEffect(() => {
     const lenis = lenisRef.current;
-    if (!lenis || count < 2) return undefined;
+    if (!lenis || count < 1) return undefined;
     lenis.resize();
+    // Re-anchor the track when the playlist length changes (placeholders →
+    // real playlist) so the same disc stays on the apex across the swap.
+    if (prevCountRef.current !== count) {
+      const c = mod(Math.round(position.current), Math.max(1, prevCountRef.current));
+      position.current = halfStepsFor(count) + c;
+      lenis.scrollTo(position.current * step, { immediate: true, force: true });
+      prevCountRef.current = count;
+    }
     const snap = new Snap(lenis, { type: "mandatory", debounce: 110, duration: reduced ? 0.01 : 0.85, easing: easeOutExpo });
-    for (let i = 0; i < count; i += 1) snap.add(i * step);
+    const total = halfStepsFor(count) * 2;
+    for (let k = 0; k <= total; k += 1) snap.add(k * step);
     return () => snap.destroy();
   }, [count, step, reduced]);
 
@@ -113,8 +131,12 @@ export const useDiscScroll = ({ count, reduced, onIntent }) => {
     const lenis = lenisRef.current;
     const n = countRef.current;
     if (!lenis || !n) return;
-    const idx = Math.max(0, Math.min(n - 1, i));
-    lenis.scrollTo(idx * stepFor(window.innerHeight), {
+    const s = stepFor(window.innerHeight);
+    // The short way around the wheel: forward or backward, whichever is closer.
+    const base = Math.round(position.current);
+    let delta = mod(mod(i, n) - mod(base, n), n);
+    if (delta > n / 2) delta -= n;
+    lenis.scrollTo((base + delta) * s, {
       immediate: immediate || reduced,
       duration: 1.15,
       easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
@@ -128,5 +150,5 @@ export const useDiscScroll = ({ count, reduced, onIntent }) => {
     if (locked) lenis.stop(); else lenis.start();
   }, []);
 
-  return { wrapperRef, contentRef, position, centered, goTo, setLocked, trackHeight: Math.max(0, count - 1) * step };
+  return { wrapperRef, contentRef, position, centered, goTo, setLocked, trackHeight: halfStepsFor(count) * 2 * step };
 };

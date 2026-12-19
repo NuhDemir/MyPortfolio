@@ -69,6 +69,64 @@ const resourceSchema = new mongoose.Schema({
     default: "",
     trim: true,
   },
+  whyRecommend: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+  keyTakeaways: [
+    {
+      type: String,
+      trim: true,
+    },
+  ],
+  quotes: [
+    {
+      text: { type: String, required: true, trim: true },
+      locator: { type: String, default: "", trim: true },
+      note: { type: String, default: "", trim: true },
+    },
+  ],
+  audience: {
+    idealFor: [{ type: String, trim: true }],
+    skipIf: [{ type: String, trim: true }],
+  },
+  curation: {
+    status: {
+      type: String,
+      enum: ["okudum", "okuyorum", "referans", "sirada", null],
+      default: null,
+    },
+    priceModel: {
+      type: String,
+      enum: ["ucretsiz", "ucretli", "freemium", null],
+      default: null,
+    },
+    estimatedTime: { type: String, default: "", trim: true },
+    releaseYear: { type: Number, default: null },
+    collection: { type: String, default: "", trim: true },
+  },
+  links: [
+    {
+      label: { type: String, required: true, trim: true },
+      url: { type: String, required: true, trim: true },
+    },
+  ],
+  views: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  upvotes: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  clicks: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
   isActive: {
     type: Boolean,
     default: true,
@@ -108,12 +166,13 @@ resourceSchema.pre("save", function (next) {
   next();
 });
 
-resourceSchema.index({ slug: 1 });
 resourceSchema.index({ type: 1 });
 resourceSchema.index({ tags: 1 });
 resourceSchema.index({ language: 1 });
 resourceSchema.index({ difficulty: 1 });
 resourceSchema.index({ rating: -1 });
+resourceSchema.index({ upvotes: -1 });
+resourceSchema.index({ "curation.collection": 1 });
 resourceSchema.index({ isActive: 1 });
 resourceSchema.index({ isFeatured: 1 });
 resourceSchema.index({ createdAt: -1 });

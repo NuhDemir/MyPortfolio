@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Upload, Link2, ImageIcon, X } from "lucide-react";
+import { ArrowLeft, Upload, Link2, ImageIcon, X, Plus, Trash2 } from "lucide-react";
 import { createResource, updateResource } from "../../services/resourceService.js";
 import { showAdminToast } from "../../utils/adminToast.js";
 
@@ -8,25 +8,47 @@ const TYPES = [
   { value: "video", label: "Video" },
   { value: "makale", label: "Makale" },
   { value: "kurs", label: "Kurs" },
-  { value: "arac", label: "Arac" },
-  { value: "diger", label: "Diger" },
+  { value: "arac", label: "Araç" },
+  { value: "diger", label: "Diğer" },
 ];
 
 const DIFFICULTIES = [
   { value: "", label: "Yok" },
-  { value: "baslangic", label: "Baslangic" },
+  { value: "baslangic", label: "Başlangıç" },
   { value: "orta", label: "Orta" },
-  { value: "ileri", label: "Ileri" },
+  { value: "ileri", label: "İleri" },
   { value: "uzman", label: "Uzman" },
 ];
 
 const LANGUAGES = [
-  { value: "tr", label: "Turkce" },
-  { value: "en", label: "Ingilizce" },
+  { value: "tr", label: "Türkçe" },
+  { value: "en", label: "İngilizce" },
   { value: "de", label: "Almanca" },
-  { value: "fr", label: "Fransizca" },
-  { value: "es", label: "Ispanyolca" },
+  { value: "fr", label: "Fransızca" },
+  { value: "es", label: "İspanyolca" },
 ];
+
+const CURATION_STATUSES = [
+  { value: "", label: "Belirtilmedi" },
+  { value: "okudum", label: "Okudum / Tamamladım" },
+  { value: "okuyorum", label: "Şu An İnceliyorum" },
+  { value: "referans", label: "Başucu Referansı" },
+  { value: "sirada", label: "Sırada" },
+];
+
+const PRICE_MODELS = [
+  { value: "", label: "Belirtilmedi" },
+  { value: "ucretsiz", label: "Ücretsiz" },
+  { value: "freemium", label: "Freemium" },
+  { value: "ucretli", label: "Ücretli" },
+];
+
+const toLines = (arr) => (Array.isArray(arr) ? arr.join("\n") : "");
+const fromLines = (text) =>
+  String(text || "")
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 const INITIAL_STATE = {
   title: "",
@@ -39,6 +61,16 @@ const INITIAL_STATE = {
   language: "tr",
   difficulty: "",
   notes: "",
+  whyRecommend: "",
+  keyTakeawaysText: "",
+  idealForText: "",
+  skipIfText: "",
+  curationStatus: "",
+  priceModel: "",
+  estimatedTime: "",
+  releaseYear: "",
+  collection: "",
+  coverImageFit: "cover",
   isActive: true,
   isFeatured: false,
 };
@@ -59,6 +91,15 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
         language: editData.language || "tr",
         difficulty: editData.difficulty || "",
         notes: editData.notes || "",
+        whyRecommend: editData.whyRecommend || "",
+        keyTakeawaysText: toLines(editData.keyTakeaways),
+        idealForText: toLines(editData.audience?.idealFor),
+        skipIfText: toLines(editData.audience?.skipIf),
+        curationStatus: editData.curation?.status || "",
+        priceModel: editData.curation?.priceModel || "",
+        estimatedTime: editData.curation?.estimatedTime || "",
+        releaseYear: editData.curation?.releaseYear ? String(editData.curation.releaseYear) : "",
+        collection: editData.curation?.collection || "",
         coverImageFit: editData.coverImageFit || "cover",
         isActive: editData.isActive !== false,
         isFeatured: editData.isFeatured === true,
@@ -66,6 +107,13 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
     }
     return { ...INITIAL_STATE };
   });
+
+  const [quotes, setQuotes] = useState(() =>
+    Array.isArray(editData?.quotes) ? editData.quotes.map((q) => ({ text: q.text || "", locator: q.locator || "", note: q.note || "" })) : [],
+  );
+  const [links, setLinks] = useState(() =>
+    Array.isArray(editData?.links) ? editData.links.map((l) => ({ label: l.label || "", url: l.url || "" })) : [],
+  );
 
   const [coverMode, setCoverMode] = useState(existingCover && !existingCover.startsWith("data:") ? "url" : "file");
   const [coverUrl, setCoverUrl] = useState(coverMode === "url" ? existingCover : "");
@@ -77,6 +125,16 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
     const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     setForm((prev) => ({ ...prev, [field]: value }));
   };
+
+  const addQuote = () => setQuotes((prev) => [...prev, { text: "", locator: "", note: "" }]);
+  const updateQuote = (i, key, val) =>
+    setQuotes((prev) => prev.map((q, idx) => (idx === i ? { ...q, [key]: val } : q)));
+  const removeQuote = (i) => setQuotes((prev) => prev.filter((_, idx) => idx !== i));
+
+  const addLink = () => setLinks((prev) => [...prev, { label: "", url: "" }]);
+  const updateLink = (i, key, val) =>
+    setLinks((prev) => prev.map((l, idx) => (idx === i ? { ...l, [key]: val } : l)));
+  const removeLink = (i) => setLinks((prev) => prev.filter((_, idx) => idx !== i));
 
   const handleCoverFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -132,6 +190,33 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
       formData.append("language", form.language);
       formData.append("difficulty", form.difficulty || "");
       formData.append("notes", form.notes);
+      formData.append("whyRecommend", form.whyRecommend);
+      formData.append("keyTakeaways", JSON.stringify(fromLines(form.keyTakeawaysText)));
+      formData.append(
+        "quotes",
+        JSON.stringify(quotes.filter((q) => q.text.trim())),
+      );
+      formData.append(
+        "audience",
+        JSON.stringify({
+          idealFor: fromLines(form.idealForText),
+          skipIf: fromLines(form.skipIfText),
+        }),
+      );
+      formData.append(
+        "curation",
+        JSON.stringify({
+          status: form.curationStatus || null,
+          priceModel: form.priceModel || null,
+          estimatedTime: form.estimatedTime.trim(),
+          releaseYear: form.releaseYear ? Number(form.releaseYear) : null,
+          collection: form.collection.trim(),
+        }),
+      );
+      formData.append(
+        "links",
+        JSON.stringify(links.filter((l) => l.label.trim() && l.url.trim())),
+      );
       formData.append("isActive", String(form.isActive));
       formData.append("isFeatured", String(form.isFeatured));
       formData.append("coverImageFit", form.coverImageFit || "cover");
@@ -144,10 +229,10 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
 
       if (editData) {
         await updateResource(editData._id || editData.id, formData);
-        showAdminToast("Kaynak guncellendi.", { type: "success" });
+        showAdminToast("Kaynak güncellendi.", { type: "success" });
       } else {
         await createResource(formData);
-        showAdminToast("Kaynak olusturuldu.", { type: "success" });
+        showAdminToast("Kaynak oluşturuldu.", { type: "success" });
       }
 
       onSuccess();
@@ -207,12 +292,94 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
             <input type="text" value={form.tags} onChange={handleChange("tags")} placeholder="react, frontend" />
           </div>
           <div className="form-group form-group--full">
-            <label>Aciklama</label>
+            <label>Açıklama</label>
             <textarea rows="3" value={form.description} onChange={handleChange("description")} />
           </div>
           <div className="form-group form-group--full">
-            <label>Notlar</label>
-            <textarea rows="2" value={form.notes} onChange={handleChange("notes")} />
+            <label>Neden Öneriyorum? (Kısa Küratör Gerekçesi)</label>
+            <textarea rows="2" value={form.whyRecommend} onChange={handleChange("whyRecommend")} placeholder="Bu kaynağı rafıma alma nedenim..." />
+          </div>
+
+          <div className="form-group">
+            <label>Okuma / İnceleme Durumu</label>
+            <select value={form.curationStatus} onChange={handleChange("curationStatus")}>
+              {CURATION_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Erişim / Ücret Modeli</label>
+            <select value={form.priceModel} onChange={handleChange("priceModel")}>
+              {PRICE_MODELS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Koleksiyon / Patika</label>
+            <input type="text" value={form.collection} onChange={handleChange("collection")} placeholder="Örn: Mimari Temeller" />
+          </div>
+          <div className="form-group">
+            <label>Tahmini Süre</label>
+            <input type="text" value={form.estimatedTime} onChange={handleChange("estimatedTime")} placeholder="Örn: ~10 saat, 45 dk, Sürekli referans" />
+          </div>
+          <div className="form-group">
+            <label>Yayın Yılı</label>
+            <input type="number" min="1950" max="2035" value={form.releaseYear} onChange={handleChange("releaseYear")} placeholder="2024" />
+          </div>
+
+          <div className="form-group form-group--full">
+            <label>Öne Çıkan Çıkarımlar (her satır 1 madde)</label>
+            <textarea rows="3" value={form.keyTakeawaysText} onChange={handleChange("keyTakeawaysText")} placeholder="Her satıra bir temel ders yazın..." />
+          </div>
+          <div className="form-group">
+            <label>Kime Göre? (her satır 1 madde)</label>
+            <textarea rows="3" value={form.idealForText} onChange={handleChange("idealForText")} placeholder="Örn: Dağıtık sistem tasarlayan backend geliştiriciler" />
+          </div>
+          <div className="form-group">
+            <label>Kime Göre Değil? (her satır 1 madde)</label>
+            <textarea rows="3" value={form.skipIfText} onChange={handleChange("skipIfText")} placeholder="Örn: Hızlı başlangıç arayan yeni başlayanlar" />
+          </div>
+
+          <div className="form-group form-group--full">
+            <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span>Altını Çizdiğim Alıntılar</span>
+              <button type="button" className="admin-btn admin-btn--cancel" onClick={addQuote} style={{ padding: "4px 10px", fontSize: 12 }}>
+                <Plus size={14} /> Alıntı Ekle
+              </button>
+            </label>
+            {quotes.map((q, i) => (
+              <div key={i} style={{ display: "grid", gap: 8, padding: 10, border: "1px solid rgba(128,128,128,0.25)", borderRadius: 8, marginTop: 8 }}>
+                <textarea rows="2" value={q.text} onChange={(e) => updateQuote(i, "text", e.target.value)} placeholder="Alıntı metni..." />
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8 }}>
+                  <input type="text" value={q.locator} onChange={(e) => updateQuote(i, "locator", e.target.value)} placeholder="Sayfa / Dakika (ör. Bölüm 3 · s. 84)" />
+                  <input type="text" value={q.note} onChange={(e) => updateQuote(i, "note", e.target.value)} placeholder="Kısa kenar notu (opsiyonel)" />
+                  <button type="button" className="admin-btn-icon" onClick={() => removeQuote(i)} aria-label="Alıntıyı sil">
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="form-group form-group--full">
+            <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span>Ek Bağlantılar (GitHub, Çeviri, Özet vb.)</span>
+              <button type="button" className="admin-btn admin-btn--cancel" onClick={addLink} style={{ padding: "4px 10px", fontSize: 12 }}>
+                <Plus size={14} /> Link Ekle
+              </button>
+            </label>
+            {links.map((l, i) => (
+              <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 2fr auto", gap: 8, marginTop: 8 }}>
+                <input type="text" value={l.label} onChange={(e) => updateLink(i, "label", e.target.value)} placeholder="Etiket (ör. GitHub)" />
+                <input type="url" value={l.url} onChange={(e) => updateLink(i, "url", e.target.value)} placeholder="https://..." />
+                <button type="button" className="admin-btn-icon" onClick={() => removeLink(i)} aria-label="Linki sil">
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="form-group form-group--full">
+            <label>Kişisel Notlar (Markdown destekli)</label>
+            <textarea rows="4" value={form.notes} onChange={handleChange("notes")} />
           </div>
 
           <div className="form-group form-group--full">

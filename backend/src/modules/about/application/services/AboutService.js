@@ -98,7 +98,12 @@ export class AboutService {
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    }).map((s) => ({ ...s, category: s.category || "other", level: Math.round(Number(s.level ?? 60)) }));
+    }).map((s) => {
+      const out = { ...s, category: s.category || "other" };
+      if (s.level !== undefined) out.level = Math.round(Number(s.level));
+      if (Array.isArray(s.usedIn)) out.usedIn = [...new Set(s.usedIn.map((u) => u.trim()).filter(Boolean))];
+      return out;
+    });
   }
 
   /** Every known section exactly once; unknown keys dropped, missing appended. */

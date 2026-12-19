@@ -7,8 +7,8 @@ import { AnimatePresence, motion } from "framer-motion";
  *   paper   → base tone (theme + a breath of the cover's tint)
  *   art     → the focused cover, blurred and saturated, filling the page
  *   wash    → palette gradient that keeps text legible over the art
- *   pattern → the hand-drawn Memphis pattern, now tinted by the accent and
- *             drifting with the scroll position (--dh-shift)
+ *   pattern → the blueprint grid shared with the projects page, tinted by
+ *             the accent and drifting with the scroll position (--dh-shift)
  *   grain   → paper grain
  */
 const DiscAmbience = forwardRef(({ artUrl, reduced }, ref) => (

@@ -46,13 +46,49 @@ export const createResourceController = (dependencies) => {
       payload.coverImage = req.file.path;
     }
 
+    if (dependencies.resourceTransferService && dependencies.resourceRepository) {
+      const prev = await dependencies.resourceRepository.findById(req.params.id);
+      if (prev) {
+        await dependencies.resourceTransferService.recordRevision(prev, {
+          reason: "update",
+          actorId: req.user?.id ?? req.user?._id?.toString?.() ?? null,
+        });
+      }
+    }
+
     const resource = await updateResourceUseCase(req.params.id, payload, dependencies);
     res.json(resource);
   });
 
   const remove = asyncHandler(async (req, res) => {
+    if (dependencies.resourceTransferService && dependencies.resourceRepository) {
+      const prev = await dependencies.resourceRepository.findById(req.params.id);
+      if (prev) {
+        await dependencies.resourceTransferService.recordRevision(prev, {
+          reason: "delete",
+          actorId: req.user?.id ?? req.user?._id?.toString?.() ?? null,
+        });
+      }
+    }
+
     const result = await deleteResourceUseCase(req.params.id, dependencies);
     res.json(result);
+  });
+
+  const trackView = asyncHandler(async (req, res) => {
+    const stats = await dependencies.resourceService.trackView(req.params.id);
+    res.json(stats);
+  });
+
+  const toggleUpvote = asyncHandler(async (req, res) => {
+    const delta = req.body?.delta ?? 1;
+    const stats = await dependencies.resourceService.toggleUpvote(req.params.id, delta);
+    res.json(stats);
+  });
+
+  const trackClick = asyncHandler(async (req, res) => {
+    const stats = await dependencies.resourceService.trackClick(req.params.id);
+    res.json(stats);
   });
 
   return {
@@ -61,6 +97,9 @@ export const createResourceController = (dependencies) => {
     create,
     update,
     remove,
+    trackView,
+    toggleUpvote,
+    trackClick,
   };
 };
 

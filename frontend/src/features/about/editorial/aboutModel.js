@@ -43,6 +43,25 @@ export const CATEGORY_LABELS = {
   other: "Diğer",
 };
 
+/** Optional usage cadence — qualitative signal, never a score/percentage. */
+export const CADENCE_LABELS = {
+  daily: "Günlük",
+  often: "Sık",
+  familiar: "Aşina",
+};
+
+/** Default role/context line when a skill has no explicit `note`. */
+export const CATEGORY_ROLES = {
+  language: "Dil & tip sistemi",
+  frontend: "Arayüz & etkileşim",
+  backend: "Servis & API mimarisi",
+  mobile: "Mobil uygulama",
+  data: "Veritabanı & önbellek",
+  devops: "Altyapı & dağıtım",
+  design: "Arayüz & ürün tasarımı",
+  other: "Araç & ekosistem",
+};
+
 export const AVAILABILITY = {
   open: { label: "Yeni projelere açığım", tone: "open" },
   limited: { label: "Sınırlı müsaitlik", tone: "limited" },
@@ -138,7 +157,37 @@ export const toAboutView = (content, github) => {
   const longest = Math.max(1, ...experiences.map((e) => e.months));
   experiences.forEach((e) => { e.share = e.months / longest; });
 
-  const skills = list(content.skills).sort(byOrder);
+  // Cross-reference where each technology appears across experiences & services.
+  const usedInByTech = new Map();
+  const addUsage = (techName, label) => {
+    if (!techName || !label) return;
+    const key = String(techName).trim().toLocaleLowerCase("tr-TR");
+    if (!usedInByTech.has(key)) usedInByTech.set(key, []);
+    const arr = usedInByTech.get(key);
+    if (!arr.includes(label)) arr.push(label);
+  };
+  experiences.forEach((e) => {
+    const label = e.organization || e.title;
+    list(e.tech).forEach((t) => addUsage(t, label));
+  });
+  list(content.services).forEach((s) => {
+    list(s.tech).forEach((t) => addUsage(t, s.title));
+  });
+
+  const skills = list(content.skills).sort(byOrder).map((s) => {
+    const key = String(s.name || "").trim().toLocaleLowerCase("tr-TR");
+    const derived = usedInByTech.get(key) || [];
+    const explicit = list(s.usedIn).filter(Boolean);
+    const usedIn = [...new Set([...explicit, ...derived])];
+    return {
+      ...s,
+      category: s.category || "other",
+      categoryLabel: CATEGORY_LABELS[s.category] || CATEGORY_LABELS.other,
+      roleNote: s.note || CATEGORY_ROLES[s.category] || CATEGORY_ROLES.other,
+      cadenceLabel: s.cadence ? CADENCE_LABELS[s.cadence] || s.cadence : "",
+      usedIn,
+    };
+  });
   const categories = [...new Set(skills.map((s) => s.category || "other"))];
   const profile = content.profile || {};
   const name = profile.displayName || profile.fullName || content.header?.title || "";

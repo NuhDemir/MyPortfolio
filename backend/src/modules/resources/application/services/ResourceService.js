@@ -46,6 +46,9 @@ export class ResourceService {
     if (filters.tag) filter.tags = filters.tag;
     if (filters.language) filter.language = filters.language;
     if (filters.difficulty) filter.difficulty = filters.difficulty;
+    if (filters.collection) filter["curation.collection"] = filters.collection;
+    if (filters.status) filter["curation.status"] = filters.status;
+    if (filters.priceModel) filter["curation.priceModel"] = filters.priceModel;
     if (filters.featured !== undefined) filter.isFeatured = filters.featured === "true" || filters.featured === true;
 
     return this.resourceRepository.findAll(filter);
@@ -126,6 +129,25 @@ export class ResourceService {
       throw new Error("Kaynak bulunamadı.");
     }
     return result;
+  }
+
+  async trackView(id) {
+    const updated = await this.resourceRepository.incrementCounter(id, "views", 1);
+    if (!updated) throw new Error("Kaynak bulunamadı.");
+    return { views: updated.views, upvotes: updated.upvotes, clicks: updated.clicks };
+  }
+
+  async toggleUpvote(id, delta = 1) {
+    const step = Number(delta) < 0 ? -1 : 1;
+    const updated = await this.resourceRepository.incrementCounter(id, "upvotes", step);
+    if (!updated) throw new Error("Kaynak bulunamadı.");
+    return { views: updated.views, upvotes: updated.upvotes, clicks: updated.clicks };
+  }
+
+  async trackClick(id) {
+    const updated = await this.resourceRepository.incrementCounter(id, "clicks", 1);
+    if (!updated) throw new Error("Kaynak bulunamadı.");
+    return { views: updated.views, upvotes: updated.upvotes, clicks: updated.clicks };
   }
 }
 

@@ -69,23 +69,25 @@
   background:
     linear-gradient(180deg, color-mix(in oklab, var(--dh-deep) 70%, transparent) 0%, color-mix(in oklab, var(--dh-deep) 28%, transparent) 45%, color-mix(in oklab, var(--dh-deep) 82%, transparent) 100%);
 }
-/* Memphis pattern (hand-authored SVG) used as a mask → painted in the cover accent */
+/* Blueprint grid — the same pattern as the projects page (px-amb__grid),
+   tinted by the cover accent; it slides with the wheel (--dh-shift) */
 .dh-amb__pattern {
-  inset: -260px;
-  background-color: var(--dh-accent);
-  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'><g fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'><path d='M16 34c9-12 18 12 27 0s18 12 27 0' stroke-width='6'/><path d='M130 24l19 33h-38z' stroke-width='3.5'/><circle cx='188' cy='88' r='11' stroke-width='3.5'/><path d='M34 132l12-12 12 12 12-12 12 12' stroke-width='4'/><path d='M146 156c9-12 18 12 27 0s18 12 27 0' stroke-width='6'/><path d='M52 186l16 18M68 186l-16 18' stroke-width='5'/></g><g fill='black'><circle cx='104' cy='176' r='3'/><circle cx='118' cy='190' r='3'/><circle cx='92' cy='96' r='3'/><circle cx='206' cy='206' r='3'/></g></svg>");
-  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'><g fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'><path d='M16 34c9-12 18 12 27 0s18 12 27 0' stroke-width='6'/><path d='M130 24l19 33h-38z' stroke-width='3.5'/><circle cx='188' cy='88' r='11' stroke-width='3.5'/><path d='M34 132l12-12 12 12 12-12 12 12' stroke-width='4'/><path d='M146 156c9-12 18 12 27 0s18 12 27 0' stroke-width='6'/><path d='M52 186l16 18M68 186l-16 18' stroke-width='5'/></g><g fill='black'><circle cx='104' cy='176' r='3'/><circle cx='118' cy='190' r='3'/><circle cx='92' cy='96' r='3'/><circle cx='206' cy='206' r='3'/></g></svg>");
-  -webkit-mask-size: 240px 240px;
-  mask-size: 240px 240px;
-  -webkit-mask-position: calc(var(--dh-shift, 0px) * -0.45) calc(var(--dh-shift, 0px) * -1);
-  mask-position: calc(var(--dh-shift, 0px) * -0.45) calc(var(--dh-shift, 0px) * -1);
-  opacity: 0.16;
+  inset: -160px;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--dh-accent) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--dh-accent) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(color-mix(in oklab, var(--dh-accent) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--dh-accent) 9%, transparent) 1px, transparent 1px);
+  background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px;
+  background-position: calc(var(--dh-shift, 0px) * -0.6) 0;
+  -webkit-mask: radial-gradient(70% 60% at 50% 40%, black, transparent 85%);
+  mask: radial-gradient(70% 60% at 50% 40%, black, transparent 85%);
+  opacity: 0.5;
   animation: dh-drift 90s linear infinite;
-  transition: opacity 1.2s var(--dh-ease), background-color 1.2s var(--dh-ease);
+  transition: opacity 1.2s var(--dh-ease);
 }
-.dh.tone-dark .dh-amb__pattern { opacity: 0.12; }
-.dh.is-focus .dh-amb__pattern { opacity: 0.2; mix-blend-mode: soft-light; }
-@keyframes dh-drift { to { transform: translate3d(240px, 240px, 0) rotate(0.001deg); } }
+.dh.is-focus .dh-amb__pattern { opacity: 0.32; }
+@keyframes dh-drift { to { transform: translate3d(160px, 160px, 0); } }
 .dh-amb__grain {
   opacity: 0.12;
   mix-blend-mode: multiply;

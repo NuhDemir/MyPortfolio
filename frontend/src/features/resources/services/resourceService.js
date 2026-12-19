@@ -1,6 +1,6 @@
 import { axiosClient } from "@core";
 
-const REQUEST_TIMEOUT_MS = 2800;
+const REQUEST_TIMEOUT_MS = 8000;
 
 const normalizeResource = (r) => ({
   ...r,
@@ -10,7 +10,11 @@ const normalizeResource = (r) => ({
 });
 
 const normalizeCollection = (payload) => {
-  const items = Array.isArray(payload) ? payload : [];
+  const items = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.items)
+      ? payload.items
+      : [];
   return items.map(normalizeResource);
 };
 
@@ -25,7 +29,7 @@ const buildQueryParams = (filters = {}) => {
 };
 
 export const fetchResources = async (options = {}) => {
-  const { signal, filters = {} } = options;
+  const { signal, filters = {}, includeSource = false } = options;
 
   try {
     const response = await axiosClient.get("/resources", {
@@ -34,9 +38,11 @@ export const fetchResources = async (options = {}) => {
       params: buildQueryParams(filters),
     });
     const resources = normalizeCollection(response.data);
-    return resources;
+    return includeSource
+      ? { items: resources, source: resources.length > 0 ? "live" : "empty" }
+      : resources;
   } catch {
-    return [];
+    return includeSource ? { items: [], source: "error" } : [];
   }
 };
 
@@ -49,6 +55,33 @@ export const fetchResourceBySlug = async (slug, options = {}) => {
       signal,
     });
     return normalizeResource(response.data);
+  } catch {
+    return null;
+  }
+};
+
+export const trackResourceView = async (id) => {
+  try {
+    const { data } = await axiosClient.post(`/resources/${id}/view`, {}, { timeout: REQUEST_TIMEOUT_MS });
+    return data;
+  } catch {
+    return null;
+  }
+};
+
+export const toggleResourceUpvote = async (id, delta = 1) => {
+  const { data } = await axiosClient.post(
+    `/resources/${id}/upvote`,
+    { delta },
+    { timeout: REQUEST_TIMEOUT_MS },
+  );
+  return data;
+};
+
+export const trackResourceClick = async (id) => {
+  try {
+    const { data } = await axiosClient.post(`/resources/${id}/click`, {}, { timeout: REQUEST_TIMEOUT_MS });
+    return data;
   } catch {
     return null;
   }

@@ -2,6 +2,7 @@ import express from "express";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
 import createResourceUpload from "../../../infrastructure/storage/CloudinaryStorageService.js";
 import createResourceController from "../controllers/resource.controller.js";
+import createResourceAdminController from "../controllers/resourceAdmin.controller.js";
 import {
   createResourceSchema,
   updateResourceSchema,
@@ -10,9 +11,25 @@ import {
 export const createResourceRouter = ({ middleware, ...dependencies }) => {
   const router = express.Router();
   const controller = createResourceController(dependencies);
+  const adminController = createResourceAdminController(dependencies);
   const upload = createResourceUpload();
+  const admin = [middleware.protect, middleware.authorizeAdmin];
 
+  // ── Admin: list all, JSON transfer, revisions (must stay before "/:slug") ──
+  router.get("/admin/list", ...admin, adminController.listAll);
+  router.get("/admin/export", ...admin, adminController.exportAll);
+  router.get("/admin/export/:idOrSlug", ...admin, adminController.exportOne);
+  router.get("/admin/template", ...admin, adminController.template);
+  router.post("/admin/import", ...admin, adminController.importJson);
+  router.get("/admin/revisions", ...admin, adminController.listRevisions);
+  router.get("/admin/revisions/:id", ...admin, adminController.getRevision);
+  router.post("/admin/revisions/:id/restore", ...admin, adminController.restoreRevision);
+
+  // ── Public ──────────────────────────────────────────────────────────────────
   router.get("/", controller.list);
+  router.post("/:id/view", controller.trackView);
+  router.post("/:id/upvote", controller.toggleUpvote);
+  router.post("/:id/click", controller.trackClick);
   router.get("/:slug", controller.get);
 
   router.post(

@@ -181,14 +181,30 @@ export const Tracklist = ({ view, reduced, index }) => {
 export const Credits = ({ view, reduced, index }) => {
   const [cat, setCat] = useState("all");
   const [sort, setSort] = useState("order");
+  const featured = useMemo(() => view.skills.filter((s) => s.featured), [view.skills]);
   const items = useMemo(() => {
     const base = cat === "all" ? view.skills : view.skills.filter((s) => (s.category || "other") === cat);
-    if (sort === "level") return [...base].sort((a, b) => (b.level ?? 0) - (a.level ?? 0));
+    if (sort === "featured") return [...base].sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
     if (sort === "az") return [...base].sort((a, b) => a.name.localeCompare(b.name, "tr"));
     return base;
   }, [view.skills, cat, sort]);
+
   return (
     <Section id="skills" index={index} title="Krediler" reduced={reduced}>
+      {featured.length > 0 && (
+        <motion.div className="ax-credits__lead" {...rise(reduced, 0.05)} aria-label="Ana yığın">
+          <span className="ed-eyebrow">Ana yığın · Günlük üretim</span>
+          <ul className="ax-credits__core">
+            {featured.map((s) => (
+              <li key={s.name}>
+                <strong>{s.name}</strong>
+                <span>{s.note || s.categoryLabel}</span>
+              </li>
+            ))}
+          </ul>
+        </motion.div>
+      )}
+
       <div className="ax-tabs" role="tablist" aria-label="Yetenek kategorisi">
         <LayoutGroup id="ax-cats">
           {["all", ...view.categories].map((c) => (
@@ -201,33 +217,43 @@ export const Credits = ({ view, reduced, index }) => {
         <label className="ax-sort">
           <span className="sr-only">Sırala</span>
           <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            <option value="order">Önerilen</option>
-            <option value="level">Seviye</option>
+            <option value="order">Kürasyon</option>
+            <option value="featured">Ana yığın önce</option>
             <option value="az">A → Z</option>
           </select>
         </label>
       </div>
+
       <motion.ul layout className="ax-credits">
         <AnimatePresence mode="popLayout" initial={false}>
-          {items.map((s) => (
-            <motion.li
-              layout
-              key={s.name}
-              className={`ax-credit ${s.featured ? "is-featured" : ""}`}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.4, ease: EASE_OUT }}
-            >
-              <span className="ax-credit__name">{s.name}{s.featured && <sup aria-label="öne çıkan">✳</sup>}</span>
-              <span className="ax-credit__dots" aria-hidden="true" />
-              <span className="ax-credit__cat">{CATEGORY_LABELS[s.category] || ""}</span>
-              <span className="ax-credit__meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.level ?? 0} aria-label={`${s.name} seviyesi`}>
-                <motion.i initial={{ scaleX: 0 }} whileInView={{ scaleX: (s.level ?? 0) / 100 }} viewport={{ once: true }} transition={{ duration: 1, ease: EASE_OUT }} />
-              </span>
-              <span className="ax-credit__lvl">{s.level ?? "—"}{s.years ? <small> · {s.years} yıl</small> : null}</span>
-            </motion.li>
-          ))}
+          {items.map((s) => {
+            const contextText = s.note || (s.usedIn?.length ? s.usedIn.join(" · ") : s.roleNote);
+            const badgeText = s.cadenceLabel || (s.featured ? "Ana yığın" : s.years ? `${s.years} yıl` : "");
+            return (
+              <motion.li
+                layout
+                key={s.name}
+                className={`ax-credit ${s.featured ? "is-featured" : ""}`}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.4, ease: EASE_OUT }}
+              >
+                <span className="ax-credit__main">
+                  <span className="ax-credit__name">
+                    {s.name}
+                    {s.featured && <sup aria-label="Ana yığın">✳</sup>}
+                  </span>
+                  {contextText && <span className="ax-credit__role">{contextText}</span>}
+                </span>
+                <span className="ax-credit__dots" aria-hidden="true" />
+                <span className="ax-credit__meta">
+                  {badgeText && <span className="ax-credit__badge">{badgeText}</span>}
+                  <span className="ax-credit__cat">{CATEGORY_LABELS[s.category] || ""}</span>
+                </span>
+              </motion.li>
+            );
+          })}
         </AnimatePresence>
       </motion.ul>
     </Section>

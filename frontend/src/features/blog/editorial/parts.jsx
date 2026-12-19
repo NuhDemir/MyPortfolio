@@ -7,8 +7,8 @@ import { EASE_OUT } from "@shared/editorial/motionTokens.js";
  */
 
 /** Room around the page: tinted paper, optional blurred cover, accent pattern, grain. */
-export const BlogAmbience = ({ artUrl }) => (
-  <div className="bx-amb" aria-hidden="true">
+export const BlogAmbience = ({ artUrl, dim = false }) => (
+  <div className={`bx-amb ${dim ? "is-dim" : ""}`} aria-hidden="true">
     <div className="bx-amb__paper" />
     <AnimatePresence>
       {artUrl && (
@@ -16,9 +16,9 @@ export const BlogAmbience = ({ artUrl }) => (
           key={artUrl}
           className="bx-amb__art"
           style={{ backgroundImage: `url(${artUrl})` }}
-          initial={{ opacity: 0, scale: 1.25 }}
-          animate={{ opacity: 1, scale: 1.1 }}
-          exit={{ opacity: 0, transition: { duration: 0.8 } }}
+          initial={{ opacity: 0, scale: 1.3 }}
+          animate={{ opacity: 1, scale: 1.12 }}
+          exit={{ opacity: 0, transition: { duration: 0.9 } }}
           transition={{ duration: 1.6, ease: EASE_OUT }}
         />
       )}

@@ -114,7 +114,7 @@ const BlogDetailPage = () => {
   return (
     <main className={`bx bx-detail bx-size-${reader.size} ${reader.focus ? "is-focus" : ""}`} style={vars}>
       <ReadingLine />
-      <BlogAmbience artUrl={post.cover} />
+      <BlogAmbience artUrl={post.cover} dim />
       <EditorialNav night={theme === "dark"} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />
       <HighlightShare selection={selection} />
 
