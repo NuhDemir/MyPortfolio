@@ -1,7 +1,7 @@
 import React, { useState, useCallback, memo } from "react";
 import Modal from "../../../../shared/ui/Modal.jsx";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { useCodeStyle } from "../../../../shared/editorial/useCodeStyle.js";
 import { Play } from "lucide-react";
 import "./BlogCodePlayground.css";
 
@@ -31,6 +31,7 @@ const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", t
   const [output, setOutput] = useState([]);
   const [runError, setRunError] = useState(null);
   const [hasRun, setHasRun] = useState(false);
+  const codeStyle = useCodeStyle();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleRun = useCallback(() => {
@@ -70,14 +71,22 @@ const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", t
 
   return (
     <>
-      <div 
-        className="bcp-text-snippet-wrapper" 
+      <div
+        className="bcp-text-snippet-wrapper"
+        role="button"
+        tabIndex={0}
+        aria-label="Kodu playground'da aç"
         onClick={() => setIsModalOpen(true)}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setIsModalOpen(true); } }}
       >
+        <div className="cb-snippet-meta">
+          <span className="cb-snippet-lang">{language || "javascript"} · canlı</span>
+          <span className="cb-snippet-run"><Play size={12} fill="currentColor" /> Çalıştır</span>
+        </div>
         <SyntaxHighlighter
           PreTag="div"
           language={language || "javascript"}
-          style={vscDarkPlus}
+          style={codeStyle}
           customStyle={{ margin: 0, padding: 0, background: "transparent", display: "block" }}
           showLineNumbers={false}
           wrapLines={true}

@@ -24,7 +24,15 @@ export const PageTransitionWrapper = ({ children }) => {
       tl.fromTo(
         containerRef.current,
         { x: 60, opacity: 0 },
-        { x: 0, opacity: 1, duration: DURATION, ease: "power2.out" },
+        {
+          x: 0,
+          opacity: 1,
+          duration: DURATION,
+          ease: "power2.out",
+          // A lingering transform makes this div the containing block of every
+          // position:fixed descendant (navs, cursors, progress bars) — clear it.
+          clearProps: "transform,opacity",
+        },
       );
     });
 
@@ -35,7 +43,7 @@ export const PageTransitionWrapper = ({ children }) => {
     <div
       ref={containerRef}
       className="page-transition-wrapper"
-      style={{ minHeight: "100vh", willChange: "transform, opacity" }}
+      style={{ minHeight: "100vh" }}
     >
       {children}
     </div>

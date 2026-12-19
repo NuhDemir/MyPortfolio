@@ -11,7 +11,7 @@ const Title = forwardRef((_, ref) => {
 
   useLayoutEffect(() => {
     const letters = letterRefs.current.filter(Boolean);
-    if (!letters.length) {
+    if (!letters.length || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       return undefined;
     }
 

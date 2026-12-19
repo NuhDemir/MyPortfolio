@@ -1,0 +1,216 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   BLOG — modals & code surfaces in the editorial language.
+   Scope: body.ed-body (set by useEditorialBody while a blog page is mounted),
+   so portalled modals (code viewer, playground, newsletter) match the page.
+   ═══════════════════════════════════════════════════════════════════════════ */
+body.ed-body {
+  --edp-ink: #121110;
+  --edp-paper: #f2f0ec;
+  --edp-accent: var(--ed-accent, #ff7a45);
+  --edp-code: #0f0f12;
+  --edp-code-head: #17171b;
+}
+body.ed-body[data-ed-tone="dark"] { --edp-ink: #f2efe9; --edp-paper: #141416; }
+
+/* ── Modal shell ────────────────────────────────────────────────────────── */
+body.ed-body .modal-overlay {
+  background: color-mix(in oklab, var(--edp-paper) 45%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+body.ed-body .modal-container {
+  max-width: 600px;
+  border-radius: 6px;
+  background: var(--edp-paper);
+  color: var(--edp-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--edp-ink) 22%, transparent), 0 40px 120px rgba(0, 0, 0, 0.35);
+  --ds-fg: var(--edp-ink);
+}
+body.ed-body .modal-container:has(.cb-container--modal, .bcp-wrap--modal) { max-width: min(1120px, 94vw); }
+body.ed-body .modal-container > [class*="pattern"] { display: none; }
+body.ed-body .modal-header {
+  padding: 18px 24px 14px;
+  background: var(--edp-paper);
+  border-bottom: 1px solid var(--edp-ink);
+  border-radius: 6px 6px 0 0;
+}
+body.ed-body .modal-header h2 {
+  margin: 0;
+  font: 400 clamp(30px, 3.4vw, 44px)/0.95 var(--ed-serif, Georgia, serif);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--edp-ink);
+}
+body.ed-body .modal-close-button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--edp-ink);
+  color: var(--edp-paper);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+body.ed-body .modal-close-button:hover { transform: rotate(90deg); }
+body.ed-body .modal-content { padding: 22px 24px 26px; }
+body.ed-body .modal-content:has(.cb-container--modal, .bcp-wrap--modal) { padding: 0; }
+
+/* ── Code surfaces: theme-aware (paper in light, ink in dark) ─────────────── */
+body.ed-body {
+  --edc-bg: #f7f5f0;
+  --edc-head: #ece9e2;
+  --edc-fg: #1b1a18;
+  --edc-fg-2: rgba(27, 26, 24, 0.55);
+  --edc-line: rgba(27, 26, 24, 0.12);
+  --edc-hover: rgba(27, 26, 24, 0.06);
+  --edc-shadow: 0 22px 50px -34px rgba(40, 30, 20, 0.45);
+}
+body.ed-body[data-ed-tone="dark"] {
+  --edc-bg: #0f0f12;
+  --edc-head: #17171b;
+  --edc-fg: #ece8e1;
+  --edc-fg-2: rgba(236, 232, 225, 0.55);
+  --edc-line: rgba(255, 255, 255, 0.08);
+  --edc-hover: rgba(255, 255, 255, 0.07);
+  --edc-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.7);
+}
+
+/* Code block (viewer) */
+body.ed-body .cb-container {
+  border-radius: 10px;
+  border: 1px solid var(--edc-line);
+  background: var(--edc-bg);
+  color: var(--edc-fg);
+  box-shadow: var(--edc-shadow);
+}
+body.ed-body .cb-container--modal { border-radius: 0 0 6px 6px !important; }
+body.ed-body .cb-header {
+  padding: 10px 16px;
+  background: var(--edc-head);
+  border-bottom: 1px solid var(--edc-line);
+  backdrop-filter: none;
+}
+body.ed-body .cb-traffic-lights { display: none; }
+body.ed-body .cb-lang-badge {
+  font: 600 10.5px/1 var(--ed-sans, sans-serif);
+  letter-spacing: 0.24em;
+  color: var(--edp-accent);
+}
+body.ed-body .cb-filename { font: 400 18px/1 var(--ed-serif, Georgia, serif); color: var(--edc-fg); }
+body.ed-body .cb-btn { color: var(--edc-fg-2); border-radius: 999px; }
+body.ed-body .cb-btn:hover { color: var(--edc-fg); background: var(--edc-hover); }
+body.ed-body .cb-btn--active { color: var(--edp-accent); }
+body.ed-body .cb-content { scrollbar-color: var(--edc-line) transparent; }
+body.ed-body .cb-line--highlighted { border-left-color: var(--edp-accent); background: color-mix(in oklab, var(--edp-accent) 14%, transparent); }
+body.ed-body .cb-content pre { padding: 20px 22px !important; color: var(--edc-fg); }
+
+/* Inline snippet (click to open the viewer) */
+body.ed-body .cb-text-snippet-wrapper,
+body.ed-body .bcp-text-snippet-wrapper {
+  position: relative;
+  margin: 1.8em 0;
+  padding: 0 18px 16px;
+  border: 1px solid var(--edc-line);
+  border-radius: 10px;
+  background: var(--edc-bg);
+  color: var(--edc-fg);
+  box-shadow: inset 3px 0 0 var(--edp-accent), var(--edc-shadow);
+  font-size: 14.5px;
+  line-height: 1.7;
+  overflow: hidden;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s;
+}
+body.ed-body .cb-text-snippet-wrapper:hover,
+body.ed-body .bcp-text-snippet-wrapper:hover,
+body.ed-body .cb-text-snippet-wrapper:focus-visible,
+body.ed-body .bcp-text-snippet-wrapper:focus-visible {
+  background: var(--edc-bg);
+  transform: translateY(-2px);
+  box-shadow: inset 5px 0 0 var(--edp-accent), 0 30px 60px -34px rgba(0, 0, 0, 0.5);
+}
+body.ed-body .cb-snippet-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 -18px 14px;
+  padding: 9px 12px 9px 18px;
+  border-bottom: 1px solid var(--edc-line);
+  background: var(--edc-head);
+  font: 600 10px/1 var(--ed-sans, "Inter", sans-serif);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--edc-fg-2);
+}
+body.ed-body .cb-snippet-lang { color: var(--edp-accent); }
+body.ed-body .cb-snippet-lines { margin-right: auto; }
+body.ed-body .cb-snippet-copy,
+body.ed-body .cb-snippet-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--edc-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--edc-fg);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+body.ed-body .cb-snippet-copy:hover,
+body.ed-body .cb-snippet-run,
+body.ed-body .bcp-text-snippet-wrapper:hover .cb-snippet-run { background: var(--edp-accent); border-color: transparent; color: #111; }
+
+/* The overlay label is redundant now that the meta row is always visible. */
+body.ed-body .cb-snippet-hover-overlay,
+body.ed-body .bcp-snippet-hover-overlay { display: none; }
+
+/* Live playground (viewer) */
+body.ed-body .bcp-wrap {
+  border-radius: 10px;
+  border: 1px solid var(--edc-line);
+  background: var(--edc-bg);
+  color: var(--edc-fg);
+  overflow: hidden;
+}
+body.ed-body .bcp-wrap--modal { border-radius: 0 0 6px 6px; border: 0; }
+body.ed-body .bcp-header, body.ed-body .bcp-output__header, body.ed-body .bcp-footer, body.ed-body .bcp-output {
+  background: var(--edc-head);
+  border-color: var(--edc-line);
+  color: var(--edc-fg-2);
+}
+body.ed-body .bcp-title { font: 400 20px/1 var(--ed-serif, Georgia, serif); color: var(--edc-fg); }
+body.ed-body .bcp-lang, body.ed-body .bcp-badge {
+  font: 600 10px/1 var(--ed-sans, sans-serif);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--edp-accent);
+  background: transparent;
+  border: 1px solid color-mix(in oklab, var(--edp-accent) 50%, transparent);
+  border-radius: 999px;
+}
+body.ed-body .bcp-btn { border-radius: 999px; font-family: var(--ed-sans, sans-serif); color: var(--edc-fg-2); border-color: var(--edc-line); }
+body.ed-body .bcp-btn:hover { color: var(--edc-fg); border-color: var(--edc-fg-2); }
+body.ed-body .bcp-btn--run { background: var(--edp-accent); color: #111; border-color: transparent; }
+body.ed-body .bcp-btn--run:hover { filter: brightness(1.08); color: #111; background: var(--edp-accent); }
+body.ed-body .bcp-line-numbers { background: transparent; border-color: var(--edc-line); color: var(--edc-fg-2); opacity: 0.6; }
+body.ed-body .bcp-textarea { color: var(--edc-fg); caret-color: var(--edp-accent); }
+body.ed-body .bcp-output__line { border-color: var(--edc-line); }
+body.ed-body .bcp-output__line--log { color: var(--edc-fg); }
+body.ed-body .bcp-output__line--empty, body.ed-body .bcp-output__prefix, body.ed-body .bcp-output__count { color: var(--edc-fg-2); }
+body.ed-body .bcp-output__line--error { color: #d9473a; }
+body.ed-body[data-ed-tone="dark"] .bcp-output__line--error { color: #ff8a80; }
+body.ed-body .bcp-output__line--warn { color: #b07800; }
+body.ed-body[data-ed-tone="dark"] .bcp-output__line--warn { color: #fbbf24; }
+
+/* ── Inline code inside prose ──────────────────────────────────────────── */
+body.ed-body .bx-article .blog-inline-code {
+  padding: 0.1em 0.4em;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--edp-accent) 16%, transparent);
+  color: inherit;
+  font-size: 0.88em;
+}

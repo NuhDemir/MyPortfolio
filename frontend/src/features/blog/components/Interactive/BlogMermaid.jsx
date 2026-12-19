@@ -20,32 +20,42 @@ const getMermaid = async () => {
   return mermaidInstance;
 };
 
-// Compact, Apple-HIG-leaning theme tokens — smaller type, tighter spacing,
-// softer strokes so diagrams read as part of the article, not a foreign chart.
+// Editorial tokens: paper + ink with hairline strokes, so diagrams read as
+// part of the printed page in both themes (no foreign indigo chart look).
 const THEME_VARS = {
   light: {
     fontSize: "13px",
-    primaryColor: "#eef2ff",
-    primaryBorderColor: "#6366f1",
-    primaryTextColor: "#1f2430",
-    lineColor: "#a1a8b8",
-    secondaryColor: "#f4f5f7",
-    tertiaryColor: "#ffffff",
-    edgeLabelBackground: "#ffffff",
-    clusterBkg: "#f6f7fb",
-    clusterBorder: "#e2e5ec",
+    background: "transparent",
+    primaryColor: "#f7f5f0",
+    primaryBorderColor: "#121110",
+    primaryTextColor: "#121110",
+    secondaryColor: "#efece6",
+    secondaryBorderColor: "#8a857c",
+    tertiaryColor: "#fbfaf7",
+    lineColor: "#6f6a62",
+    textColor: "#121110",
+    edgeLabelBackground: "#eeece8",
+    clusterBkg: "#f1eee8",
+    clusterBorder: "#c9c4ba",
+    noteBkgColor: "#fbf1e6",
+    noteBorderColor: "#ff7a45",
   },
   dark: {
     fontSize: "13px",
-    primaryColor: "#232538",
-    primaryBorderColor: "#818cf8",
-    primaryTextColor: "#e7e9f2",
-    lineColor: "#565b73",
-    secondaryColor: "#1c1e2c",
-    tertiaryColor: "#15161f",
-    edgeLabelBackground: "#1c1e2c",
-    clusterBkg: "#1a1b28",
-    clusterBorder: "#2c2f42",
+    background: "transparent",
+    primaryColor: "#1b1b1f",
+    primaryBorderColor: "#f2efe9",
+    primaryTextColor: "#f2efe9",
+    secondaryColor: "#232327",
+    secondaryBorderColor: "#77736c",
+    tertiaryColor: "#151518",
+    lineColor: "#9b968e",
+    textColor: "#f2efe9",
+    edgeLabelBackground: "#111113",
+    clusterBkg: "#18181b",
+    clusterBorder: "#3a3a40",
+    noteBkgColor: "#2a1d15",
+    noteBorderColor: "#ff7a45",
   },
 };
 
@@ -58,8 +68,8 @@ const THEME_VARS = {
 const buildConfig = (theme) => ({
   startOnLoad: false,
   securityLevel: "strict",
-  fontFamily: "var(--ds-font-body, -apple-system, 'SF Pro Text', Inter, sans-serif)",
-  theme: theme === "dark" ? "dark" : "base",
+  fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+  theme: "base",
   themeVariables: theme === "dark" ? THEME_VARS.dark : THEME_VARS.light,
   layout: "elk",
   elk: {
@@ -82,17 +92,25 @@ const BlogMermaid = memo(({ chart }) => {
   const [svg, setSvg] = useState(null);
   const [error, setError] = useState(null);
   const [expanded, setExpanded] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
     const render = async () => {
       if (!chart || !chart.trim()) {
-        setError("Bos diyagram verisi.");
+        setError({ kind: "syntax", message: "Boş diyagram verisi." });
+        return;
+      }
+      let mermaid;
+      try {
+        mermaid = await getMermaid();
+      } catch {
+        // Stale dev deps or a dropped connection: the chunk itself failed.
+        if (!cancelled) { setError({ kind: "load" }); setSvg(null); }
         return;
       }
       try {
-        const mermaid = await getMermaid();
         mermaid.initialize(buildConfig(theme));
         const { svg: renderedSvg } = await mermaid.render(`bm-${uid}`, chart.trim());
         if (!cancelled) {
@@ -101,7 +119,7 @@ const BlogMermaid = memo(({ chart }) => {
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e?.message || "Diyagram render edilemedi.");
+          setError({ kind: "syntax", message: e?.message || "Diyagram render edilemedi." });
           setSvg(null);
         }
       }
@@ -111,7 +129,7 @@ const BlogMermaid = memo(({ chart }) => {
     return () => {
       cancelled = true;
     };
-  }, [chart, theme, uid]);
+  }, [chart, theme, uid, attempt]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -132,8 +150,17 @@ const BlogMermaid = memo(({ chart }) => {
 
   if (error) {
     return (
-      <div className="bm-error">
-        <span>&#9888; Mermaid diyagrami olusturulamadi: {error}</span>
+      <div className="bm-error" role="alert">
+        <span>
+          {error.kind === "load"
+            ? "Diyagram modülü yüklenemedi. Bağlantı ya da önbellek sorunu olabilir."
+            : `Diyagram çizilemedi: ${error.message}`}
+        </span>
+        {error.kind === "load" && (
+          <button type="button" className="bm-toolbar__btn bm-retry" onClick={() => { setError(null); setAttempt((n) => n + 1); }}>
+            Tekrar dene
+          </button>
+        )}
       </div>
     );
   }
@@ -142,7 +169,7 @@ const BlogMermaid = memo(({ chart }) => {
     return (
       <div className="bm-loading">
         <div className="bm-loading__spinner" />
-        <span>Diyagram olusturuluyor...</span>
+        <span>Diyagram çiziliyor…</span>
       </div>
     );
   }

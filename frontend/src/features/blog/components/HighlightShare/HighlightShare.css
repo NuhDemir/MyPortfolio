@@ -1,62 +1,50 @@
-.highlight-share-tooltip {
+/* Selection toolbar — editorial ink chip (inverts with the theme). */
+.hs {
+  --hs-bg: var(--ed-ink, #121110);
+  --hs-fg: var(--ed-paper, #eeece8);
   position: absolute;
-  transform: translate(-50%, -100%);
-  background: var(--bg-primary, #111111);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  padding: 0.25rem;
+  z-index: 1200;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
-  z-index: 1000;
-  animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  translate: -50% -100%;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--hs-bg);
+  color: var(--hs-fg);
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.45);
+  font: 600 11px/1 "Inter", system-ui, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform-origin: 50% 100%;
 }
-
-.highlight-share-tooltip::after {
-  content: '';
+body.ed-body[data-ed-tone="dark"] .hs, .theme-dark .hs { --hs-bg: #f2efe9; --hs-fg: #111113; }
+.hs::after {
+  content: "";
   position: absolute;
-  bottom: -6px;
   left: 50%;
-  transform: translateX(-50%);
-  border-width: 6px 6px 0;
-  border-style: solid;
-  border-color: var(--bg-primary, #111111) transparent transparent transparent;
-  display: block;
-  width: 0;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--hs-bg);
+  translate: -50% 0;
+  rotate: 45deg;
+  border-radius: 2px;
 }
-
-.highlight-share-tooltip button {
-  background: transparent;
-  border: none;
-  color: var(--text-primary, #fff);
-  padding: 0.5rem;
+.hs button {
+  position: relative;
+  z-index: 1;
+  min-width: 34px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
   cursor: pointer;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
+  transition: background 0.2s, color 0.2s;
 }
-
-.highlight-share-tooltip button:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--color-primary, #3b82f6);
-}
-
-.highlight-divider {
-  width: 1px;
-  height: 16px;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-@keyframes popIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -80%) scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -100%) scale(1);
-  }
-}
+.hs button:hover, .hs button:focus-visible { background: var(--ed-accent, #ff7a45); color: #111; outline: none; }
+.hs i { width: 1px; height: 14px; background: currentColor; opacity: 0.25; }

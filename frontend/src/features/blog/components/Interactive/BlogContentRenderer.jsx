@@ -56,15 +56,19 @@ const CodeBlock = memo(({ node, inline, className, children, ...props }) => {
     if (child && child.props && child.props.children) return extractText(child.props.children);
     return '';
   };
-  const raw = extractText(children).replace(/\n$/, "");
+  const full = extractText(children);
+  const raw = full.replace(/\n$/, "");
   const lang = (className || "").replace("language-", "").toLowerCase().trim();
   const metaString = node?.data?.meta || "";
 
-  // Treat as inline if explicitly inline, OR if it's a very short single-line snippet (<= 3 words)
+  // react-markdown v9 no longer passes `inline`: fenced blocks end with a
+  // newline or carry a language class; anything else is inline code inside
+  // a paragraph and must stay a <code> (a block here nests <div> in <p>).
+  const isBlock = full.includes("\n") || /language-/.test(className || "");
   const wordCount = raw.trim() ? raw.trim().split(/\s+/).length : 0;
-  const isShortSnippet = !raw.includes('\n') && wordCount <= 3;
+  const isShortSnippet = !raw.includes("\n") && wordCount <= 3 && !lang;
 
-  if (inline || isShortSnippet) {
+  if (inline || !isBlock || isShortSnippet) {
     return <code className="blog-inline-code" {...props}>{children}</code>;
   }
 
@@ -143,15 +147,33 @@ const BlogImage = memo(({ src, alt, ...props }) => {
       </Suspense>
     );
   }
-  // Normal image
-  return <img src={src} alt={alt || ""} className="blog-md-img" loading="lazy" {...props} />;
+  // Normal image — a captioned figure when the alt text says something
+  const img = <img src={src} alt={alt || ""} className="blog-md-img" loading="lazy" decoding="async" {...props} />;
+  if (!alt || alt.length < 3) return img;
+  return (
+    <span className="blog-figure">
+      {img}
+      <span className="blog-figure__caption">{alt}</span>
+    </span>
+  );
 });
 
 BlogImage.displayName = "BlogImage";
 
 // ── Custom component map ─────────────────────────────────────────────────────
+/** True when a hast <code> child will render as a block (fence / pseudo-fence). */
+const hastText = (n) => (n?.type === "text" ? n.value : (n?.children || []).map(hastText).join(""));
+const isBlockCode = (n) => n?.type === "element" && n.tagName === "code" && (
+  (n.properties?.className || []).some((c) => String(c).startsWith("language-")) || hastText(n).includes("\n")
+);
+
 const COMPONENTS = {
   pre: ({ children }) => <>{children}</>,
+  // Editor HTML wraps pseudo-fences in <p>; a block widget inside <p> is invalid DOM.
+  p: ({ node, children, ...props }) =>
+    node?.children?.some(isBlockCode)
+      ? <div className="blog-p-block" {...props}>{children}</div>
+      : <p {...props}>{children}</p>,
   code: CodeBlock,
   img: BlogImage,
   // Wrap table in a scroll div for mobile
@@ -180,7 +202,8 @@ const COMPONENTS = {
 // This upgrades single-backtick "lang\n...\n" blocks to real ``` fences.
 const PSEUDO_FENCE_RE = /(?<!`)`(?!`)([a-zA-Z][\w:+-]*)\n([\s\S]*?)(?<!`)`(?!`)/g;
 const normalizePseudoFences = (text) =>
-  text.replace(PSEUDO_FENCE_RE, (match, lang, body) => `\`\`\`${lang}\n${body}\n\`\`\``);
+  // Content saved on Windows arrives with CRLF; fences must see plain LF.
+  text.replace(/\r\n?/g, "\n").replace(PSEUDO_FENCE_RE, (match, lang, body) => `\`\`\`${lang}\n${body}\n\`\`\``);
 
 // ── Main renderer ────────────────────────────────────────────────────────────
 const BlogContentRenderer = memo(({ content }) => {

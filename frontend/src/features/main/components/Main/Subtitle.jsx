@@ -16,6 +16,11 @@ const Subtitle = forwardRef((_, ref) => {
       return undefined;
     }
 
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      textNode.textContent = SUBTITLE_TEXT;
+      return undefined;
+    }
+
     const typingState = { charIndex: 0 };
 
     const ctx = gsap.context(() => {

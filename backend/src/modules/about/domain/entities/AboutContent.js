@@ -1,49 +1,43 @@
+/** Content fields of the About document (everything an export carries). */
+export const ABOUT_CONTENT_FIELDS = Object.freeze({
+  objects: ["header", "profile", "bio", "now", "cta", "github", "seo"],
+  arrays: [
+    "principles", "experiences", "skills", "toolbox", "certifications", "awards",
+    "testimonials", "languages", "interests", "facts", "faq", "socials",
+    "sections", "stats", "services",
+  ],
+});
+
 export class AboutContent {
-  constructor({
-    id,
-    slug = "main",
-    header = {},
-    github = {},
-    stats = [],
-    services = [],
-    seo = {},
-    isActive = true,
-    meta = {},
-    createdAt,
-    updatedAt,
-  }) {
+  constructor(props = {}) {
+    const { id, slug = "main", isActive = true, meta = {}, schemaVersion = 1, createdAt, updatedAt } = props;
     this.id = id;
     this.slug = slug;
-    this.header = header;
-    this.github = github;
-    this.stats = stats;
-    this.services = services;
-    this.seo = seo;
+    this.schemaVersion = schemaVersion;
+    ABOUT_CONTENT_FIELDS.objects.forEach((key) => { this[key] = props[key] ?? {}; });
+    ABOUT_CONTENT_FIELDS.arrays.forEach((key) => { this[key] = Array.isArray(props[key]) ? props[key] : []; });
     this.isActive = isActive;
     this.meta = meta;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
 
+  /** Plain content (no ids / meta / timestamps) — the shape of an export. */
+  toContent() {
+    const out = { schemaVersion: this.schemaVersion, isActive: this.isActive };
+    ABOUT_CONTENT_FIELDS.objects.forEach((key) => { out[key] = this[key]; });
+    ABOUT_CONTENT_FIELDS.arrays.forEach((key) => { out[key] = this[key]; });
+    return out;
+  }
+
   static fromPersistence(model) {
-    if (!model) {
-      return null;
-    }
-
+    if (!model) return null;
     const doc = typeof model.toObject === "function" ? model.toObject() : model;
-
     return new AboutContent({
+      ...doc,
       id: doc._id?.toString?.() ?? doc.id,
-      slug: doc.slug,
-      header: doc.header ?? {},
-      github: doc.github ?? {},
-      stats: Array.isArray(doc.stats) ? doc.stats : [],
-      services: Array.isArray(doc.services) ? doc.services : [],
-      seo: doc.seo ?? {},
-      isActive: Boolean(doc.isActive),
-      meta: doc.meta ?? {},
-      createdAt: doc.createdAt,
-      updatedAt: doc.updatedAt,
+      isActive: doc.isActive !== false,
+      schemaVersion: doc.schemaVersion ?? 1,
     });
   }
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { useSoundCloudPlayer, buildSCUrl } from "../hooks/useSoundCloudPlayer.js";
 
 const SoundCloudContext = createContext(null);
@@ -10,6 +10,9 @@ const SoundCloudContext = createContext(null);
 export const SoundCloudProvider = ({ children }) => {
   const [shouldLoad, setShouldLoad] = useState(false);
   const player = useSoundCloudPlayer(shouldLoad);
+  /** Pages that are *about* the music (the homepage) can load the widget right away. */
+  const requestLoad = useCallback(() => setShouldLoad(true), []);
+  const value = useMemo(() => ({ ...player, requestLoad }), [player, requestLoad]);
 
   useEffect(() => {
     const timer = setTimeout(() => setShouldLoad(true), 3500);
@@ -28,7 +31,7 @@ export const SoundCloudProvider = ({ children }) => {
   }, []);
 
   return (
-    <SoundCloudContext.Provider value={player}>
+    <SoundCloudContext.Provider value={value}>
       {/* Hidden SC iframe — lives at app level, never unmounts */}
       {shouldLoad && (
         <iframe

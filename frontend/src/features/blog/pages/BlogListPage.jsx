@@ -1,260 +1,239 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pagination, PageSkeleton, useScrollReveal } from "@shared";
-import { motion } from "framer-motion";
-import {
-  fetchBlogs,
-} from "@features/blog/services/blogService.js";
-import { stripHtml, buildExcerpt, formatToLocaleDate } from "../utils/blogFormatters.js";
-import { useLikeBlog } from "../hooks/useLikeBlog.js";
-import { Heart } from "lucide-react";
-import { NewsletterBanner } from "../components/Newsletter/NewsletterBanner.jsx";
-import "./styles/blog-list.css";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { usePalette } from "@shared/editorial/usePalette.js";
+import { useLenis } from "@shared/editorial/useLenis.js";
+import { EASE_OUT } from "@shared/editorial/motionTokens.js";
+import "@shared/editorial/editorial.css";
+import EditorialNav from "@shared/editorial/EditorialNav.jsx";
+import { useEditorialBody } from "@shared/editorial/useEditorialBody.js";
+import "../editorial/blog-portals.css";
+import { useTheme } from "@core";
+import { usePosts } from "../editorial/usePosts.js";
+import { categoriesOf, filterPosts, fmtNumber, totalReading } from "../editorial/post.js";
+import { BlogAmbience, CreditsTable, ProofMarks, SplitTitle } from "../editorial/parts.jsx";
+import { CursorPolaroid, Polaroid, PolaroidStack } from "../editorial/Polaroid.jsx";
+import { NewsletterModal } from "../components/Newsletter/NewsletterModal.jsx";
+import "../editorial/blog-editorial.css";
 
-const BlogCardItem = ({ blog, index }) => {
-  const slug = blog?.slug || blog?.id || blog?._id;
-  const publishedDate = formatToLocaleDate(blog?.publishedAt || blog?.updatedAt || blog?.createdAt) ?? "Yeni";
-  const excerpt = buildExcerpt(blog) || "Devamı için tıklayın.";
-  const coverUrl = blog?.thumbnail?.url || blog?.thumbnail || blog?.coverImage || null;
-  const blogId = blog?._id || blog?.id;
+const PAGE = 8;
 
-  const { likes, isLiked, isLiking, handleLike } = useLikeBlog(blogId, blog?.likes || 0);
-
-  const rev = useScrollReveal({ variant: "fadeUp", threshold: 0.08, delay: index * 0.05 });
-
-  return (
-    <motion.article key={slug || `blog-${index}`} {...rev}>
-      <div className="blog-card" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <Link to={`/blog/${slug}`} style={{ textDecoration: 'none', color: 'inherit', flexGrow: 1 }}>
-          <div className="blog-card__cover">
-            {coverUrl ? (
-              <img src={coverUrl} alt={blog.title} className="blog-card__cover-img" loading="lazy" />
-            ) : (
-              <div className="blog-card__cover-placeholder">
-                <span>{blog.title?.[0] || "B"}</span>
-              </div>
-            )}
-            <span className="blog-card__category-badge">
-              {blog.category || "Genel"}
-            </span>
-          </div>
-
-          <div className="blog-card__body" style={{ paddingBottom: '0.5rem' }}>
-            <h3 className="blog-card__title">{blog.title}</h3>
-            <div className="blog-card__meta">
-              <span>{publishedDate}</span>
-              {blog.readingTime ? <span>{` • ${blog.readingTime} dk okuma`}</span> : null}
-            </div>
-            <p className="blog-card__excerpt">{excerpt}</p>
-          </div>
-        </Link>
-        <div style={{ padding: '0 1.5rem 1.5rem 1.5rem', display: 'flex', justifyContent: 'flex-start' }}>
-          <button
-            onClick={handleLike}
-            disabled={isLiked || isLiking}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: 'none',
-              border: 'none',
-              color: isLiked ? '#ef4444' : 'var(--text-tertiary)',
-              cursor: isLiked ? 'default' : 'pointer',
-              padding: 0,
-              transition: 'all 0.2s',
-              fontWeight: '500',
-              fontSize: '0.9rem'
-            }}
-            title={isLiked ? "Beğenildi" : "Beğen"}
-          >
-            <Heart size={16} fill={isLiked ? "#ef4444" : "none"} />
-            {likes.toLocaleString('tr-TR')}
-          </button>
-        </div>
-      </div>
-    </motion.article>
-  );
+const useFinePointer = () => {
+  const [fine, setFine] = useState(() => typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const on = () => setFine(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return fine;
 };
 
+/** One line of the index: number · title · facts. Hover lends the page its cover. */
+const PostRow = ({ post, index, onHover, reduced }) => (
+  <motion.li
+    layout={!reduced}
+    className="bx-rows__item"
+    initial={{ opacity: 0, y: reduced ? 0 : 36 }}
+    animate={{ opacity: 1, y: 0 }}
+    exit={{ opacity: 0, transition: { duration: 0.2 } }}
+    transition={{ duration: 0.8, ease: EASE_OUT, delay: reduced ? 0 : Math.min(index, 8) * 0.05 }}
+  >
+    <Link
+      to={`/blog/${post.slug}`}
+      className="bx-row"
+      onPointerEnter={() => onHover(post)}
+      onPointerLeave={() => onHover(null)}
+      onFocus={() => onHover(post)}
+      onBlur={() => onHover(null)}
+    >
+      <motion.span
+        className="ed-rule"
+        aria-hidden="true"
+        initial={{ scaleX: reduced ? 1 : 0 }}
+        whileInView={{ scaleX: 1 }}
+        viewport={{ once: true }}
+        transition={{ duration: 1.2, ease: EASE_OUT }}
+      />
+      <span className="bx-row__num">{String(index + 1).padStart(2, "0")}</span>
+      <span className="bx-row__thumb" aria-hidden="true"><Polaroid src={post.cover} tilt={index % 2 ? 4 : -4} reduced={reduced} develop={false} /></span>
+      <span className="bx-row__title">{post.title}</span>
+      <span className="bx-row__facts">
+        <span className="bx-row__cat">{post.category}</span>
+        <span>{post.readingTime ? `${post.readingTime} dk` : ""}</span>
+        <span>{post.dateLabel}</span>
+      </span>
+      <span className="bx-row__arrow" aria-hidden="true">→</span>
+    </Link>
+  </motion.li>
+);
+
+/**
+ * BlogListPage — "Yazılar": an editorial index in the homepage's language.
+ * Masthead → featured post on a pile of polaroids → filterable index whose
+ * hovered row lends its cover (cursor polaroid) and palette (whole page) → newsletter.
+ */
 const BlogListPage = () => {
-  const [blogs, setBlogs] = useState([]);
-  const [refreshing, setRefreshing] = useState(false);
-  const [dataSource, setDataSource] = useState("unknown");
-  const [selectedCategory, setSelectedCategory] = useState("tümü");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(6);
-
-  useEffect(() => {
-    let isMounted = true;
-    const controller = new AbortController();
-    let retryTimer;
-
-    const loadBlogs = async () => {
-      if (!isMounted) return;
-      setRefreshing(true);
-      try {
-        const data = await fetchBlogs({ signal: controller.signal });
-        if (!isMounted) return;
-        const nextBlogs = Array.isArray(data) ? data : [];
-        setBlogs(nextBlogs);
-        setDataSource(Array.isArray(data) && data.length > 0 ? "live" : "error");
-      } catch {
-        if (!isMounted) return;
-        setDataSource("error");
-        // Retry until successful
-        retryTimer = setTimeout(() => {
-          if (isMounted) loadBlogs();
-        }, 3000);
-      } finally {
-        if (isMounted) setRefreshing(false);
-      }
-    };
-
-    loadBlogs();
-
-    const intervalId = window.setInterval(() => {
-      if (!isMounted) return;
-      loadBlogs();
-    }, 5 * 60 * 1000);
-
-    return () => {
-      isMounted = false;
-      controller.abort();
-      clearTimeout(retryTimer);
-      window.clearInterval(intervalId);
-    };
+  useLenis();
+  const { theme, toggleTheme } = useTheme();
+  const reduced = !!useReducedMotion();
+  const fine = useFinePointer();
+  const { posts, status } = usePosts();
+  const [category, setCategory] = useState("tümü");
+  const [term, setTerm] = useState("");
+  const [hovered, setHovered] = useState(null);
+  // Leaving a row only clears after a beat, so gliding row → row never blinks.
+  const releaseRef = useRef(null);
+  const hover = useCallback((post) => {
+    clearTimeout(releaseRef.current);
+    if (post) { setHovered(post); return; }
+    releaseRef.current = setTimeout(() => setHovered(null), 160);
   }, []);
+  useEffect(() => () => clearTimeout(releaseRef.current), []);
+  const [limit, setLimit] = useState(PAGE);
+  const [newsletter, setNewsletter] = useState(false);
 
-  const publishedBlogs = useMemo(() => {
-    const base = blogs.filter((blog) => {
-      // A blog is visible to public readers ONLY when explicitly published.
-      // status takes precedence; isPublished is the fallback boolean.
-      if (blog?.status) {
-        return blog.status === "published";
-      }
-      return blog?.isPublished === true;
-    });
+  useEffect(() => { document.title = "Yazılar — Nuh Demir"; }, []);
+  useEffect(() => { setLimit(PAGE); }, [category, term]);
 
-    const term = searchTerm.trim().toLowerCase();
-    const filteredBySearch = term
-      ? base.filter((blog) => {
-          const haystack = [
-            blog.title,
-            blog.category,
-            ...(Array.isArray(blog.tags) ? blog.tags : []),
-            stripHtml(blog?.content ?? ""),
-          ].join(" ").toLowerCase();
-          return haystack.includes(term);
-        })
-      : base;
+  const featured = posts[0] || null;
+  const categories = useMemo(() => categoriesOf(posts), [posts]);
+  const filtered = useMemo(() => filterPosts(posts, { category, term }), [posts, category, term]);
+  const visible = filtered.slice(0, limit);
+  const palette = usePalette(hovered?.cover || featured?.cover);
+  useEditorialBody({ ...palette, dark: theme === "dark" });
+  const lastDate = featured?.dateLabel;
 
-    const filteredByCategory =
-      selectedCategory === "tümü"
-        ? filteredBySearch
-        : filteredBySearch.filter((blog) => blog.category === selectedCategory);
-
-    return filteredByCategory.sort((a, b) => {
-      const first = new Date(a?.publishedAt || a?.updatedAt || a?.createdAt || 0);
-      const second = new Date(b?.publishedAt || b?.updatedAt || b?.createdAt || 0);
-      const featureWeight = (val) => (val ? 1 : 0);
-      return featureWeight(b?.featured) - featureWeight(a?.featured) || second - first;
-    });
-  }, [blogs, searchTerm, selectedCategory]);
-
-  const categories = useMemo(() => {
-    const unique = new Set();
-    blogs.forEach((blog) => {
-      if (blog?.category) unique.add(blog.category);
-    });
-    return ["tümü", ...Array.from(unique)];
-  }, [blogs]);
-
-  const paginatedBlogs = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    return publishedBlogs.slice(startIndex, endIndex);
-  }, [publishedBlogs, currentPage, itemsPerPage]);
-
-  const totalPages = Math.ceil(publishedBlogs.length / itemsPerPage);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedCategory, searchTerm]);
-
-  const revFilters = useScrollReveal({ variant: "fadeUp", threshold: 0.08 });
-  const revPagination = useScrollReveal({ variant: "fadeUp", threshold: 0.08, delay: 0.1 });
-
-  if (refreshing && blogs.length === 0) {
-    return <PageSkeleton />;
-  }
+  const vars = { "--bx-accent": palette.accent, "--bx-deep": palette.deep, "--bx-soft": palette.soft };
 
   return (
-    <main className="blog-page" id="blog">
-      <div className="blog-page__container">
-        <motion.div
-          className="blog-page__filters"
-          aria-live="polite"
-          {...revFilters}
+    <main className="bx bx-list" style={vars} id="blog">
+      <BlogAmbience />
+      <EditorialNav night={theme === "dark"} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />
+      {fine && <CursorPolaroid post={hovered} reduced={reduced} />}
+
+      {/* ── Masthead ─────────────────────────────────────────────────── */}
+      <header className="bx-mast">
+        <ProofMarks />
+        <div className="bx-mast__top">
+          <span className="ed-eyebrow">Nuh Demir — Defter</span>
+          <span className="ed-eyebrow">Yazılım · Mimari · Altyapı</span>
+        </div>
+        <motion.span className="bx-hr" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.3, ease: EASE_OUT }} />
+        <div className="bx-mast__titlewrap">
+          <SplitTitle text="Yazılar" className="bx-mast__title" reduced={reduced} delay={0.15} />
+          <motion.sup className="bx-mast__count" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}>
+            {String(posts.length).padStart(2, "0")}
+          </motion.sup>
+        </div>
+        <motion.span className="bx-hr" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.3, ease: EASE_OUT, delay: 0.2 }} />
+        <motion.p
+          className="bx-mast__credits"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.9, ease: EASE_OUT, delay: 0.6 }}
         >
-          <div className="blog-page__chips">
-            {categories.map((category) => (
-              <button
-                key={category}
-                type="button"
-                className="blog-chip"
-                data-selected={category === selectedCategory}
-                onClick={() => setSelectedCategory(category)}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
-          <div className="blog-search">
-            <input
-              id="blog-search"
-              type="search"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Makalelerde ara..."
-            />
-          </div>
-        </motion.div>
+          <span className="ed-eyebrow">Kategoriler</span>
+          {categories.slice(1).map((c) => c.id).join(", ") || "—"}
+          <span className="ed-eyebrow">Toplam okuma</span>
+          {totalReading(posts)} dk
+          {lastDate && <><span className="ed-eyebrow">Son yazı</span>{lastDate}</>}
+        </motion.p>
+      </header>
 
-        {publishedBlogs.length === 0 ? (
-          <div className="blog-page__empty">
-            <p>Henüz yayınlanmış blog yazısı bulunmuyor.</p>
-          </div>
-        ) : (
-          <>
-            <motion.div {...revPagination}>
-              <NewsletterBanner />
-            </motion.div>
-            
-            <div className="blog-list">
-              {paginatedBlogs.map((blog, index) => (
-                <BlogCardItem key={blog?.slug || blog?.id || blog?._id || `blog-${index}`} blog={blog} index={index} />
-              ))}
-            </div>
-          </>
-        )}
+      {status === "loading" && (
+        <div className="bx-loading" role="status"><span className="bx-loading__photo"><Polaroid tilt={-6} /></span>Fotoğraflar banyo ediliyor…</div>
+      )}
+      {status === "empty" && <p className="bx-empty">Henüz yayınlanmış yazı yok.</p>}
 
-        {publishedBlogs.length > 0 && (
-          <motion.div className="naive-pagination-wrapper" {...revPagination}>
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              itemsPerPage={itemsPerPage}
-              totalItems={publishedBlogs.length}
-              onPageChange={setCurrentPage}
-              onItemsPerPageChange={(newItemsPerPage) => {
-                setItemsPerPage(newItemsPerPage);
-                setCurrentPage(1);
-              }}
+      {/* ── Featured ────────────────────────────────────────────────── */}
+      {featured && (
+        <section className="bx-feature" aria-labelledby="bx-feature-title">
+          <div className="bx-feature__copy">
+            <span className="ed-eyebrow">{featured.featured ? "Öne çıkan" : "En yeni yazı"}</span>
+            <Link to={`/blog/${featured.slug}`} className="bx-feature__link">
+              <SplitTitle as="h2" text={featured.title} className="bx-feature__title" reduced={reduced} inView />
+            </Link>
+            <motion.p
+              className="bx-feature__lede"
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.9, ease: EASE_OUT, delay: 0.2 }}
+            >
+              {featured.excerpt}
+            </motion.p>
+            <CreditsTable
+              reduced={reduced}
+              rows={[
+                ["Kategori", featured.category],
+                ["Okuma", featured.readingTime ? `${featured.readingTime} dk` : ""],
+                ["Yayın", featured.dateLabel],
+                ["Okunma", featured.views ? fmtNumber(featured.views) : ""],
+              ]}
             />
-          </motion.div>
-        )}
-      </div>
+            <Link to={`/blog/${featured.slug}`} className="bx-cta">Oku</Link>
+          </div>
+          <Link to={`/blog/${featured.slug}`} className="bx-feature__photos" aria-label={featured.title} tabIndex={-1}>
+            <PolaroidStack posts={posts} reduced={reduced} />
+          </Link>
+        </section>
+      )}
+
+      {/* ── Index ───────────────────────────────────────────────────── */}
+      {posts.length > 0 && (
+        <section className="bx-index" aria-label="Tüm yazılar">
+          <div className="bx-filter">
+            <LayoutGroup id="bx-cats">
+              <div className="bx-filter__cats" role="tablist" aria-label="Kategori">
+                {categories.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={category === c.id}
+                    className={`bx-cat ${category === c.id ? "is-on" : ""}`}
+                    onClick={() => setCategory(c.id)}
+                  >
+                    {c.id}<sup>{c.count}</sup>
+                    {category === c.id && <motion.span layoutId="bx-cat-line" className="bx-cat__line" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
+                  </button>
+                ))}
+              </div>
+            </LayoutGroup>
+            <label className="bx-search">
+              <span className="ed-eyebrow">Ara</span>
+              <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="başlık, etiket, konu…" />
+            </label>
+          </div>
+
+          <LayoutGroup id="bx-rows">
+            <ol className={`bx-rows ${hovered ? "has-hover" : ""}`}>
+              <AnimatePresence mode="popLayout" initial={false}>
+                {visible.map((p, i) => (
+                  <PostRow key={p.id} post={p} index={i} onHover={hover} reduced={reduced} />
+                ))}
+              </AnimatePresence>
+            </ol>
+          </LayoutGroup>
+          {filtered.length === 0 && <p className="bx-empty">“{term}” için sonuç yok.</p>}
+          {filtered.length > limit && (
+            <button type="button" className="bx-more" onClick={() => setLimit((l) => l + PAGE)}>
+              Daha fazla <span>{filtered.length - limit}</span>
+            </button>
+          )}
+        </section>
+      )}
+
+      {/* ── Newsletter ──────────────────────────────────────────────── */}
+      <section className="bx-letter" aria-label="Bülten">
+        <motion.span className="bx-hr" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 1.3, ease: EASE_OUT }} />
+        <SplitTitle as="h2" text="Bülten" className="bx-letter__title" reduced={reduced} inView />
+        <p className="bx-letter__lede">Yeni yazılar yayımlandığında tek bir e-posta. Spam yok, istediğin an çık.</p>
+        <button type="button" className="bx-cta" onClick={() => setNewsletter(true)}>Abone ol</button>
+      </section>
+
+      <NewsletterModal isOpen={newsletter} onClose={() => setNewsletter(false)} />
     </main>
   );
 };

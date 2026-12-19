@@ -6,7 +6,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  padding-top: var(--ds-navbar-height);
+  padding-top: 0; /* no global navbar on the homepage */
 }
 
 /* ── Social Links ──────────────────────────────────────────────────────── */

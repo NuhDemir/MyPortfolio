@@ -50,10 +50,12 @@ const AppLayout = () => {
     (role === "developer" || role === "recruiter");
 
   const isHome = location.pathname === "/";
+  // Editorial pages (homepage, blog) render their own EditorialNav.
+  const isEditorial = isHome || location.pathname === "/blog" || location.pathname.startsWith("/blog/");
 
   return (
     <div className={`app-container show theme-${theme}`}>
-      {!isRoleHome && <NavbarV2 />}
+      {!isRoleHome && !isEditorial && <NavbarV2 />}
       <PageTransitionWrapper>
         {isRoleHome ? <AppContent /> : <Outlet />}
       </PageTransitionWrapper>

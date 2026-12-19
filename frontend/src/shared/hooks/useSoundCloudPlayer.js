@@ -176,6 +176,11 @@ export const useSoundCloudPlayer = (shouldLoad) => {
     setCurrentTime(s);
   }, [duration]);
 
+  /** Re-read the playlist: the widget hydrates long playlists lazily (titles/artwork arrive late). */
+  const reloadPlaylist = useCallback(() => {
+    if (widgetRef.current) loadPlaylist(widgetRef.current);
+  }, [loadPlaylist]);
+
   const handleVolumeChange = useCallback((val) => {
     setVolume(val);
     if (muted) setMuted(false);
@@ -188,7 +193,7 @@ export const useSoundCloudPlayer = (shouldLoad) => {
     // Refs
     iframeRef, widgetRef, progRef,
     // Controls
-    toggle, next, prev, skip, seek,
+    toggle, next, prev, skip, seek, reloadPlaylist,
     setVolume: handleVolumeChange,
     setMuted,
     setDirection,

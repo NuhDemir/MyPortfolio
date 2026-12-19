@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "@core";
-import MainV2 from "@features/main/v2/MainV2.jsx";
+import DiscHome from "@features/main/discs/DiscHome.jsx";
 import "./HomePage.css";
 
 const HomePage = () => {
@@ -13,7 +13,7 @@ const HomePage = () => {
 
   return (
     <div className={`home theme-${theme}`}>
-      <MainV2 onIsPlayingChange={setIsPlaying} />
+      <DiscHome onIsPlayingChange={setIsPlaying} />
     </div>
   );
 };

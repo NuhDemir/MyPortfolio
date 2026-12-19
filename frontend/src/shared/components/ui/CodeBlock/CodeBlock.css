@@ -180,8 +180,10 @@
 
 /* ── Line Highlighting & Diff ── */
 .cb-line {
-  display: inline-block;
-  width: 100%;
+  /* block + max-content: one row per line, horizontal scroll when not wrapping */
+  display: block;
+  min-width: 100%;
+  width: max-content;
   padding: 0 4px;
   border-left: 4px solid transparent;
   transition: background-color 0.2s;
@@ -224,3 +226,6 @@
   margin-right: 8px;
   user-select: none;
 }
+
+/* Wrapped mode: let lines flow to the container width. */
+.cb-content code[style*="pre-wrap"] .cb-line { width: auto; }

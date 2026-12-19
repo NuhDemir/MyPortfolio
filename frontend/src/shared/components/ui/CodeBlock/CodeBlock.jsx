@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { useCodeStyle } from "../../../editorial/useCodeStyle.js";
 import Modal from "../../../ui/Modal.jsx";
-import { Expand } from "lucide-react";
+import { Expand, Copy, Check } from "lucide-react";
 
 import { CodeBlockHeader } from "./CodeBlockHeader.jsx";
 import "./CodeBlock.css";
@@ -42,6 +42,12 @@ const parseMeta = (meta = "") => {
 export const CodeBlock = ({ rawCode, language, metaString }) => {
   const [wrapLines, setWrapLines] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const codeStyle = useCodeStyle();
+  const copy = async (e) => {
+    e.stopPropagation();
+    try { await navigator.clipboard.writeText(rawCode); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* blocked */ }
+  };
   
   const { highlightLines, fileName, isDiff, showLineNumbers } = useMemo(() => {
     return parseMeta(metaString);
@@ -87,14 +93,26 @@ export const CodeBlock = ({ rawCode, language, metaString }) => {
 
   return (
     <>
-      <div 
-        className="cb-text-snippet-wrapper" 
+      <div
+        className="cb-text-snippet-wrapper"
+        role="button"
+        tabIndex={0}
+        aria-label={`${language || "kod"} kodunu incele`}
         onClick={() => setIsModalOpen(true)}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setIsModalOpen(true); } }}
       >
+        <div className="cb-snippet-meta">
+          <span className="cb-snippet-lang">{fileName || language || "kod"}</span>
+          <span className="cb-snippet-lines">{rawLines.length} satır</span>
+          <button type="button" className="cb-snippet-copy" onClick={copy} aria-label="Kodu kopyala">
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+            <span>{copied ? "Kopyalandı" : "Kopyala"}</span>
+          </button>
+        </div>
         <SyntaxHighlighter
           PreTag="div"
           language={syntaxLang}
-          style={vscDarkPlus}
+          style={codeStyle}
           customStyle={{ margin: 0, padding: 0, background: "transparent", display: "block" }}
           showLineNumbers={false}
           wrapLines={true}
@@ -123,7 +141,7 @@ export const CodeBlock = ({ rawCode, language, metaString }) => {
           <div className="cb-content">
             <SyntaxHighlighter
               language={syntaxLang}
-              style={vscDarkPlus}
+              style={codeStyle}
               customStyle={{ margin: 0, padding: 0, background: "transparent" }}
               showLineNumbers={showLineNumbers && !isTerminal}
               wrapLines={true} // Required to apply lineProps
