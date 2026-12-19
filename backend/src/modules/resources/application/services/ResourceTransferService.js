@@ -56,6 +56,10 @@ const EMPTY_DEFAULTS = {
     estimatedTime: "",
     releaseYear: null,
     collection: "",
+    progress: 0,
+    priority: 5,
+    verdict: "",
+    isEssential: false,
   },
   keyTakeaways: [],
   quotes: [],
@@ -91,6 +95,10 @@ export const toPortableResource = (r) => {
       estimatedTime: curation.estimatedTime || "",
       releaseYear: curation.releaseYear ?? null,
       collection: curation.collection || "",
+      progress: Number(curation.progress) || 0,
+      priority: Number(curation.priority) || 5,
+      verdict: curation.verdict || "",
+      isEssential: Boolean(curation.isEssential),
     },
     keyTakeaways: Array.isArray(r.keyTakeaways) ? [...r.keyTakeaways] : [],
     quotes: Array.isArray(r.quotes)
@@ -220,6 +228,10 @@ export const RESOURCE_TEMPLATE = {
         estimatedTime: "~20 saat",
         releaseYear: 2017,
         collection: "Mimari Temeller",
+        progress: 100,
+        priority: 10,
+        verdict: "Her backend mühendisinin mutlaka başucunda tutması gereken zamansız sistem tasarımı kitabı.",
+        isEssential: true,
       },
       keyTakeaways: [
         "Veri modeli seçimi uygulamanın yıllar boyu nasıl evrileceğini belirler.",
@@ -445,20 +457,39 @@ export class ResourceTransferService {
       return { dryRun: true, mode, summary, items: publicPlan };
     }
 
+    const applied = [];
     for (const item of planItems) {
       if (item.action === "create") {
-        await this.resourceService.createResource(item.payload);
+        const created = await this.resourceService.createResource(item.payload);
+        applied.push({
+          id: created.id,
+          slug: created.slug,
+          title: created.title,
+          coverImage: created.coverImage || "",
+          coverImageFit: created.coverImageFit || "cover",
+          hasCover: Boolean(created.coverImage),
+          action: "create",
+        });
       } else if (item.action === "update") {
         await this.recordRevision(item.existing, {
           reason: "import",
           note,
           actorId,
         });
-        await this.resourceRepository.updateById(item.existing.id, item.payload);
+        const updated = await this.resourceRepository.updateById(item.existing.id, item.payload);
+        applied.push({
+          id: updated.id,
+          slug: updated.slug,
+          title: updated.title,
+          coverImage: updated.coverImage || "",
+          coverImageFit: updated.coverImageFit || "cover",
+          hasCover: Boolean(updated.coverImage),
+          action: "update",
+        });
       }
     }
 
-    return { dryRun: false, mode, summary, items: publicPlan };
+    return { dryRun: false, mode, summary, items: publicPlan, applied };
   }
 
   async listRevisions({ resourceId = "", slug = "", limit = 40 } = {}) {

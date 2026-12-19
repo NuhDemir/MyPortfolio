@@ -30,9 +30,9 @@ export const getBlogBySlug = async (slug) => {
 
 export const createBlog = async (blogData) => {
   try {
-    const hasThumbnailUrl = blogData.thumbnailUrl && !blogData.thumbnail;
+    const hasFile = blogData.thumbnail instanceof File || blogData.thumbnail instanceof Blob;
 
-    if (hasThumbnailUrl) {
+    if (!hasFile) {
       const response = await axiosClient.post("/blog", blogData);
       return response.data;
     }
@@ -43,10 +43,12 @@ export const createBlog = async (blogData) => {
       if (value === undefined || value === null) return;
       if (key === "tags" && Array.isArray(value)) {
         formData.append(key, value.join(","));
-      } else if (key === "isPublished") {
-        formData.append(key, String(value));
-      } else {
+      } else if (key === "thumbnail") {
         formData.append(key, value);
+      } else if (typeof value === "object") {
+        formData.append(key, JSON.stringify(value));
+      } else {
+        formData.append(key, String(value));
       }
     });
 
@@ -187,3 +189,43 @@ export const restoreBlogRevision = (id, note = "") =>
     () => axiosClient.post(`/blog/admin/revisions/${id}/restore`, { note }),
     "Sürüm geri yüklenemedi.",
   );
+
+/* ── Statistical analytics, bulk ops, duplicate & CSV ──────────────────── */
+
+export const getBlogAdminStats = () =>
+  call(() => axiosClient.get("/blog/admin/stats"), "Blog istatistikleri alınamadı.");
+
+export const bulkUpdateBlogs = ({ ids, action, payload = {} }) =>
+  call(
+    () => axiosClient.post("/blog/admin/bulk", { ids, action, payload }),
+    "Toplu blog işlemi başarısız.",
+  );
+
+export const duplicateBlogAdmin = (id) =>
+  call(
+    () => axiosClient.post(`/blog/admin/${encodeURIComponent(id)}/duplicate`),
+    "Blog yazısı kopyalanamadı.",
+  );
+
+export const downloadBlogsCsv = async () => {
+  try {
+    const response = await axiosClient.get("/blog/admin/export/csv", {
+      responseType: "blob",
+    });
+    const disposition = response.headers?.["content-disposition"] || "";
+    const match = disposition.match(/filename="([^"]+)"/i);
+    const filename = match?.[1] || `bloglar-${new Date().toISOString().slice(0, 10)}.csv`;
+    const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    return { filename };
+  } catch (error) {
+    throw new Error(resolveErrorMessage(error, "CSV dışa aktarılamadı."));
+  }
+};

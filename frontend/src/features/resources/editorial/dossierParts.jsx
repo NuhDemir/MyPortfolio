@@ -110,6 +110,9 @@ export const DossierSpread = ({
             <ResourceTypeIcon type={resource.type} size={13} />
             {resource.typeLabel}
           </span>
+          {resource.curation.isEssential && (
+            <span className="rx-meta-pill is-gold">★ Altın Raf</span>
+          )}
           {resource.curation.priceLabel && (
             <span className="rx-meta-pill">{resource.curation.priceLabel}</span>
           )}
@@ -148,7 +151,35 @@ export const DossierSpread = ({
           {engagement.views > 0 && (
             <span className="rx-spread__host">{fmtNumber(engagement.views)} inceleme</span>
           )}
+          {resource.linkHealth?.status === "ok" && (
+            <span className="rx-meta-pill is-verified" title="Dış bağlantı doğrulandı">
+              ✓ Bağlantı aktif
+            </span>
+          )}
         </motion.div>
+
+        {resource.curation.verdict && (
+          <motion.blockquote
+            className="rx-spread__verdict"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.74, duration: 0.7, ease: EASE_OUT }}
+          >
+            “{resource.curation.verdict}”
+          </motion.blockquote>
+        )}
+
+        {resource.curation.progress > 0 && resource.curation.progress < 100 && (
+          <div className="rx-reading-progress rx-reading-progress--detail">
+            <div className="rx-reading-progress__meta">
+              <span>Okuma / İnceleme İlerlemesi</span>
+              <strong>%{resource.curation.progress}</strong>
+            </div>
+            <div className="rx-reading-progress__bar">
+              <span style={{ width: `${resource.curation.progress}%` }} />
+            </div>
+          </div>
+        )}
 
         <motion.div
           className="rx-spread__actions"
@@ -272,7 +303,10 @@ export const CuratorOverview = ({ resource, engagement, reduced }) => {
             ["Dil", resource.languageLabel],
             ["Yayın Yılı", resource.curation.releaseYear],
             ["Kaynak", resource.host],
+            ["İlerleme", resource.curation.progress > 0 ? `%${resource.curation.progress}` : ""],
+            ["Bağlantı", resource.linkHealth?.status === "ok" ? "Doğrulandı" : ""],
             ["Görüntülenme", engagement.views > 0 ? fmtNumber(engagement.views) : ""],
+            ["Dış Tıklama", resource.clicks > 0 ? fmtNumber(resource.clicks) : ""],
             ["Eklenme", resource.dateLabel],
           ]}
         />

@@ -13,6 +13,9 @@ import { downloadJson } from "./useAboutTransfer.js";
 export const BLOG_FORMAT = "nuhdemir.blogs";
 const DRAFT_KEY = "admin-blogs-json-draft";
 const VALID_STATUSES = ["draft", "published", "archived", "scheduled"];
+const VALID_LANGUAGES = ["tr", "en", "de", "fr", "es"];
+const VALID_CONTENT_TYPES = ["markdown", "html", "rich-text"];
+const VALID_ROBOTS = ["index,follow", "noindex,follow", "index,nofollow", "noindex,nofollow"];
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 const itemsOf = (data) => {
@@ -60,11 +63,26 @@ export const validateBlogsJson = (value) => {
     if (b.status && !VALID_STATUSES.includes(b.status)) {
       errors.push(`${at}: status "${VALID_STATUSES.join(" | ")}" olmalı.`);
     }
+    if (b.language && !VALID_LANGUAGES.includes(b.language)) {
+      errors.push(`${at}: language "${VALID_LANGUAGES.join(" | ")}" olmalı.`);
+    }
+    if (b.contentType && !VALID_CONTENT_TYPES.includes(b.contentType)) {
+      errors.push(`${at}: contentType "${VALID_CONTENT_TYPES.join(" | ")}" olmalı.`);
+    }
+    if (b.priority !== undefined && (Number(b.priority) < 1 || Number(b.priority) > 10)) {
+      errors.push(`${at}: priority 1 ile 10 arasında olmalı.`);
+    }
     if (b.tags !== undefined && !Array.isArray(b.tags) && typeof b.tags !== "string") {
       errors.push(`${at}: tags dizi veya virgülle ayrılmış metin olmalı.`);
     }
     if (b.galleryImages !== undefined && !Array.isArray(b.galleryImages)) {
       errors.push(`${at}: galleryImages bir dizi olmalı.`);
+    }
+    if (b.tableOfContents !== undefined && !Array.isArray(b.tableOfContents)) {
+      errors.push(`${at}: tableOfContents bir dizi olmalı.`);
+    }
+    if (b.seo?.metaRobots && !VALID_ROBOTS.includes(b.seo.metaRobots)) {
+      errors.push(`${at}: seo.metaRobots "${VALID_ROBOTS.join(" | ")}" olmalı.`);
     }
   });
 

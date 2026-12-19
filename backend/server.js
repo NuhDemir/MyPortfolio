@@ -19,9 +19,10 @@ if (envPath) {
   dotenv.config();
 }
 
-const [{ createHttpApp }, { connectDatabase }, loggerModule] =
+const [{ createHttpApp }, { getModules }, { connectDatabase }, loggerModule] =
   await Promise.all([
     import("./src/app/http/app.js"),
+    import("./src/app/http/routes.js"),
     import("./src/shared/infrastructure/database/mongoose.js"),
     import("./src/shared/infrastructure/logging/logger.js"),
   ]);
@@ -41,6 +42,9 @@ const startServer = async () => {
         port,
         environment: process.env.NODE_ENV ?? "development",
       });
+
+      // Start Analytics automation scheduler (daily rollup, 90d cleanup, weekly digest)
+      getModules().analytics?.services?.analyticsScheduler?.start();
 
       // Keep-Alive Cron (Every 14 minutes)
       const renderUrl = process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`;

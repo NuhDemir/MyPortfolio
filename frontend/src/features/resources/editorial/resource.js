@@ -57,7 +57,9 @@ export const PRICE_LABEL = {
 
 export const SORT_OPTIONS = [
   { id: "curated", label: "Küratör Sırası" },
+  { id: "essential", label: "Önce Altın Raf" },
   { id: "upvotes", label: "En Faydalı" },
+  { id: "clicks", label: "En Çok Tıklanan" },
   { id: "rating", label: "En Yüksek Puan" },
   { id: "newest", label: "En Yeni" },
 ];
@@ -166,6 +168,21 @@ export const toResource = (raw, index = 0) => {
           ? Number(rawCuration.releaseYear)
           : null,
       collection: str(rawCuration.collection),
+      progress: Number.isFinite(Number(rawCuration.progress))
+        ? Math.min(100, Math.max(0, Number(rawCuration.progress)))
+        : 0,
+      priority: Number.isFinite(Number(rawCuration.priority))
+        ? Math.min(10, Math.max(1, Number(rawCuration.priority)))
+        : 5,
+      verdict: str(rawCuration.verdict),
+      isEssential: Boolean(rawCuration.isEssential),
+      lastReviewedAt: rawCuration.lastReviewedAt || null,
+    },
+    linkHealth: {
+      status: r.linkHealth?.status || "unknown",
+      statusCode: r.linkHealth?.statusCode ?? null,
+      latencyMs: r.linkHealth?.latencyMs ?? null,
+      checkedAt: r.linkHealth?.checkedAt || null,
     },
     links: (Array.isArray(r.links) ? r.links : [])
       .map((l) => ({ label: str(l?.label), url: usableUrl(l?.url) }))
@@ -197,6 +214,17 @@ export const toResource = (raw, index = 0) => {
 
 export const sortResources = (list, sortBy = "curated") => {
   const copy = [...list];
+  if (sortBy === "essential") {
+    return copy.sort(
+      (a, b) =>
+        Number(b.curation.isEssential) - Number(a.curation.isEssential) ||
+        b.curation.priority - a.curation.priority ||
+        b.rating - a.rating,
+    );
+  }
+  if (sortBy === "clicks") {
+    return copy.sort((a, b) => b.clicks - a.clicks || b.views - a.views);
+  }
   if (sortBy === "upvotes") {
     return copy.sort((a, b) => b.upvotes - a.upvotes || b.rating - a.rating);
   }
@@ -208,7 +236,9 @@ export const sortResources = (list, sortBy = "curated") => {
   }
   return copy.sort(
     (a, b) =>
+      Number(b.curation.isEssential) - Number(a.curation.isEssential) ||
       Number(b.featured) - Number(a.featured) ||
+      b.curation.priority - a.curation.priority ||
       b.rating - a.rating ||
       b.upvotes - a.upvotes ||
       new Date(b.createdAt || 0) - new Date(a.createdAt || 0),
@@ -300,7 +330,8 @@ export const facetsOf = (resources) => {
     .slice(0, 12)
     .map(([id, count]) => ({ id, label: id, count }));
 
-  return { types, collections, difficulties, priceModels, statuses, languages, tags };
+  const essentialCount = resources.filter((r) => r.curation.isEssential).length;
+  return { types, collections, difficulties, priceModels, statuses, languages, tags, essentialCount };
 };
 
 export const filterResources = (
@@ -313,6 +344,7 @@ export const filterResources = (
     priceModel = "",
     status = "",
     language = "",
+    essentialOnly = false,
     term = "",
     sortBy = "curated",
   } = {},
@@ -321,6 +353,7 @@ export const filterResources = (
   const targetTag = fold(tag);
   const filtered = resources.filter((r) => {
     if (type && type !== "all" && r.type !== type) return false;
+    if (essentialOnly && !r.curation.isEssential) return false;
     if (collection && r.curation.collection !== collection) return false;
     if (difficulty && r.difficulty !== difficulty) return false;
     if (priceModel && r.curation.priceModel !== priceModel) return false;
@@ -333,6 +366,7 @@ export const filterResources = (
       r.author,
       r.description,
       r.whyRecommend,
+      r.curation.verdict,
       r.notes,
       r.typeLabel,
       r.difficultyLabel,

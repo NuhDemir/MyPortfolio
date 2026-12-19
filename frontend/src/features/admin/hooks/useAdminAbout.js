@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   getAboutAdminContent,
   updateAboutAdminContent,
 } from "../services/aboutService";
+import { showAdminToast } from "../utils/adminToast.js";
 
 const toKeywordsString = (keywords) =>
   Array.isArray(keywords) ? keywords.join(", ") : "";
@@ -13,13 +14,15 @@ const createFormDataFromContent = (content) => ({
   subtitle: content?.header?.subtitle ?? "",
   githubUsername: content?.github?.username ?? "",
   githubProfileUrl: content?.github?.profileUrl ?? "",
-  stats: content?.stats ?? [],
-  services: content?.services ?? [],
+  stats: Array.isArray(content?.stats) ? content.stats : [],
+  services: Array.isArray(content?.services) ? content.services : [],
   seoTitle: content?.seo?.title ?? "",
   seoDescription: content?.seo?.description ?? "",
   seoKeywords: toKeywordsString(content?.seo?.keywords),
   isActive: Boolean(content?.isActive),
 });
+
+const serializeForm = (data) => JSON.stringify(data);
 
 export const useAdminAbout = () => {
   const [loading, setLoading] = useState(false);
@@ -29,16 +32,31 @@ export const useAdminAbout = () => {
   const [formData, setFormData] = useState(() =>
     createFormDataFromContent({}),
   );
+  const [baselineData, setBaselineData] = useState(() =>
+    createFormDataFromContent({}),
+  );
+  const [meta, setMeta] = useState({ updatedAt: null, version: null });
   const [activeTab, setActiveTab] = useState("general");
+
+  const isDirty = useMemo(
+    () => serializeForm(formData) !== serializeForm(baselineData),
+    [formData, baselineData],
+  );
 
   const fetchAbout = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const content = await getAboutAdminContent();
-      setFormData(createFormDataFromContent(content));
+      const next = createFormDataFromContent(content);
+      setFormData(next);
+      setBaselineData(next);
+      setMeta({
+        updatedAt: content?.updatedAt ?? null,
+        version: content?.version ?? content?.revision ?? null,
+      });
     } catch (err) {
-      setError(err?.message || "About icerigi getirilirken bir hata olustu.");
+      setError(err?.message || "Hakkımda içeriği getirilirken bir hata oluştu.");
     } finally {
       setLoading(false);
     }
@@ -46,11 +64,32 @@ export const useAdminAbout = () => {
 
   useEffect(() => { fetchAbout(); }, [fetchAbout]);
 
+  // Auto-dismiss inline success banner gently
+  useEffect(() => {
+    if (!successMessage) return undefined;
+    const id = window.setTimeout(() => setSuccessMessage(""), 3600);
+    return () => window.clearTimeout(id);
+  }, [successMessage]);
+
+  const resetChanges = useCallback(() => {
+    setFormData(baselineData);
+    setError("");
+    setSuccessMessage("");
+    showAdminToast("Değişiklikler geri alındı.", "info");
+  }, [baselineData]);
+
   const handleInputChange = useCallback((event) => {
     const { name, type, checked, value } = event.target;
     setFormData((prev) => ({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
+    }));
+  }, []);
+
+  const setFieldValue = useCallback((name, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
     }));
   }, []);
 
@@ -67,7 +106,7 @@ export const useAdminAbout = () => {
       ...prev,
       services: [
         ...prev.services,
-        { id: `service-${Date.now()}`, title: "", problem: "", solution: "", tech: [], links: [] },
+        { id: `service-${Date.now().toString(36)}`, title: "", problem: "", solution: "", tech: [], links: [] },
       ],
     }));
   }, []);
@@ -79,13 +118,25 @@ export const useAdminAbout = () => {
     }));
   }, []);
 
+  const moveService = useCallback((fromIndex, toIndex) => {
+    setFormData((prev) => {
+      if (toIndex < 0 || toIndex >= prev.services.length) return prev;
+      const updated = [...prev.services];
+      const [moved] = updated.splice(fromIndex, 1);
+      updated.splice(toIndex, 0, moved);
+      return { ...prev, services: updated };
+    });
+  }, []);
+
   const addServiceTech = useCallback((serviceIndex, tech) => {
     if (!tech.trim()) return;
     setFormData((prev) => {
       const updated = [...prev.services];
+      const current = updated[serviceIndex]?.tech || [];
+      if (current.includes(tech.trim())) return prev;
       updated[serviceIndex] = {
         ...updated[serviceIndex],
-        tech: [...(updated[serviceIndex].tech || []), tech.trim()],
+        tech: [...current, tech.trim()],
       };
       return { ...prev, services: updated };
     });
@@ -147,45 +198,69 @@ export const useAdminAbout = () => {
     }));
   }, []);
 
+  const moveStat = useCallback((fromIndex, toIndex) => {
+    setFormData((prev) => {
+      if (toIndex < 0 || toIndex >= prev.stats.length) return prev;
+      const updated = [...prev.stats];
+      const [moved] = updated.splice(fromIndex, 1);
+      updated.splice(toIndex, 0, moved);
+      return { ...prev, stats: updated };
+    });
+  }, []);
+
+  const saveContent = useCallback(async () => {
+    setSaving(true);
+    setError("");
+    setSuccessMessage("");
+
+    try {
+      const payload = {
+        header: { badge: formData.badge, title: formData.title, subtitle: formData.subtitle },
+        github: { username: formData.githubUsername, profileUrl: formData.githubProfileUrl },
+        stats: formData.stats,
+        services: formData.services,
+        seo: {
+          title: formData.seoTitle,
+          description: formData.seoDescription,
+          keywords: formData.seoKeywords.split(",").map((k) => k.trim()).filter(Boolean),
+        },
+        isActive: Boolean(formData.isActive),
+      };
+      const updated = await updateAboutAdminContent(payload);
+      const next = createFormDataFromContent(updated);
+      setFormData(next);
+      setBaselineData(next);
+      setMeta({
+        updatedAt: updated?.updatedAt ?? new Date().toISOString(),
+        version: updated?.version ?? updated?.revision ?? null,
+      });
+      setSuccessMessage("Hakkımda künyesi başarıyla güncellendi.");
+      showAdminToast("Hakkımda künyesi kaydedildi.", "success");
+    } catch (err) {
+      const msg = err?.message || "Hakkımda içeriği güncellenirken bir hata oluştu.";
+      setError(msg);
+      showAdminToast(msg, "error");
+    } finally {
+      setSaving(false);
+    }
+  }, [formData]);
+
   const handleSubmit = useCallback(
     async (event) => {
-      event.preventDefault();
-      setSaving(true);
-      setError("");
-      setSuccessMessage("");
-
-      try {
-        const payload = {
-          header: { badge: formData.badge, title: formData.title, subtitle: formData.subtitle },
-          github: { username: formData.githubUsername, profileUrl: formData.githubProfileUrl },
-          stats: formData.stats,
-          services: formData.services,
-          seo: {
-            title: formData.seoTitle,
-            description: formData.seoDescription,
-            keywords: formData.seoKeywords.split(",").map((k) => k.trim()).filter(Boolean),
-          },
-          isActive: Boolean(formData.isActive),
-        };
-        const updated = await updateAboutAdminContent(payload);
-        setFormData(createFormDataFromContent(updated));
-        setSuccessMessage("About icerigi basariyla guncellendi.");
-      } catch (err) {
-        setError(err?.message || "About icerigi guncellenirken bir hata olustu.");
-      } finally {
-        setSaving(false);
-      }
+      event?.preventDefault?.();
+      await saveContent();
     },
-    [formData],
+    [saveContent],
   );
 
   return {
     loading, saving, error, successMessage, formData, activeTab, setActiveTab,
+    isDirty, meta, resetChanges, setFieldValue, saveContent,
     handleInputChange, handleSubmit, refresh: fetchAbout,
-    updateService, addService, removeService,
+    updateService, addService, removeService, moveService,
     addServiceTech, removeServiceTech,
     addServiceLink, removeServiceLink,
-    updateStat, addStat, removeStat,
+    updateStat, addStat, removeStat, moveStat,
   };
 };
 

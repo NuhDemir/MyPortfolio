@@ -1,0 +1,188 @@
+/* ── TanStack Table Reusable Admin Data Table ────────────────────────────── */
+.adt {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adt__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adt__search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  flex: 1 1 240px;
+  max-width: 340px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--ds-border-soft);
+  background: var(--ds-surface-2);
+  color: var(--ds-muted);
+}
+
+.adt__search input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ds-fg);
+  font-size: 13px;
+}
+
+.adt__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.adt__select {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ds-border-soft);
+  background: var(--ds-surface-2);
+  color: var(--ds-fg);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.adt__clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ds-border-soft);
+  background: transparent;
+  color: var(--ds-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.adt__clear:hover {
+  color: var(--ds-fg);
+  border-color: var(--ds-fg);
+}
+
+.adt__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.adt__count {
+  font-size: 12px;
+  color: var(--ds-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.adt__export {
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+}
+
+.adt__wrap {
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--ds-border-soft);
+}
+
+.adt__table {
+  margin: 0;
+  width: 100%;
+}
+
+.adt__table th.is-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.adt__table th.is-sortable:hover {
+  color: var(--ds-fg);
+}
+
+.adt__th {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.adt__sort {
+  display: inline-flex;
+  opacity: 0.4;
+}
+
+.adt__sort.is-active {
+  opacity: 1;
+  color: #2563eb;
+}
+
+.adt--compact .adt__table th,
+.adt--compact .adt__table td {
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.adt__empty {
+  text-align: center;
+  padding: 28px 16px !important;
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+
+.adt__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--ds-muted);
+}
+
+.adt__pagesize {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adt__pagesize select {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--ds-border-soft);
+  background: var(--ds-surface-2);
+  color: var(--ds-fg);
+  font-size: 12px;
+}
+
+.adt__pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.adt__pager button {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--ds-border-soft);
+  background: var(--ds-surface-2);
+  color: var(--ds-fg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.adt__pager button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

@@ -24,6 +24,18 @@ export class Resource {
       estimatedTime: "",
       releaseYear: null,
       collection: "",
+      progress: 0,
+      priority: 5,
+      verdict: "",
+      isEssential: false,
+      lastReviewedAt: null,
+    },
+    linkHealth = {
+      status: "unknown",
+      statusCode: null,
+      latencyMs: null,
+      checkedAt: null,
+      error: "",
     },
     links = [],
     views = 0,
@@ -53,6 +65,7 @@ export class Resource {
     this.quotes = quotes;
     this.audience = audience;
     this.curation = curation;
+    this.linkHealth = linkHealth;
     this.links = links;
     this.views = views;
     this.upvotes = upvotes;
@@ -69,6 +82,7 @@ export class Resource {
     const doc = typeof model.toObject === "function" ? model.toObject() : model;
     const rawCuration = doc.curation ?? {};
     const rawAudience = doc.audience ?? {};
+    const rawLinkHealth = doc.linkHealth ?? {};
 
     return new Resource({
       id: doc._id?.toString?.() ?? doc.id,
@@ -104,6 +118,22 @@ export class Resource {
         estimatedTime: rawCuration.estimatedTime || "",
         releaseYear: rawCuration.releaseYear ?? null,
         collection: rawCuration.collection || "",
+        progress: Number.isFinite(Number(rawCuration.progress))
+          ? Math.min(100, Math.max(0, Number(rawCuration.progress)))
+          : 0,
+        priority: Number.isFinite(Number(rawCuration.priority))
+          ? Math.min(10, Math.max(1, Number(rawCuration.priority)))
+          : 5,
+        verdict: rawCuration.verdict || "",
+        isEssential: Boolean(rawCuration.isEssential),
+        lastReviewedAt: rawCuration.lastReviewedAt ?? null,
+      },
+      linkHealth: {
+        status: rawLinkHealth.status || "unknown",
+        statusCode: rawLinkHealth.statusCode ?? null,
+        latencyMs: rawLinkHealth.latencyMs ?? null,
+        checkedAt: rawLinkHealth.checkedAt ?? null,
+        error: rawLinkHealth.error || "",
       },
       links: Array.isArray(doc.links)
         ? doc.links.map((l) => ({

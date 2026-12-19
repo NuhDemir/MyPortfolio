@@ -1,168 +1,284 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createBlog, deleteBlog, getBlogs } from "../services/blogService";
-import { resolveBlogId } from "../utils/blogManagement";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  bulkUpdateBlogs,
+  deleteBlog,
+  downloadBlogsCsv,
+  duplicateBlogAdmin,
+  getBlogAdminStats,
+  getBlogs,
+  updateBlog,
+} from "../services/blogService";
+import { resolveBlogId, resolveThumbnailUrl } from "../utils/blogManagement";
 import { showAdminToast } from "../utils/adminToast";
 
-const PAGE_SIZE = 12;
+export const countBlogWords = (md = "") => {
+  const clean = String(md || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/[#*_`~>[\]()]/g, " ")
+    .trim();
+  if (!clean) return 0;
+  return clean.split(/\s+/).filter(Boolean).length;
+};
+
+export const detectBlogWidgets = (md = "") => {
+  const src = String(md || "");
+  const items = [];
+  if (/```mermaid\b/i.test(src)) items.push("Mermaid");
+  if (/```chart\b/i.test(src)) items.push("Chart");
+  if (/```quiz\b/i.test(src)) items.push("Quiz");
+  if (/```tabs\b/i.test(src)) items.push("Tabs");
+  if (/```(?:[\w-]+:live|live)\b/i.test(src)) items.push("Live JS");
+  if (/!\[[^\]]*before-after[^\]]*\]\([^)]*\|[^)]*\)/i.test(src)) items.push("Before/After");
+  return items;
+};
+
+export const computeLocalBlogSeoScore = (b) => {
+  if (!b) return 0;
+  let score = 0;
+  const thumb = resolveThumbnailUrl(b);
+  const words = countBlogWords(b.content);
+  const seo = b.seo || {};
+  if (b.title?.trim() && b.title.trim().length >= 12) score += 10;
+  if (thumb) score += 15;
+  if (b.excerpt?.trim() && b.excerpt.trim().length >= 40) score += 15;
+  if (Array.isArray(b.tags) && b.tags.length >= 2) score += 10;
+  if (words >= 250) score += 10;
+  if (/^#{2,3}\s+.+/m.test(String(b.content || ""))) score += 10;
+  if (seo.title?.trim()) score += 10;
+  if (seo.description?.trim() && seo.description.trim().length >= 50) score += 10;
+  if (Array.isArray(seo.keywords) && seo.keywords.length > 0) score += 5;
+  if (seo.ogImage?.trim() || thumb) score += 5;
+  return Math.min(100, score);
+};
 
 export const useAdminBlogs = () => {
-  const [blogs, setBlogs] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [allBlogs, setAllBlogs] = useState([]);
+  const [statsData, setStatsData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const allBlogsRef = useRef([]);
 
-  const fetchBlogs = useCallback(async (reset = false) => {
+  const fetchStats = useCallback(async () => {
+    setStatsLoading(true);
+    try {
+      const data = await getBlogAdminStats();
+      setStatsData(data);
+    } catch {
+      /* non-blocking */
+    } finally {
+      setStatsLoading(false);
+    }
+  }, []);
+
+  const fetchBlogs = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await getBlogs();
       const list = Array.isArray(data) ? data : [];
-      allBlogsRef.current = list;
-      const newPage = reset ? 1 : Math.min(page, Math.max(1, Math.ceil(list.length / PAGE_SIZE)));
-      const start = (newPage - 1) * PAGE_SIZE;
-      setBlogs(list.slice(start, start + PAGE_SIZE));
-      setPage(newPage);
-      setHasMore(start + PAGE_SIZE < list.length);
+      setAllBlogs(list);
     } catch (err) {
-      setError(err.message || "Blog yazilari getirilirken hata olustu.");
+      setError(err.message || "Blog yazıları getirilirken hata oluştu.");
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([fetchBlogs(), fetchStats()]);
+  }, [fetchBlogs, fetchStats]);
 
   useEffect(() => {
-    fetchBlogs(true);
-  }, [fetchBlogs]);
+    refreshAll();
+  }, [refreshAll]);
 
-  const loadMore = useCallback(() => {
-    const nextPage = page + 1;
-    const start = nextPage * PAGE_SIZE;
-    const more = allBlogsRef.current.slice(0, start);
-    setBlogs(more);
-    setPage(nextPage);
-    setHasMore(start < allBlogsRef.current.length);
-  }, [page]);
+  const handleQuickPatch = useCallback(
+    async (blog, patch, toastText = "Blog güncellendi.") => {
+      const id = resolveBlogId(blog);
+      if (!id) return null;
+      setBusyId(id);
+      try {
+        const updated = await updateBlog(id, patch);
+        setAllBlogs((prev) =>
+          prev.map((item) => (resolveBlogId(item) === id ? { ...item, ...updated } : item)),
+        );
+        if (toastText) showAdminToast(toastText, { type: "success" });
+        fetchStats();
+        return updated;
+      } catch (err) {
+        showAdminToast(err.message, { type: "error" });
+        return null;
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fetchStats],
+  );
 
-  const handleDelete = useCallback(async (blog) => {
-    const id = typeof blog === "string" ? blog : resolveBlogId(blog);
-    if (!id) { setError("Blog kimligi bulunamadi."); return; }
-    if (!window.confirm("Bu blog yazisini silmek istediginize emin misiniz?")) return;
+  const handleDelete = useCallback(
+    async (blog) => {
+      const id = typeof blog === "string" ? blog : resolveBlogId(blog);
+      if (!id) {
+        setError("Blog kimliği bulunamadı.");
+        return false;
+      }
+      const title = typeof blog === "object" ? blog?.title : "Bu blog yazısı";
+      if (
+        !window.confirm(
+          `"${title}" yazısını silmek istediğinize emin misiniz? Silmeden önce sürüm geçmişine yedeği alınır.`,
+        )
+      ) {
+        return false;
+      }
 
-    setLoading(true);
+      setBusyId(id);
+      try {
+        await deleteBlog(id);
+        setAllBlogs((prev) => prev.filter((b) => resolveBlogId(b) !== id));
+        showAdminToast("Blog yazısı silindi (sürüm geçmişine yedeklendi).", { type: "success" });
+        fetchStats();
+        return true;
+      } catch (err) {
+        showAdminToast(err.message, { type: "error" });
+        return false;
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fetchStats],
+  );
+
+  const handleToggleStatus = useCallback(
+    (blog) => {
+      const nextPublished = !(blog.isPublished || blog.status === "published");
+      return handleQuickPatch(
+        blog,
+        { isPublished: nextPublished, status: nextPublished ? "published" : "draft" },
+        nextPublished ? "Yazı yayınlandı." : "Taslağa alındı.",
+      );
+    },
+    [handleQuickPatch],
+  );
+
+  const handleToggleFeatured = useCallback(
+    (blog) => {
+      const nextFeatured = !(blog.featured || blog.isFeatured);
+      return handleQuickPatch(
+        blog,
+        { featured: nextFeatured },
+        nextFeatured ? "Öne çıkarıldı." : "Öne çıkandan kaldırıldı.",
+      );
+    },
+    [handleQuickPatch],
+  );
+
+  const handleDuplicate = useCallback(
+    async (blog) => {
+      const id = resolveBlogId(blog);
+      if (!id) return null;
+      setBusyId(id);
+      try {
+        const cloned = await duplicateBlogAdmin(id);
+        setAllBlogs((prev) => [cloned, ...prev]);
+        showAdminToast(`"${blog.title}" taslak olarak kopyalandı.`, { type: "success" });
+        fetchStats();
+        return cloned;
+      } catch (err) {
+        showAdminToast(err.message, { type: "error" });
+        return null;
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fetchStats],
+  );
+
+  const handleBulkAction = useCallback(
+    async (ids, action, payload = {}) => {
+      if (!ids?.length) return false;
+      setBulkBusy(true);
+      try {
+        const res = await bulkUpdateBlogs({ ids, action, payload });
+        showAdminToast(`${res.affected || ids.length} yazı güncellendi.`, { type: "success" });
+        await refreshAll();
+        return true;
+      } catch (err) {
+        showAdminToast(err.message, { type: "error" });
+        return false;
+      } finally {
+        setBulkBusy(false);
+      }
+    },
+    [refreshAll],
+  );
+
+  const handleExportCsv = useCallback(async () => {
+    setExportingCsv(true);
     try {
-      await deleteBlog(id);
-      allBlogsRef.current = allBlogsRef.current.filter((b) => {
-        const bid = resolveBlogId(b);
-        return bid !== id;
-      });
-      setBlogs((prev) => prev.filter((b) => resolveBlogId(b) !== id));
-      showAdminToast("Blog yazisi silindi.", { type: "success" });
+      const { filename } = await downloadBlogsCsv();
+      showAdminToast(`${filename} indirildi.`, { type: "success" });
     } catch (err) {
       showAdminToast(err.message, { type: "error" });
     } finally {
-      setLoading(false);
+      setExportingCsv(false);
     }
   }, []);
-
-  const handleToggleStatus = useCallback(async (blog) => {
-    const id = resolveBlogId(blog);
-    if (!id) return;
-    try {
-      const updated = { isPublished: !blog.isPublished, status: blog.isPublished ? "draft" : "published" };
-      const { updateBlog } = await import("../services/blogService");
-      await updateBlog(id, updated);
-      const updater = (b) => resolveBlogId(b) === id ? { ...b, ...updated } : b;
-      allBlogsRef.current = allBlogsRef.current.map(updater);
-      setBlogs((prev) => prev.map(updater));
-      showAdminToast(updated.isPublished ? "Yayinlandi." : "Taslak yapildi.", { type: "success" });
-    } catch (err) {
-      showAdminToast(err.message, { type: "error" });
-    }
-  }, []);
-
-  const handleToggleFeatured = useCallback(async (blog) => {
-    const id = resolveBlogId(blog);
-    if (!id) return;
-    try {
-      const updated = { featured: !(blog.featured || blog.isFeatured) };
-      const { updateBlog } = await import("../services/blogService");
-      await updateBlog(id, updated);
-      const updater = (b) => resolveBlogId(b) === id ? { ...b, featured: updated.featured } : b;
-      allBlogsRef.current = allBlogsRef.current.map(updater);
-      setBlogs((prev) => prev.map(updater));
-      showAdminToast(updated.featured ? "One cikarildi." : "One cikandan kaldirildi.", { type: "success" });
-    } catch (err) {
-      showAdminToast(err.message, { type: "error" });
-    }
-  }, []);
-
-  const handleDuplicate = useCallback(async (blog) => {
-    const id = resolveBlogId(blog);
-    if (!id) return;
-    try {
-      setLoading(true);
-      const payload = {
-        title: `${blog.title || "Blog"} (Kopya)`,
-        content: blog.content || "",
-        category: blog.category || "",
-        tags: blog.tags || [],
-        isPublished: false,
-      };
-      await createBlog(payload);
-      showAdminToast("Blog kopyalandi (taslak).", { type: "success" });
-      await fetchBlogs(true);
-    } catch (err) {
-      showAdminToast(err.message, { type: "error" });
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchBlogs]);
 
   const handleCopySlug = useCallback((blog) => {
     const slug = blog?.slug;
-    if (!slug) { showAdminToast("Slug bulunamadi.", { type: "error" }); return; }
+    if (!slug) {
+      showAdminToast("Slug bulunamadı.", { type: "error" });
+      return;
+    }
     navigator.clipboard.writeText(slug).then(() => {
-      showAdminToast("Slug kopyalandi.", { type: "success" });
+      showAdminToast("Slug kopyalandı.", { type: "success" });
     });
   }, []);
-
-  const stats = useMemo(() => {
-    const all = allBlogsRef.current;
-    const published = all.filter((b) => b.isPublished).length;
-    const drafts = all.length - published;
-    const totalViews = all.reduce((sum, b) => sum + (b.views || 0), 0);
-    const totalReading = all.reduce((sum, b) => sum + (b.readingTime || 0), 0);
-    const avgReadingTime = all.length > 0 ? Math.round(totalReading / all.length) : 0;
-    return { published, drafts, totalViews, avgReadingTime };
-  }, [blogs]);
 
   const tags = useMemo(() => {
     const set = new Set();
-    allBlogsRef.current.forEach((b) => {
+    allBlogs.forEach((b) => {
       (Array.isArray(b.tags) ? b.tags : []).forEach((t) => set.add(t));
     });
-    return Array.from(set).sort();
-  }, []);
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "tr"));
+  }, [allBlogs]);
+
+  const categories = useMemo(() => {
+    const set = new Set();
+    allBlogs.forEach((b) => {
+      if (b.category?.trim()) set.add(b.category.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "tr"));
+  }, [allBlogs]);
 
   return {
-    blogs,
+    blogs: allBlogs,
+    allBlogs,
+    statsData,
     loading,
+    statsLoading,
+    busyId,
+    bulkBusy,
+    exportingCsv,
     error,
-    hasMore,
-    stats,
     tags,
+    categories,
     setError,
     setLoading,
     fetchBlogs,
-    loadMore,
+    fetchStats,
+    refreshAll,
+    handleQuickPatch,
     handleDelete,
     handleToggleStatus,
     handleToggleFeatured,
     handleDuplicate,
+    handleBulkAction,
+    handleExportCsv,
     handleCopySlug,
-    allBlogs: allBlogsRef.current,
   };
 };
 

@@ -17,17 +17,23 @@ export class BlogTransferError extends Error {
 const PORTABLE_FIELDS = [
   "slug",
   "title",
-  "content",
   "excerpt",
   "category",
   "tags",
-  "thumbnail",
-  "galleryImages",
+  "content",
+  "contentType",
+  "language",
   "status",
   "isPublished",
+  "publishedAt",
+  "scheduledFor",
   "featured",
+  "priority",
   "allowComments",
   "readingTime",
+  "thumbnail",
+  "galleryImages",
+  "tableOfContents",
   "seo",
 ];
 
@@ -35,13 +41,19 @@ const EMPTY_DEFAULTS = {
   excerpt: "",
   category: "geliştirme",
   tags: [],
-  thumbnail: "",
-  galleryImages: [],
+  contentType: "markdown",
+  language: "tr",
   status: "draft",
   isPublished: false,
+  publishedAt: null,
+  scheduledFor: null,
   featured: false,
+  priority: 5,
   allowComments: true,
   readingTime: 0,
+  thumbnail: "",
+  galleryImages: [],
+  tableOfContents: [],
   seo: {
     title: "",
     description: "",
@@ -52,6 +64,16 @@ const EMPTY_DEFAULTS = {
     metaRobots: "index,follow",
   },
 };
+
+const optionalIsoDateSchema = z
+  .union([z.string().trim(), z.date(), z.null()])
+  .optional()
+  .transform((val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === "") return null;
+    const d = val instanceof Date ? val : new Date(val);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  });
 
 const seoSchema = z
   .object({
@@ -69,10 +91,16 @@ const seoSchema = z
   .partial();
 
 const galleryItemSchema = z.object({
-  url: z.string().trim().min(1),
+  url: z.string().trim().min(1, "Galeri görsel URL'i zorunlu."),
   alt: z.string().trim().optional().default(""),
   caption: z.string().trim().optional().default(""),
   order: z.coerce.number().int().optional().default(0),
+});
+
+const tocItemSchema = z.object({
+  level: z.coerce.number().int().min(1).max(6),
+  title: z.string().trim().min(1, "Başlık zorunlu."),
+  anchor: z.string().trim().min(1, "Anchor zorunlu."),
 });
 
 const tagsSchema = z
@@ -90,17 +118,23 @@ const tagsSchema = z
 const baseBlogTransferFields = {
   slug: z.string().trim().optional(),
   title: z.string().trim().min(3, "Başlık en az 3 karakter olmalıdır."),
-  content: z.string().min(10, "İçerik en az 10 karakter olmalıdır."),
   excerpt: z.string().trim().max(300, "Özet en fazla 300 karakter olabilir.").optional(),
   category: z.string().trim().optional(),
   tags: tagsSchema,
-  thumbnail: z.string().trim().optional(),
-  galleryImages: z.array(galleryItemSchema).optional(),
+  content: z.string().min(10, "İçerik en az 10 karakter olmalıdır."),
+  contentType: z.enum(["markdown", "html", "rich-text"]).optional(),
+  language: z.enum(["tr", "en", "de", "fr", "es"]).optional(),
   status: z.enum(["draft", "published", "archived", "scheduled"]).optional(),
   isPublished: z.coerce.boolean().optional(),
+  publishedAt: optionalIsoDateSchema,
+  scheduledFor: optionalIsoDateSchema,
   featured: z.coerce.boolean().optional(),
+  priority: z.coerce.number().int().min(1).max(10).optional(),
   allowComments: z.coerce.boolean().optional(),
   readingTime: z.coerce.number().min(0).optional(),
+  thumbnail: z.string().trim().optional(),
+  galleryImages: z.array(galleryItemSchema).optional(),
+  tableOfContents: z.array(tocItemSchema).optional(),
   seo: seoSchema.optional(),
 };
 
@@ -116,6 +150,12 @@ const estimateReadingTime = (md = "") => {
   return Math.max(1, Math.ceil(words / 200));
 };
 
+const toIsoOrNull = (val) => {
+  if (!val) return null;
+  const d = val instanceof Date ? val : new Date(val);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+
 /** Strips Mongo internals & runtime counters so exported JSON stays portable and clean. */
 export const toPortableBlog = (b) => {
   if (!b) return null;
@@ -124,10 +164,20 @@ export const toPortableBlog = (b) => {
   return {
     slug: b.slug || "",
     title: b.title || "",
-    content: b.content || "",
     excerpt: b.excerpt || "",
     category: b.category || "geliştirme",
     tags: Array.isArray(b.tags) ? [...b.tags] : [],
+    content: b.content || "",
+    contentType: b.contentType || "markdown",
+    language: b.language || "tr",
+    status: b.status || (b.isPublished ? "published" : "draft"),
+    isPublished: Boolean(b.isPublished || b.status === "published"),
+    publishedAt: toIsoOrNull(b.publishedAt),
+    scheduledFor: toIsoOrNull(b.scheduledFor),
+    featured: Boolean(b.featured),
+    priority: Number.isFinite(Number(b.priority)) ? Number(b.priority) : 5,
+    allowComments: b.allowComments !== false,
+    readingTime: Number(b.readingTime) || estimateReadingTime(b.content),
     thumbnail: thumb,
     galleryImages: Array.isArray(b.galleryImages)
       ? b.galleryImages
@@ -139,11 +189,15 @@ export const toPortableBlog = (b) => {
             order: typeof g.order === "number" ? g.order : idx,
           }))
       : [],
-    status: b.status || (b.isPublished ? "published" : "draft"),
-    isPublished: Boolean(b.isPublished || b.status === "published"),
-    featured: Boolean(b.featured),
-    allowComments: b.allowComments !== false,
-    readingTime: Number(b.readingTime) || estimateReadingTime(b.content),
+    tableOfContents: Array.isArray(b.tableOfContents)
+      ? b.tableOfContents
+          .filter((t) => t?.title && t?.anchor)
+          .map((t) => ({
+            level: Number(t.level) || 2,
+            title: t.title,
+            anchor: t.anchor,
+          }))
+      : [],
     seo: {
       title: seo.title || "",
       description: seo.description || "",
@@ -252,22 +306,129 @@ export const BLOG_TEMPLATE = {
   schemaVersion: BLOG_SCHEMA_VERSION,
   items: [
     {
-      slug: "ornek-yazi-slug",
-      title: "Örnek Teknik Yazı Başlığı",
-      excerpt: "Yazının listeleme ve sosyal paylaşımlarda görünecek kısa, çarpıcı özeti.",
+      slug: "ornek-kapsamli-teknik-yazi",
+      title: "Örnek Kapsamlı Teknik Yazı: Modern Web Mimarisi",
+      excerpt:
+        "Yazının listeleme kartlarında, makale girişinde (standfirst) ve sosyal paylaşımlarda görünecek en fazla 300 karakterlik özet metni.",
       category: "mimari",
-      tags: ["react", "node", "mimari"],
+      tags: ["react", "node", "mimari", "performans", "web-vitals"],
+      contentType: "markdown",
+      language: "tr",
       status: "draft",
       isPublished: false,
-      featured: false,
+      publishedAt: null,
+      scheduledFor: null,
+      featured: true,
+      priority: 8,
       allowComments: true,
-      thumbnail: "",
-      content:
-        "## Giriş\n\nBuraya **Markdown** formatında içeriğini yazabilirsin.\n\n### Kod Örneği\n\n```js\nexport const hello = (name) => `Merhaba ${name}`;\n```\n\n> Not: İçe aktardıktan sonra kapak görselini kart üzerindeki hızlı görsel butonuyla tek tıkla yükleyebilirsin.",
+      readingTime: 6,
+      thumbnail: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+      galleryImages: [
+        {
+          url: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+          alt: "Sistem mimarisi genel görünümü",
+          caption: "Şekil 1: İstemci, API ve önbellek katmanlarının etkileşimi",
+          order: 0,
+        },
+        {
+          url: "https://res.cloudinary.com/demo/image/upload/cld-sample-2.jpg",
+          alt: "Performans kıyaslama ekran görüntüsü",
+          caption: "Şekil 2: Önbellek sonrası LCP ve TTFB iyileşmesi",
+          order: 1,
+        },
+      ],
+      tableOfContents: [
+        { level: 2, title: "Giriş ve Problem Tanımı", anchor: "giris-ve-problem-tanimi" },
+        { level: 2, title: "Mimari Diyagram (Mermaid)", anchor: "mimari-diyagram-mermaid" },
+        { level: 2, title: "Performans Kıyaslaması (Grafik & Tablo)", anchor: "performans-kiyaslamasi-grafik-tablo" },
+        { level: 2, title: "Çoklu Dil Kod Sekmeleri & Canlı Çalıştırıcı", anchor: "coklu-dil-kod-sekmeleri-canli-calistirici" },
+        { level: 2, title: "Önce / Sonra Görsel Karşılaştırma", anchor: "once-sonra-gorsel-karsilastirma" },
+        { level: 2, title: "Bilgini Test Et (Quiz) & Sonuç", anchor: "bilgini-test-et-quiz-sonuc" },
+      ],
+      content: [
+        "## Giriş ve Problem Tanımı",
+        "",
+        "Bu şablon, blog motorunun desteklediği **tüm veri alanlarını** ve *interaktif Markdown bileşenlerini* eksiksiz gösterir. Satır içi `code`, [bağlantılar](https://nuhdemir.netlify.app), alıntılar ve listeler doğrudan desteklenir.",
+        "",
+        "> **Editoryal Not:** İçe aktardıktan sonra `thumbnail` boş bırakıldıysa veya yeni kapak yüklemek istiyorsan kart üzerindeki hızlı kapak butonuyla Cloudinary'ye tek tıkla görsel yükleyebilirsin.",
+        "",
+        "- **Desteklenen status değerleri:** `draft`, `published`, `scheduled`, `archived`",
+        "- **Desteklenen diller (`language`):** `tr`, `en`, `de`, `fr`, `es`",
+        "- **Desteklenen içerik tipleri (`contentType`):** `markdown`, `html`, `rich-text`",
+        "- **Öncelik (`priority`):** `1` ile `10` arasında tam sayı",
+        "",
+        "## Mimari Diyagram (Mermaid)",
+        "",
+        "```mermaid",
+        "graph LR",
+        "  A[Tarayıcı] --> B[CDN / Edge]",
+        "  B --> C[Express API]",
+        "  C --> D[(RAM Cache)]",
+        "  C --> E[(MongoDB)]",
+        "```",
+        "",
+        "## Performans Kıyaslaması (Grafik & Tablo)",
+        "",
+        "```chart",
+        '{"type":"bar","title":"Ortalama API Yanıt Süresi (ms)","data":[{"ad":"Önce","sure":420},{"ad":"Index","sure":165},{"ad":"Cache","sure":28}]}',
+        "```",
+        "",
+        "| Katman | Önce (ms) | Sonra (ms) | Kazanç |",
+        "| --- | ---: | ---: | ---: |",
+        "| Sorgu Süresi | 420 | 28 | %93 |",
+        "| LCP (P75) | 3100 | 1450 | %53 |",
+        "| Bellek (RSS) | 240 MB | 165 MB | %31 |",
+        "",
+        "## Çoklu Dil Kod Sekmeleri & Canlı Çalıştırıcı",
+        "",
+        "### Standart Kod Bloğu",
+        "",
+        "```javascript",
+        "export const calculateReadingTime = (markdown = '') => {",
+        "  const words = markdown.trim().split(/\\s+/).filter(Boolean).length;",
+        "  return Math.max(1, Math.ceil(words / 200));",
+        "};",
+        "```",
+        "",
+        "### Sekmeli Kod Bloğu (Tabs)",
+        "",
+        "```tabs",
+        '{"tabs":[{"label":"JavaScript","language":"js","content":"const total = [10, 20, 30].reduce((a, b) => a + b, 0);\\nconsole.log(total);"},{"label":"Python","language":"py","content":"total = sum([10, 20, 30])\\nprint(total)"}]}',
+        "```",
+        "",
+        "### Canlı JS Çalıştırıcı (js:live)",
+        "",
+        "```js:live",
+        'const greet = (name) => `Merhaba ${name}, blog motoru canlı çalışıyor!`;',
+        'console.log(greet("Nuh"));',
+        "```",
+        "",
+        "## Önce / Sonra Görsel Karşılaştırma",
+        "",
+        "Altyazılı standart görsel:",
+        "",
+        "![Örnek altyazılı görsel açıklaması](https://res.cloudinary.com/demo/image/upload/sample.jpg)",
+        "",
+        "Önce / Sonra sürgüsü:",
+        "",
+        "![before-after Önce | Sonra](https://res.cloudinary.com/demo/image/upload/sample.jpg|https://res.cloudinary.com/demo/image/upload/cld-sample-2.jpg)",
+        "",
+        "## Bilgini Test Et (Quiz) & Sonuç",
+        "",
+        "```quiz",
+        '{"question":"Kalış süresi analizinde açık unutulan sekmelerin etkisini en iyi hangi metrik eler?","options":["Ham Aritmetik Ortalama","Medyan (P50) ve IQR Filtresi","Maksimum Değer"],"answer":1,"explanation":"Medyan ve Tukey IQR eşiği aykırı uzun sekmelerden etkilenmeden gerçek okuma süresini verir."}',
+        "```",
+        "",
+        "Kapanış paragrafını buraya yazarak okuyucuyu yorumlara veya ilgili projelere yönlendirebilirsin.",
+      ].join("\n"),
       seo: {
-        title: "Örnek Teknik Yazı Başlığı",
-        description: "Arama motorları için 160 karakteri geçmeyen kısa açıklama.",
-        keywords: ["react", "mimari"],
+        title: "Modern Web Mimarisi — Kapsamlı Rehber",
+        description:
+          "Arama motorları için en fazla 160 karakterlik, anahtar kelime odaklı özet açıklama.",
+        keywords: ["react", "node.js", "web mimarisi", "performans", "core web vitals"],
+        ogImage: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+        canonicalUrl: "https://nuhdemir.netlify.app/blog/ornek-kapsamli-teknik-yazi",
+        focusKeyword: "modern web mimarisi",
         metaRobots: "index,follow",
       },
     },
@@ -494,7 +655,14 @@ export class BlogTransferService {
         const created = await this.blogService.createBlog({
           ...item.payload,
           author: actorId,
-          ...(item.payload.isPublished ? { publishedAt: new Date() } : {}),
+          publishedAt: item.payload.publishedAt
+            ? new Date(item.payload.publishedAt)
+            : item.payload.isPublished
+              ? new Date()
+              : undefined,
+          scheduledFor: item.payload.scheduledFor
+            ? new Date(item.payload.scheduledFor)
+            : undefined,
         });
         applied.push({
           id: created.id,
@@ -509,9 +677,22 @@ export class BlogTransferService {
           note,
           actorId,
         });
+        const nextPublishedAt = item.payload.publishedAt
+          ? new Date(item.payload.publishedAt)
+          : item.payload.isPublished && !item.existing.publishedAt
+            ? new Date()
+            : item.payload.publishedAt === null
+              ? null
+              : item.existing.publishedAt;
+        const nextScheduledFor = item.payload.scheduledFor
+          ? new Date(item.payload.scheduledFor)
+          : item.payload.scheduledFor === null
+            ? null
+            : item.existing.scheduledFor;
         const updated = await this.blogRepository.updateById(item.existing.id, {
           ...item.payload,
-          ...(item.payload.isPublished && !item.existing.publishedAt ? { publishedAt: new Date() } : {}),
+          publishedAt: nextPublishedAt,
+          scheduledFor: nextScheduledFor,
         });
         applied.push({
           id: updated.id,

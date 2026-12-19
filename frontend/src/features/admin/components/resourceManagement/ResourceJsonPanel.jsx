@@ -8,6 +8,7 @@ import {
   FileJson,
   FolderOpen,
   History,
+  ImagePlus,
   PlusCircle,
   RefreshCw,
   RotateCcw,
@@ -120,7 +121,7 @@ const PlanItem = ({ item }) => {
  * ResourceJsonPanel — Export → Edit → Dry-Run Diff → Import + Revision History.
  * Built directly on the Admin About / Projects transfer architecture.
  */
-export const ResourceJsonPanel = ({ resources = [], onApplied, transfer }) => {
+export const ResourceJsonPanel = ({ resources = [], onApplied, transfer, onQuickCover }) => {
   const own = useResourceTransfer({ onApplied });
   const t = transfer ?? own;
   const isBusy = (key) => t.busy === key;
@@ -264,6 +265,30 @@ export const ResourceJsonPanel = ({ resources = [], onApplied, transfer }) => {
         {t.message && (
           <div className={`abt-json__msg abt-json__msg--${t.message.tone}`} role="status">
             {t.message.text}
+          </div>
+        )}
+
+        {t.lastApplied?.length > 0 && onQuickCover && (
+          <div className="qcm-post-import">
+            <h4>Hızlı Kapak Görseli Ekle / Güncelle (Az önce içe aktarılan kaynaklar)</h4>
+            <ul>
+              {t.lastApplied.map((item) => (
+                <li key={item.id || item.slug}>
+                  <div>
+                    <span>{item.title}</span>
+                    <small>{item.hasCover ? "Kapak mevcut" : "Kapak görseli eksik"}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn--secondary"
+                    style={{ padding: "5px 12px", fontSize: 12 }}
+                    onClick={() => onQuickCover(item)}
+                  >
+                    <ImagePlus size={13} /> {item.hasCover ? "Görseli Değiştir" : "Görsel Yükle"}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 

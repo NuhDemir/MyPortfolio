@@ -23,6 +23,9 @@ const AdminAboutManagementPage = lazy(() =>
 const AdminResourceManagementPage = lazy(() =>
   import("../pages/AdminResourceManagementPage.jsx")
 );
+const AdminAnalyticsPage = lazy(() =>
+  import("../pages/AdminAnalyticsPage.jsx")
+);
 
 const AdminRoutes = () => (
   <Routes>
@@ -36,6 +39,7 @@ const AdminRoutes = () => (
       <Route element={<AdminLayout />}>
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboardPage />} />
+        <Route path="analytics" element={<AdminAnalyticsPage />} />
         <Route path="projects" element={<AdminProjectManagementPage />} />
         <Route path="blog" element={<AdminBlogManagementPage />} />
         <Route path="comments" element={<AdminCommentManagementPage />} />

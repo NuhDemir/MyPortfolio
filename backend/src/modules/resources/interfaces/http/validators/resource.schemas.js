@@ -76,6 +76,24 @@ const curationSchema = z.preprocess(
         z.number().int().min(1900).max(2100).nullable().optional().default(null),
       ),
       collection: z.string().trim().optional().default(""),
+      progress: z.preprocess(
+        (v) => (v === "" || v === undefined || v === null ? 0 : Math.min(100, Math.max(0, Math.round(Number(v) || 0)))),
+        z.number().int().min(0).max(100).optional().default(0),
+      ),
+      priority: z.preprocess(
+        (v) => (v === "" || v === undefined || v === null ? 5 : Math.min(10, Math.max(1, Math.round(Number(v) || 5)))),
+        z.number().int().min(1).max(10).optional().default(5),
+      ),
+      verdict: z.string().trim().max(220).optional().default(""),
+      isEssential: z.coerce.boolean().optional().default(false),
+      lastReviewedAt: z.preprocess(
+        (v) => {
+          if (v === "" || v === undefined || v === null) return null;
+          const d = v instanceof Date ? v : new Date(v);
+          return Number.isNaN(d.getTime()) ? null : d;
+        },
+        z.date().nullable().optional().default(null),
+      ),
     })
     .default({
       status: null,
@@ -83,6 +101,11 @@ const curationSchema = z.preprocess(
       estimatedTime: "",
       releaseYear: null,
       collection: "",
+      progress: 0,
+      priority: 5,
+      verdict: "",
+      isEssential: false,
+      lastReviewedAt: null,
     }),
 );
 

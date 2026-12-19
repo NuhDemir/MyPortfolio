@@ -21,7 +21,7 @@ const listParam = (v) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export const createBlogAdminController = ({ blogTransferService }) => {
+export const createBlogAdminController = ({ blogTransferService, blogAnalyticsService }) => {
   const actorId = (req) => req.user?.id ?? req.user?._id?.toString?.() ?? null;
   const attach = (req, res, name) => {
     if (req.query.download !== "0") {
@@ -76,6 +76,32 @@ export const createBlogAdminController = ({ blogTransferService }) => {
     );
   });
 
+  const stats = handle(async (_req, res) => {
+    res.json(await blogAnalyticsService.getStats());
+  });
+
+  const bulkAction = handle(async (req, res) => {
+    const result = await blogAnalyticsService.bulkAction(req.body, {
+      actorId: actorId(req),
+    });
+    res.json(result);
+  });
+
+  const duplicate = handle(async (req, res) => {
+    const cloned = await blogAnalyticsService.duplicateBlog(req.params.id, {
+      actorId: actorId(req),
+    });
+    res.status(201).json(cloned);
+  });
+
+  const exportCsv = handle(async (_req, res) => {
+    const { filename, csv, rowCount } = await blogAnalyticsService.exportCsv();
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("X-Export-Rows", String(rowCount));
+    res.status(200).send(csv);
+  });
+
   return {
     exportAll,
     exportOne,
@@ -84,6 +110,10 @@ export const createBlogAdminController = ({ blogTransferService }) => {
     listRevisions,
     getRevision,
     restoreRevision,
+    stats,
+    bulkAction,
+    duplicate,
+    exportCsv,
   };
 };
 

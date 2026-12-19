@@ -21,7 +21,11 @@ const listParam = (v) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export const createResourceAdminController = ({ resourceService, resourceTransferService }) => {
+export const createResourceAdminController = ({
+  resourceService,
+  resourceTransferService,
+  resourceAnalyticsService,
+}) => {
   const actorId = (req) => req.user?.id ?? req.user?._id?.toString?.() ?? null;
   const attach = (req, res, name) => {
     if (req.query.download !== "0") {
@@ -84,6 +88,40 @@ export const createResourceAdminController = ({ resourceService, resourceTransfe
     );
   });
 
+  const stats = handle(async (_req, res) => {
+    res.json(await resourceAnalyticsService.getStats());
+  });
+
+  const bulkAction = handle(async (req, res) => {
+    const result = await resourceAnalyticsService.bulkAction(req.body, {
+      actorId: actorId(req),
+    });
+    res.json(result);
+  });
+
+  const duplicate = handle(async (req, res) => {
+    const cloned = await resourceAnalyticsService.duplicateResource(req.params.id);
+    res.status(201).json(cloned);
+  });
+
+  const checkLinks = handle(async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    res.json(await resourceAnalyticsService.checkLinks({ ids }));
+  });
+
+  const fetchMetadata = handle(async (req, res) => {
+    const data = await resourceAnalyticsService.fetchUrlMetadata(req.body?.url);
+    res.json(data);
+  });
+
+  const exportCsv = handle(async (_req, res) => {
+    const { filename, csv, rowCount } = await resourceAnalyticsService.exportCsv();
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("X-Export-Rows", String(rowCount));
+    res.status(200).send(csv);
+  });
+
   return {
     listAll,
     exportAll,
@@ -93,6 +131,12 @@ export const createResourceAdminController = ({ resourceService, resourceTransfe
     listRevisions,
     getRevision,
     restoreRevision,
+    stats,
+    bulkAction,
+    duplicate,
+    checkLinks,
+    fetchMetadata,
+    exportCsv,
   };
 };
 

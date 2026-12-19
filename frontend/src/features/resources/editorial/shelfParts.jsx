@@ -173,6 +173,9 @@ export const BookshelfHero = ({
                     <ResourceTypeIcon type={active.type} size={12} />
                     {active.typeLabel}
                   </span>
+                  {active.curation.isEssential && (
+                    <span className="rx-meta-pill is-gold">★ Altın Raf</span>
+                  )}
                   {active.curation.priceLabel && (
                     <span className="rx-meta-pill">{active.curation.priceLabel}</span>
                   )}
@@ -187,10 +190,22 @@ export const BookshelfHero = ({
 
                 {active.author && <p className="rx-stand__author">— {active.author}</p>}
 
-                {(active.whyRecommend || active.description) && (
+                {(active.curation.verdict || active.whyRecommend || active.description) && (
                   <p className="rx-stand__excerpt">
-                    {active.whyRecommend || active.description}
+                    {active.curation.verdict || active.whyRecommend || active.description}
                   </p>
+                )}
+
+                {active.curation.progress > 0 && active.curation.progress < 100 && (
+                  <div className="rx-reading-progress" aria-label={`Okuma ilerlemesi yüzde ${active.curation.progress}`}>
+                    <div className="rx-reading-progress__meta">
+                      <span>Okuma İlerlemesi</span>
+                      <strong>%{active.curation.progress}</strong>
+                    </div>
+                    <div className="rx-reading-progress__bar">
+                      <span style={{ width: `${active.curation.progress}%` }} />
+                    </div>
+                  </div>
                 )}
 
                 <div className="rx-stand__stats">
@@ -270,7 +285,7 @@ export const IndexCard = ({
 }) => {
   const saved = isSaved(resource.id);
   const upvoted = isUpvoted(resource.id);
-  const snippet = resource.whyRecommend || resource.description;
+  const snippet = resource.curation.verdict || resource.whyRecommend || resource.description;
 
   return (
     <motion.li
@@ -283,7 +298,7 @@ export const IndexCard = ({
       onPointerEnter={() => onHover?.(resource)}
       onPointerLeave={() => onHover?.(null)}
     >
-      <article className={`rx-icard ${resource.featured ? "is-featured" : ""}`}>
+      <article className={`rx-icard ${resource.featured ? "is-featured" : ""} ${resource.curation.isEssential ? "is-essential" : ""}`}>
         {/* Top archival catalog header with punched binder hole */}
         <header className="rx-icard__head">
           <span className="rx-icard__hole" aria-hidden="true" />
@@ -292,6 +307,9 @@ export const IndexCard = ({
             <ResourceTypeIcon type={resource.type} size={12} />
             {resource.typeLabel}
           </span>
+          {resource.curation.isEssential && (
+            <span className="rx-icard__badge is-gold">★ Altın</span>
+          )}
           {resource.curation.priceLabel && (
             <span className="rx-icard__badge">{resource.curation.priceLabel}</span>
           )}
@@ -334,9 +352,14 @@ export const IndexCard = ({
             <h3 className="rx-icard__title">{resource.title}</h3>
             {resource.author && <p className="rx-icard__author">{resource.author}</p>}
             {snippet && (
-              <p className={`rx-icard__note ${resource.whyRecommend ? "is-quote" : ""}`}>
+              <p className={`rx-icard__note ${resource.whyRecommend || resource.curation.verdict ? "is-quote" : ""}`}>
                 {snippet}
               </p>
+            )}
+            {resource.curation.progress > 0 && resource.curation.progress < 100 && (
+              <div className="rx-icard__progress" title={`Okuma ilerlemesi: %${resource.curation.progress}`}>
+                <span style={{ width: `${resource.curation.progress}%` }} />
+              </div>
             )}
           </div>
         </a>

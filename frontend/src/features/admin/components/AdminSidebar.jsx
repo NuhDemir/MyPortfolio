@@ -1,7 +1,5 @@
 import { NavLink } from "react-router-dom";
-import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
-import BoltRoundedIcon from "@mui/icons-material/BoltRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import { LogOut, Sparkles, X } from "lucide-react";
 import { logout } from "../services/authService";
 import { ADMIN_NAV_LINKS } from "../utils/adminNav";
 import "../styles/sidebar.css";
@@ -21,10 +19,10 @@ const AdminSidebar = ({ id, isOpen, onClose }) => {
       <div className="admin-sidebar__inner">
         <div className="admin-sidebar__brand">
           <span className="admin-sidebar__brand-icon" aria-hidden="true">
-            <BoltRoundedIcon fontSize="inherit" />
+            <Sparkles size={16} />
           </span>
           <div className="admin-sidebar__brand-text">
-            <span>Control Room</span>
+            <span>Stüdyo</span>
             <small>MyPortfolio Admin</small>
           </div>
         </div>
@@ -39,7 +37,7 @@ const AdminSidebar = ({ id, isOpen, onClose }) => {
               onClick={onClose}
             >
               <span className="admin-sidebar__icon" aria-hidden="true">
-                {Icon ? <Icon fontSize="inherit" /> : null}
+                {Icon ? <Icon size={17} /> : null}
               </span>
               <span className="admin-sidebar__label">
                 <span className="admin-sidebar__label-primary">{label}</span>
@@ -56,7 +54,7 @@ const AdminSidebar = ({ id, isOpen, onClose }) => {
             type="button"
             onClick={handleLogout}
           >
-            <LogoutRoundedIcon fontSize="inherit" />
+            <LogOut size={16} />
             <span>Çıkış Yap</span>
           </button>
         </div>
@@ -67,7 +65,7 @@ const AdminSidebar = ({ id, isOpen, onClose }) => {
         aria-label="Menüyü kapat"
         onClick={onClose}
       >
-        <CloseRoundedIcon fontSize="inherit" />
+        <X size={18} />
       </button>
     </aside>
   );

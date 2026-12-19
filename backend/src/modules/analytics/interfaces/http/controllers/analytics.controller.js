@@ -1,4 +1,9 @@
 import asyncHandler from "express-async-handler";
+import {
+  getPrometheusMetricsText,
+  getSystemMetricsSnapshot,
+} from "../../../../../shared/infrastructure/observability/metrics.js";
+import { getSentryStatus } from "../../../../../shared/infrastructure/observability/sentry.js";
 
 /**
  * Safely parses payloads from both JSON fetch and `navigator.sendBeacon()`
@@ -16,7 +21,7 @@ const parseBeaconBody = (body) => {
   return body;
 };
 
-export const createAnalyticsController = ({ analyticsService }) => {
+export const createAnalyticsController = ({ analyticsService, analyticsScheduler }) => {
   const collect = asyncHandler(async (req, res) => {
     const body = parseBeaconBody(req.body);
     const events = Array.isArray(body?.events)
@@ -33,13 +38,86 @@ export const createAnalyticsController = ({ analyticsService }) => {
 
   const overview = asyncHandler(async (req, res) => {
     const days = Number(req.query.days) || 30;
-    const data = await analyticsService.getOverview({ days });
+    const skipCache = req.query.nocache === "1" || req.query.nocache === "true";
+    const data = await analyticsService.getOverview({ days, skipCache });
     res.json(data);
+  });
+
+  const logs = asyncHandler(async (req, res) => {
+    const days = Number(req.query.days) || 30;
+    const limit = Number(req.query.limit) || 300;
+    const includeBots = req.query.includeBots !== "false";
+    const data = await analyticsService.getEventLogs({ days, limit, includeBots });
+    res.json(data);
+  });
+
+  const systemMetrics = asyncHandler(async (_req, res) => {
+    const snapshot = getSystemMetricsSnapshot();
+    res.json({
+      ...snapshot,
+      cache: analyticsService.getCacheStats(),
+      sentry: getSentryStatus(),
+    });
+  });
+
+  const prometheusMetrics = asyncHandler(async (_req, res) => {
+    const { contentType, body } = await getPrometheusMetricsText();
+    res.set("Content-Type", contentType);
+    res.status(200).send(body);
+  });
+
+  const cronStatus = asyncHandler(async (_req, res) => {
+    const status = await analyticsScheduler.getStatus();
+    res.json({
+      ...status,
+      cache: analyticsService.getCacheStats(),
+      sentry: getSentryStatus(),
+    });
+  });
+
+  const runCronJob = asyncHandler(async (req, res) => {
+    const { jobName } = req.params;
+    const log = await analyticsScheduler.runJob(jobName, "manual");
+    const status = await analyticsScheduler.getStatus();
+    res.json({
+      ok: true,
+      log,
+      status,
+    });
+  });
+
+  const flushCache = asyncHandler(async (_req, res) => {
+    const result = analyticsService.flushCache();
+    res.json({
+      ok: true,
+      ...result,
+      cache: analyticsService.getCacheStats(),
+    });
+  });
+
+  const exportCsv = asyncHandler(async (req, res) => {
+    const dataset = String(req.query.dataset || "events").toLowerCase();
+    const days = Number(req.query.days) || 30;
+    const { filename, csv, rowCount } = await analyticsService.exportCsv({
+      dataset,
+      days,
+    });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("X-Export-Rows", String(rowCount));
+    res.status(200).send(csv);
   });
 
   return {
     collect,
     overview,
+    logs,
+    systemMetrics,
+    prometheusMetrics,
+    cronStatus,
+    runCronJob,
+    flushCache,
+    exportCsv,
   };
 };
 

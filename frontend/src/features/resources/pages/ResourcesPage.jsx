@@ -47,12 +47,13 @@ const ResourcesPage = () => {
   const readingList = useReadingList();
 
   const [type, setType] = useState(() => searchParams.get("type") || "all");
-  const [collection, setCollection] = useState("");
+  const [collection, setCollection] = useState(() => searchParams.get("collection") || "");
   const [tag, setTag] = useState(() => searchParams.get("tag") || "");
   const [difficulty, setDifficulty] = useState("");
   const [priceModel, setPriceModel] = useState("");
   const [curationStatus, setCurationStatus] = useState("");
   const [language, setLanguage] = useState("");
+  const [essentialOnly, setEssentialOnly] = useState(() => searchParams.get("essential") === "1");
   const [term, setTerm] = useState("");
   const [sortBy, setSortBy] = useState("curated");
 
@@ -105,10 +106,11 @@ const ResourcesPage = () => {
         priceModel,
         status: curationStatus,
         language,
+        essentialOnly,
         term,
         sortBy,
       }),
-    [resources, type, collection, tag, difficulty, priceModel, curationStatus, language, term, sortBy],
+    [resources, type, collection, tag, difficulty, priceModel, curationStatus, language, essentialOnly, term, sortBy],
   );
 
   const focus = hovered || activeShelfResource || resources[0];
@@ -127,6 +129,7 @@ const ResourcesPage = () => {
 
   const hasFilters =
     type !== "all" ||
+    essentialOnly ||
     Boolean(collection || tag || difficulty || priceModel || curationStatus || language || term);
 
   const clearFilters = useCallback(() => {
@@ -137,6 +140,7 @@ const ResourcesPage = () => {
     setPriceModel("");
     setCurationStatus("");
     setLanguage("");
+    setEssentialOnly(false);
     setTerm("");
     if (searchParams.toString()) setSearchParams({}, { replace: true });
   }, [searchParams, setSearchParams]);
@@ -358,14 +362,27 @@ const ResourcesPage = () => {
             </div>
           </div>
 
-          {/* Secondary facet chips: collections, price, difficulty, status, language, tags */}
-          {(facets.collections.length > 0 ||
+          {/* Secondary facet chips: essential, collections, price, difficulty, status, language, tags */}
+          {(facets.essentialCount > 0 ||
+            facets.collections.length > 0 ||
             facets.priceModels.length > 0 ||
             facets.difficulties.length > 1 ||
             facets.statuses.length > 0 ||
             facets.languages.length > 1 ||
             facets.tags.length > 0) && (
             <div className="rx-chips" aria-label="Gelişmiş filtreler">
+              {facets.essentialCount > 0 && (
+                <button
+                  type="button"
+                  className={`rx-chip rx-chip--gold ${essentialOnly ? "is-on" : ""}`}
+                  aria-pressed={essentialOnly}
+                  onClick={() => setEssentialOnly((v) => !v)}
+                >
+                  ★ Altın Raf
+                  <sup>{facets.essentialCount}</sup>
+                </button>
+              )}
+
               {facets.collections.map((c) => (
                 <button
                   key={`col-${c.id}`}

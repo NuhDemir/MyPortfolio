@@ -113,6 +113,7 @@ export const useResourceTransfer = ({ onApplied } = {}) => {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
   const [plan, setPlan] = useState(null);
+  const [lastApplied, setLastApplied] = useState([]);
   const [message, setMessage] = useState(null);
   const [issues, setIssues] = useState([]);
   const [revisions, setRevisions] = useState([]);
@@ -259,6 +260,7 @@ export const useResourceTransfer = ({ onApplied } = {}) => {
         const { create, update } = result.summary;
         setPlan(null);
         setNote("");
+        setLastApplied(Array.isArray(result.applied) ? result.applied : []);
         setMessage({
           tone: "ok",
           text: `${create} yeni kaynak eklendi, ${update} kaynak güncellendi. Önceki hâller sürüm geçmişine kaydedildi.`,
@@ -313,6 +315,7 @@ export const useResourceTransfer = ({ onApplied } = {}) => {
     setNote,
     busy,
     plan,
+    lastApplied,
     message,
     issues,
     validation,

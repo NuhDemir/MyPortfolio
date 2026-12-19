@@ -1,5 +1,7 @@
 import express from "express";
 import asyncHandler from "express-async-handler";
+import ResourceModel from "../../../modules/resources/infrastructure/persistence/mongoose/ResourceModel.js";
+import SubscriberModel from "../../../modules/newsletter/infrastructure/persistence/mongoose/SubscriberModel.js";
 
 const ACTION_THRESHOLD_MS = 60 * 1000;
 
@@ -85,14 +87,18 @@ export const createAdminDashboardRouter = ({
     middleware.protect,
     middleware.authorizeAdmin,
     asyncHandler(async (_req, res) => {
-      const [projects, blogs] = await Promise.all([
+      const [projects, blogs, resourcesCount, subscribersCount] = await Promise.all([
         projectRepository.findAll({}, { lean: true }),
         blogRepository.findAll({}, { lean: true }),
+        ResourceModel.countDocuments().catch(() => 0),
+        SubscriberModel.countDocuments().catch(() => 0),
       ]);
 
       const stats = {
         projects: projects.length,
         blogs: blogs.length,
+        resources: resourcesCount,
+        subscribers: subscribersCount,
         messages: 0,
       };
 

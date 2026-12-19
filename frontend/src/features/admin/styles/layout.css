@@ -1,57 +1,154 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ADMIN LAYOUT — Editorial Studio Canvas
+   Unifies all admin pages under the homepage's warm paper & ink foundation
+   (--ed-serif, --ed-sans, --ed-mono, crisp hairlines, ultra-quiet grid).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
 .admin-layout {
+  --adm-paper: #eeece8;
+  --adm-surface: #f7f5f1;
+  --adm-surface-2: #e7e4de;
+  --adm-ink: #121110;
+  --adm-ink-2: color-mix(in oklab, var(--adm-ink) 60%, transparent);
+  --adm-line: color-mix(in oklab, var(--adm-ink) 14%, transparent);
+  --adm-line-strong: color-mix(in oklab, var(--adm-ink) 28%, transparent);
+  --adm-accent: #ff7a45;
+
+  /* Bridge existing --ds-* admin tokens seamlessly to the warm editorial ground */
+  --ds-bg: var(--adm-paper);
+  --ds-surface: var(--adm-surface);
+  --ds-surface-2: var(--adm-surface-2);
+  --ds-fg: var(--adm-ink);
+  --ds-muted: var(--adm-ink-2);
+  --ds-border-soft: var(--adm-line);
+  --ds-border: var(--adm-line-strong);
+  --ds-border-active: var(--adm-ink);
+  --ds-font-display: var(--ed-serif, "Instrument Serif", Georgia, serif);
+  --ds-font-body: var(--ed-sans, "Figtree", system-ui, sans-serif);
+
   position: relative;
+  isolation: isolate;
   min-height: 100dvh;
   width: 100%;
-  background: var(--ds-bg);
-  color: var(--ds-fg);
+  background: var(--adm-paper);
+  color: var(--adm-ink);
+  font-family: var(--ed-sans, "Figtree", system-ui, sans-serif);
   display: flex;
   flex-direction: column;
 }
 
+.admin-layout.adm-tone-dark,
+.ds-dark .admin-layout,
+.theme-dark .admin-layout {
+  --adm-paper: #111113;
+  --adm-surface: #17171a;
+  --adm-surface-2: #1f1f24;
+  --adm-ink: #f4f1ec;
+  --adm-ink-2: color-mix(in oklab, var(--adm-ink) 62%, transparent);
+  --adm-line: color-mix(in oklab, var(--adm-ink) 13%, transparent);
+  --adm-line-strong: color-mix(in oklab, var(--adm-ink) 24%, transparent);
+}
+
+/* Quiet editorial ambience (matches DiscHome / Blog / Projects without hurting legibility) */
+.adm-amb {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.adm-amb > * {
+  position: absolute;
+  inset: 0;
+}
+
+.adm-amb__paper {
+  background:
+    radial-gradient(
+      110% 70% at 88% -8%,
+      color-mix(in oklab, var(--adm-accent) 11%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      85% 60% at -8% 108%,
+      color-mix(in oklab, var(--adm-accent) 7%, transparent),
+      transparent 60%
+    ),
+    var(--adm-paper);
+}
+
+.adm-amb__grid {
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--adm-ink) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--adm-ink) 6%, transparent) 1px, transparent 1px);
+  background-size: 96px 96px;
+  -webkit-mask: radial-gradient(75% 58% at 50% 18%, black, transparent 88%);
+  mask: radial-gradient(75% 58% at 50% 18%, black, transparent 88%);
+  opacity: 0.55;
+}
+
+.adm-amb__grain {
+  opacity: 0.06;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.admin-layout.adm-tone-dark .adm-amb__grain,
+.ds-dark .adm-amb__grain,
+.theme-dark .adm-amb__grain {
+  mix-blend-mode: screen;
+  filter: invert(1);
+  opacity: 0.035;
+}
+
 .admin-content-area {
   flex: 1;
-  max-width: 1280px;
+  max-width: 1360px;
   width: 100%;
   margin: 0 auto;
-  padding: var(--ds-space-6) var(--ds-container-gutter);
-  padding-top: calc(var(--ds-space-12) + 3.5rem);
+  padding: clamp(18px, 2.4vw, 32px) clamp(16px, 2.8vw, 44px) 64px;
+  padding-top: calc(74px + clamp(16px, 2.2vw, 28px));
   display: flex;
   flex-direction: column;
   gap: var(--ds-space-6);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 960px) {
   .admin-content-area {
-    padding-bottom: 5rem;
+    padding-top: 76px;
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* Toast */
+/* Editorial Toast */
 .admin-toast {
   position: fixed;
-  right: var(--ds-space-5);
-  bottom: var(--ds-space-5);
-  z-index: 950;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1050;
   display: flex;
   align-items: center;
-  gap: var(--ds-space-3);
-  padding: var(--ds-space-3) var(--ds-space-4);
-  border: 1px solid var(--ds-border-soft);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-surface);
-  color: var(--ds-fg);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  max-width: min(480px, calc(100vw - 2rem));
-  font-size: var(--ds-text-sm);
-  font-weight: 600;
+  gap: 12px;
+  padding: 11px 15px;
+  border: 1px solid var(--adm-line-strong);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--adm-surface) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--adm-ink);
+  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.2);
+  max-width: min(460px, calc(100vw - 2rem));
+  font-size: 13.5px;
+  font-weight: 500;
 }
 
 .admin-toast--success {
-  border-color: var(--ds-success, #22c55e);
+  border-color: rgba(22, 163, 74, 0.45);
 }
 
 .admin-toast--error {
-  border-color: var(--ds-error, #ef4444);
+  border-color: rgba(220, 38, 38, 0.45);
 }
 
 .admin-toast__message {
@@ -59,22 +156,30 @@
 }
 
 .admin-toast__close {
-  border: 1px solid var(--ds-border);
-  background: var(--ds-bg);
-  color: var(--ds-muted);
-  border-radius: var(--ds-radius-sm);
-  width: 1.75rem;
-  height: 1.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--adm-ink-2);
+  border-radius: 999px;
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 16px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all var(--ds-motion-fast) var(--ds-ease-standard);
+  transition: color 0.18s var(--ed-ease), background-color 0.18s var(--ed-ease);
 }
 
 .admin-toast__close:hover {
-  color: var(--ds-fg);
-  border-color: var(--ds-border-active);
+  color: var(--adm-ink);
+  background: color-mix(in oklab, var(--adm-ink) 8%, transparent);
+}
+
+@media (max-width: 960px) {
+  .admin-toast {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    right: 14px;
+    left: 14px;
+    max-width: none;
+  }
 }

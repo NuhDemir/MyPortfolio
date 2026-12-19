@@ -15,11 +15,15 @@ export const createBlogRouter = ({ middleware, ...dependencies }) => {
   const upload = createBlogUpload();
   const admin = [middleware.protect, middleware.authorizeAdmin];
 
-  // ── Admin: JSON transfer & revisions (must stay before "/:slug") ─────────
+  // ── Admin: analytics, bulk ops, CSV, JSON transfer & revisions (must stay before "/:slug") ──
+  router.get("/admin/stats", ...admin, adminController.stats);
+  router.get("/admin/export/csv", ...admin, adminController.exportCsv);
   router.get("/admin/export", ...admin, adminController.exportAll);
   router.get("/admin/export/:idOrSlug", ...admin, adminController.exportOne);
   router.get("/admin/template", ...admin, adminController.template);
   router.post("/admin/import", ...admin, adminController.importJson);
+  router.post("/admin/bulk", ...admin, adminController.bulkAction);
+  router.post("/admin/:id/duplicate", ...admin, adminController.duplicate);
   router.get("/admin/revisions", ...admin, adminController.listRevisions);
   router.get("/admin/revisions/:id", ...admin, adminController.getRevision);
   router.post("/admin/revisions/:id/restore", ...admin, adminController.restoreRevision);

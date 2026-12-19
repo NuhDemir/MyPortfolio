@@ -1,6 +1,7 @@
 import initAuthModule from "../auth/auth.module.js";
 import { createResourceService } from "./application/services/ResourceService.js";
 import { createResourceTransferService } from "./application/services/ResourceTransferService.js";
+import { createResourceAnalyticsService } from "./application/services/ResourceAnalyticsService.js";
 import { MongooseResourceRepository } from "./infrastructure/persistence/mongoose/MongooseResourceRepository.js";
 import { createResourceRouter } from "./interfaces/http/routes/resource.routes.js";
 
@@ -11,6 +12,11 @@ export const initResourceModule = (dependencies = {}) => {
     resourceRepository,
     resourceService,
   });
+  const resourceAnalyticsService = createResourceAnalyticsService({
+    resourceRepository,
+    resourceService,
+    resourceTransferService,
+  });
 
   const authModule = dependencies.authModule ?? initAuthModule();
 
@@ -18,6 +24,7 @@ export const initResourceModule = (dependencies = {}) => {
     resourceRepository,
     resourceService,
     resourceTransferService,
+    resourceAnalyticsService,
     middleware: authModule.middleware,
   });
 
@@ -26,6 +33,7 @@ export const initResourceModule = (dependencies = {}) => {
     services: {
       resourceService,
       resourceTransferService,
+      resourceAnalyticsService,
     },
     repositories: {
       resourceRepository,

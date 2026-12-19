@@ -24,6 +24,7 @@ export class Blog {
     createdAt,
     updatedAt,
     tableOfContents = [],
+    contentType = "markdown",
     seo = null,
     analytics = null,
     revisions = [],
@@ -56,6 +57,7 @@ export class Blog {
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
     this.tableOfContents = tableOfContents;
+    this.contentType = contentType;
     this.seo = seo;
     this.analytics = analytics;
     this.revisions = revisions;
@@ -97,6 +99,7 @@ export class Blog {
       createdAt: doc.createdAt,
       updatedAt: doc.updatedAt,
       tableOfContents: doc.tableOfContents,
+      contentType: doc.contentType ?? "markdown",
       seo: doc.seo,
       analytics: doc.analytics,
       revisions: doc.revisions,

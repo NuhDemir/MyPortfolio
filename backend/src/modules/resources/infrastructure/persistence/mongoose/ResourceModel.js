@@ -105,6 +105,22 @@ const resourceSchema = new mongoose.Schema({
     estimatedTime: { type: String, default: "", trim: true },
     releaseYear: { type: Number, default: null },
     collection: { type: String, default: "", trim: true },
+    progress: { type: Number, min: 0, max: 100, default: 0 },
+    priority: { type: Number, min: 1, max: 10, default: 5 },
+    verdict: { type: String, default: "", trim: true, maxlength: 220 },
+    isEssential: { type: Boolean, default: false },
+    lastReviewedAt: { type: Date, default: null },
+  },
+  linkHealth: {
+    status: {
+      type: String,
+      enum: ["unknown", "ok", "broken"],
+      default: "unknown",
+    },
+    statusCode: { type: Number, default: null },
+    latencyMs: { type: Number, default: null },
+    checkedAt: { type: Date, default: null },
+    error: { type: String, default: "", trim: true },
   },
   links: [
     {

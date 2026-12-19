@@ -15,12 +15,18 @@ export const createResourceRouter = ({ middleware, ...dependencies }) => {
   const upload = createResourceUpload();
   const admin = [middleware.protect, middleware.authorizeAdmin];
 
-  // ── Admin: list all, JSON transfer, revisions (must stay before "/:slug") ──
+  // ── Admin: list all, analytics, ops, JSON transfer, revisions (must stay before "/:slug") ──
   router.get("/admin/list", ...admin, adminController.listAll);
+  router.get("/admin/stats", ...admin, adminController.stats);
+  router.get("/admin/export/csv", ...admin, adminController.exportCsv);
   router.get("/admin/export", ...admin, adminController.exportAll);
   router.get("/admin/export/:idOrSlug", ...admin, adminController.exportOne);
   router.get("/admin/template", ...admin, adminController.template);
   router.post("/admin/import", ...admin, adminController.importJson);
+  router.post("/admin/bulk", ...admin, adminController.bulkAction);
+  router.post("/admin/check-links", ...admin, adminController.checkLinks);
+  router.post("/admin/fetch-metadata", ...admin, adminController.fetchMetadata);
+  router.post("/admin/:id/duplicate", ...admin, adminController.duplicate);
   router.get("/admin/revisions", ...admin, adminController.listRevisions);
   router.get("/admin/revisions/:id", ...admin, adminController.getRevision);
   router.post("/admin/revisions/:id/restore", ...admin, adminController.restoreRevision);

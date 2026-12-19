@@ -1,57 +1,355 @@
-.admin-bottom-nav {
+/* ═══════════════════════════════════════════════════════════════════════════
+   ADMIN BOTTOM NAV — Floating Tactile Mobile Dock + Expandable Studio Sheet
+   Thumb-ergonomic, soft frosted glass, layoutId spring capsule, drag-to-close.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.abn-root {
   display: none;
+  --_ink: var(--adm-ink, #121110);
+  --_ink-2: var(--adm-ink-2, color-mix(in oklab, #121110 58%, transparent));
+  --_paper: var(--adm-paper, #eeece8);
+  --_surface: var(--adm-surface, #f7f5f1);
+  --_accent: var(--adm-accent, #ff7a45);
+  font-family: var(--ed-sans, "Figtree", system-ui, sans-serif);
+}
+
+/* ── Scrim ─────────────────────────────────────────────────────────────── */
+.abn-scrim {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 45;
-  background: color-mix(in srgb, var(--ds-bg) 88%, transparent);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--ds-border-soft);
+  inset: 0;
+  z-index: 940;
+  background: color-mix(in oklab, var(--_ink) 28%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
-.admin-bottom-nav__container {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  max-width: 500px;
+/* ── Expandable Floating Studio Sheet ──────────────────────────────────── */
+.abn-sheet {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  z-index: 960;
+  max-width: 440px;
   margin: 0 auto;
-  padding: 0 var(--ds-space-2);
-  height: 56px;
+  padding: 10px 14px 14px;
+  border-radius: 26px;
+
+  background: color-mix(in oklab, var(--_surface) 94%, transparent);
+  backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  border: 1px solid color-mix(in oklab, var(--_ink) 12%, transparent);
+  box-shadow:
+    0 24px 60px -14px rgba(18, 17, 16, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  color: var(--_ink);
+  touch-action: none;
 }
 
-.admin-bottom-nav__link {
+.adm-tone-dark .abn-sheet,
+.ds-dark .abn-sheet,
+.theme-dark .abn-sheet {
+  background: color-mix(in oklab, var(--_surface) 92%, transparent);
+  box-shadow:
+    0 28px 64px -12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.abn-sheet__grab {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  margin: 0 auto 12px;
+  background: color-mix(in oklab, var(--_ink) 20%, transparent);
+}
+
+.abn-sheet__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px 12px;
+  border-bottom: 1px solid color-mix(in oklab, var(--_ink) 9%, transparent);
+}
+
+.abn-sheet__eyebrow {
+  display: block;
+  font: 600 9.5px/1 var(--ed-sans);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--_ink-2);
+  margin-bottom: 4px;
+}
+
+.abn-sheet__head h3 {
+  margin: 0;
+  font: italic 400 22px/1.05 var(--ed-serif, Georgia, serif);
+  color: var(--_ink);
+}
+
+.abn-sheet__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--_ink) 13%, transparent);
+  background: color-mix(in oklab, var(--_ink) 4%, transparent);
+  color: var(--_ink);
+  text-decoration: none;
+  font: 500 11.5px/1 var(--ed-sans);
+  white-space: nowrap;
+}
+
+/* Secondary studio cards */
+.abn-sheet__cards {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.abn-sheet__card {
+  display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px 8px;
-  border-radius: var(--ds-radius-sm);
-  color: var(--ds-muted);
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in oklab, var(--_ink) 8%, transparent);
+  background: color-mix(in oklab, var(--_ink) 3%, transparent);
   text-decoration: none;
-  font-size: 10px;
-  font-weight: 600;
-  transition: all var(--ds-motion-fast) var(--ds-ease-standard);
-  background: none;
-  border: none;
+  color: var(--_ink);
+  transition: background-color 0.18s var(--ed-ease), border-color 0.18s var(--ed-ease);
+}
+
+.abn-sheet__card.is-active {
+  background: color-mix(in oklab, var(--_accent) 13%, var(--_surface));
+  border-color: color-mix(in oklab, var(--_accent) 36%, transparent);
+}
+
+.abn-sheet__card-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--_surface);
+  color: var(--_ink);
+  box-shadow: 0 2px 8px -3px rgba(18, 17, 16, 0.12);
+}
+
+.abn-sheet__card.is-active .abn-sheet__card-ico {
+  background: var(--_ink);
+  color: var(--_paper);
+}
+
+.abn-sheet__card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.abn-sheet__card-copy strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 13.5px/1.2 var(--ed-sans);
+}
+
+.abn-sheet__card-copy small {
+  font-size: 11.5px;
+  color: var(--_ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.abn-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--_accent);
+  color: #121110;
+  font: 700 10px/1 var(--ed-sans);
+}
+
+/* Analytics shortcut chips */
+.abn-sheet__chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.abn-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in oklab, var(--_ink) 10%, transparent);
+  background: transparent;
+  color: var(--_ink-2);
+  font: 500 11.5px/1 var(--ed-sans);
   cursor: pointer;
 }
 
-.admin-bottom-nav__link:hover,
-.admin-bottom-nav__link.is-active {
-  color: var(--ds-fg);
+.abn-chip:active {
+  background: color-mix(in oklab, var(--_ink) 7%, transparent);
+  color: var(--_ink);
 }
 
-.admin-bottom-nav__link svg {
-  flex-shrink: 0;
+/* Footer actions */
+.abn-sheet__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in oklab, var(--_ink) 9%, transparent);
 }
 
-.admin-bottom-nav__logout {
-  color: var(--ds-muted);
+.abn-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  border-radius: 12px;
+  border: 0;
+  background: color-mix(in oklab, var(--_ink) 6%, transparent);
+  color: var(--_ink);
+  font: 500 12px/1 var(--ed-sans);
+  cursor: pointer;
 }
 
-@media (max-width: 768px) {
-  .admin-bottom-nav {
+.abn-act.is-danger {
+  background: rgba(220, 38, 38, 0.11);
+  color: #dc2626;
+}
+
+/* ── Floating Tactile Dock ─────────────────────────────────────────────── */
+.abn-dock {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  z-index: 970;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 6px;
+  border-radius: 26px;
+
+  background: color-mix(in oklab, var(--_paper) 84%, transparent);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  border: 1px solid color-mix(in oklab, var(--_ink) 12%, transparent);
+  box-shadow:
+    0 18px 44px -10px rgba(18, 17, 16, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.adm-tone-dark .abn-dock,
+.ds-dark .abn-dock,
+.theme-dark .abn-dock {
+  background: color-mix(in oklab, var(--_surface) 84%, transparent);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 20px 50px -10px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.abn-dock__grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  align-items: center;
+}
+
+.abn-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 52px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--_ink-2);
+  text-decoration: none;
+  cursor: pointer;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.22s var(--ed-ease);
+}
+
+.abn-item.is-active {
+  color: var(--_ink);
+}
+
+.abn-item__pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--_surface);
+  box-shadow:
+    0 4px 12px -4px rgba(18, 17, 16, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.adm-tone-dark .abn-item__pill,
+.ds-dark .abn-item__pill,
+.theme-dark .abn-item__pill {
+  background: color-mix(in oklab, var(--_surface) 85%, white 15%);
+  box-shadow:
+    0 6px 16px -4px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.abn-item__ico,
+.abn-item__orb {
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.abn-item__label {
+  font: 500 10px/1 var(--ed-sans);
+  letter-spacing: 0.01em;
+}
+
+.abn-item__dot {
+  position: absolute;
+  top: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--_accent);
+}
+
+.abn-item__ping {
+  position: absolute;
+  top: 7px;
+  right: calc(50% - 14px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--_accent);
+  box-shadow: 0 0 0 2px var(--_paper);
+}
+
+@media (max-width: 960px) {
+  .abn-root {
     display: block;
   }
 }

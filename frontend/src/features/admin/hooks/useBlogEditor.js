@@ -96,11 +96,34 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
       resetForm();
       setEditingId(blogId);
       setFormData({
+        slug: blog.slug || "",
         title: blog.title || "",
+        excerpt: blog.excerpt || "",
         content: blog.content || "",
         category: blog.category || "",
         tags: toTagsText(blog.tags),
+        contentType: blog.contentType || "markdown",
+        language: blog.language || "tr",
+        status: blog.status || (blog.isPublished ? "published" : "draft"),
         isPublished: Boolean(blog.isPublished),
+        publishedAt: blog.publishedAt || null,
+        scheduledFor: blog.scheduledFor || null,
+        featured: Boolean(blog.featured),
+        priority: blog.priority ?? 5,
+        allowComments: blog.allowComments !== false,
+        readingTime: blog.readingTime || 0,
+        thumbnail: resolveThumbnailUrl(blog) || "",
+        galleryImages: Array.isArray(blog.galleryImages) ? blog.galleryImages : [],
+        tableOfContents: Array.isArray(blog.tableOfContents) ? blog.tableOfContents : [],
+        seo: blog.seo || {
+          title: "",
+          description: "",
+          keywords: [],
+          ogImage: "",
+          canonicalUrl: "",
+          focusKeyword: "",
+          metaRobots: "index,follow",
+        },
       });
 
       const existingUrl = resolveThumbnailUrl(blog);
@@ -120,7 +143,9 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
     async (event) => {
       event.preventDefault();
 
-      if (!editingId && !coverFile && !coverUrl) {
+      const effectiveCoverUrl = coverUrl || (typeof formData.thumbnail === "string" ? formData.thumbnail.trim() : "");
+
+      if (!editingId && !coverFile && !effectiveCoverUrl) {
         setError("Yeni blog oluşturmak için kapak görseli zorunludur (URL veya dosya).");
         return;
       }
@@ -129,6 +154,7 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
       setError(null);
 
       const submission = {
+        ...formData,
         title: String(formData.title ?? "").trim(),
         content: String(formData.content ?? "").trim(),
         category: String(formData.category ?? "").trim(),
@@ -136,9 +162,9 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
         isPublished: Boolean(formData.isPublished),
       };
 
-      if (!submission.category || !categories.includes(submission.category)) {
-        delete submission.category;
-      }
+      if (!submission.slug) delete submission.slug;
+      if (!submission.excerpt) delete submission.excerpt;
+      if (!submission.category) delete submission.category;
 
       if (!Array.isArray(submission.tags) || submission.tags.length === 0) {
         delete submission.tags;
@@ -146,8 +172,13 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
 
       if (coverMode === "file" && coverFile) {
         submission.thumbnail = coverFile;
-      } else if (coverMode === "url" && coverUrl) {
-        submission.thumbnailUrl = coverUrl;
+        delete submission.thumbnailUrl;
+      } else if (effectiveCoverUrl) {
+        submission.thumbnailUrl = effectiveCoverUrl;
+        delete submission.thumbnail;
+      } else {
+        delete submission.thumbnail;
+        delete submission.thumbnailUrl;
       }
 
       try {

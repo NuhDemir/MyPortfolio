@@ -121,3 +121,55 @@ export const restoreResourceRevision = (id, note = "") =>
     () => axiosClient.post(`/resources/admin/revisions/${id}/restore`, { note }),
     "Sürüm geri yüklenemedi.",
   );
+
+/* ── Statistical analytics, bulk ops, link-health, metadata autofill & CSV ─ */
+
+export const getResourceAdminStats = () =>
+  call(() => axiosClient.get("/resources/admin/stats"), "Kaynak istatistikleri alınamadı.");
+
+export const bulkUpdateResources = ({ ids, action, payload = {} }) =>
+  call(
+    () => axiosClient.post("/resources/admin/bulk", { ids, action, payload }),
+    "Toplu işlem başarısız.",
+  );
+
+export const duplicateResource = (id) =>
+  call(
+    () => axiosClient.post(`/resources/admin/${encodeURIComponent(id)}/duplicate`),
+    "Kaynak kopyalanamadı.",
+  );
+
+export const checkResourceLinks = (ids = []) =>
+  call(
+    () => axiosClient.post("/resources/admin/check-links", { ids }),
+    "Link sağlık taraması başarısız.",
+  );
+
+export const fetchResourceUrlMetadata = (url) =>
+  call(
+    () => axiosClient.post("/resources/admin/fetch-metadata", { url }),
+    "URL meta bilgileri çekilemedi.",
+  );
+
+export const downloadResourcesCsv = async () => {
+  try {
+    const response = await axiosClient.get("/resources/admin/export/csv", {
+      responseType: "blob",
+    });
+    const disposition = response.headers?.["content-disposition"] || "";
+    const match = disposition.match(/filename="([^"]+)"/i);
+    const filename = match?.[1] || `kaynaklar-${new Date().toISOString().slice(0, 10)}.csv`;
+    const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    return { filename };
+  } catch (error) {
+    throw new Error(resolveErrorMessage(error, "CSV dışa aktarılamadı."));
+  }
+};

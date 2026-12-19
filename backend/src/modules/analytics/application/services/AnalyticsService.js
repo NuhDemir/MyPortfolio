@@ -4,7 +4,29 @@ import { UAParser } from "ua-parser-js";
 import geoip from "geoip-lite";
 import { isbot } from "isbot";
 import { PostHog } from "posthog-node";
+import NodeCache from "node-cache";
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
+import * as ss from "simple-statistics";
+import { Parser as Json2CsvParser } from "@json2csv/plainjs";
 import { AnalyticsEventModel } from "../../infrastructure/persistence/mongoose/AnalyticsEventModel.js";
+import { AnalyticsDailySummaryModel } from "../../infrastructure/persistence/mongoose/AnalyticsDailySummaryModel.js";
+import ProjectModel from "../../../project/infrastructure/persistence/mongoose/ProjectModel.js";
+import BlogModel from "../../../blog/infrastructure/persistence/mongoose/BlogModel.js";
+import ResourceModel from "../../../resources/infrastructure/persistence/mongoose/ResourceModel.js";
+import SubscriberModel from "../../../newsletter/infrastructure/persistence/mongoose/SubscriberModel.js";
+import { getSentryStatus } from "../../../../shared/infrastructure/observability/sentry.js";
+import {
+  ANALYTICS_TZ,
+  computeDwellStatistics,
+  computeGrowthDelta,
+  computeTemporalBreakdowns,
+  computeTrafficRegression,
+} from "./analyticsStats.js";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 const VALID_TYPES = new Set(["pageview", "duration", "vital", "event"]);
 const VALID_VITALS = new Set(["LCP", "INP", "CLS", "FCP", "TTFB"]);
@@ -38,7 +60,7 @@ const isPrivateIp = (ip) =>
 
 /** Privacy-preserving daily visitor hash (cannot be reversed to an IP address). */
 const hashVisitor = (ip, ua) => {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = dayjs().tz(ANALYTICS_TZ).format("YYYY-MM-DD");
   const salt = process.env.ANALYTICS_SALT || process.env.JWT_SECRET || "nuhdemir-analytics";
   return crypto
     .createHash("sha256")
@@ -83,12 +105,6 @@ const resolveGeo = (ip) => {
   }
 };
 
-const percentile = (sortedAsc, p) => {
-  if (!sortedAsc.length) return 0;
-  const idx = Math.min(sortedAsc.length - 1, Math.max(0, Math.ceil((p / 100) * sortedAsc.length) - 1));
-  return sortedAsc[idx];
-};
-
 const VITAL_THRESHOLDS = {
   LCP: { good: 2500, poor: 4000, unit: "ms" },
   INP: { good: 200, poor: 500, unit: "ms" },
@@ -116,6 +132,31 @@ export class AnalyticsService {
           flushInterval: 10_000,
         })
       : null;
+
+    this.cacheTtlSec = Number(process.env.ANALYTICS_CACHE_TTL_SEC) || 60;
+    this.cache = new NodeCache({
+      stdTTL: this.cacheTtlSec,
+      checkperiod: 90,
+      useClones: false,
+    });
+  }
+
+  getCacheStats() {
+    const stats = this.cache.getStats();
+    const total = stats.hits + stats.misses;
+    return {
+      keys: stats.keys,
+      hits: stats.hits,
+      misses: stats.misses,
+      hitRatePct: total ? Number(((stats.hits / total) * 100).toFixed(1)) : 0,
+      ttlSec: this.cacheTtlSec,
+    };
+  }
+
+  flushCache() {
+    const count = this.cache.keys().length;
+    this.cache.flushAll();
+    return { flushedKeys: count, at: new Date().toISOString() };
   }
 
   /** Ingests one or a batch of client events, enriched server-side with UA, GeoIP, and bot detection. */
@@ -230,14 +271,35 @@ export class AnalyticsService {
     return { accepted: docs.length, bot };
   }
 
-  /** Aggregates full analytics dashboard dataset for the last N days. */
-  async getOverview({ days = 30 } = {}) {
-    const span = Math.min(180, Math.max(1, Number(days) || 30));
-    const now = new Date();
-    const since = new Date(now.getTime() - span * 24 * 60 * 60 * 1000);
-    const liveSince = new Date(now.getTime() - 5 * 60 * 1000);
+  /**
+   * Aggregates full statistical & operational analytics dataset for the last N days
+   * with RAM caching (node-cache), period-over-period comparisons (dayjs),
+   * outlier-resistant dwell stats & OLS trend regression (simple-statistics),
+   * hourly/weekday intensity profiles, and cross-module content performance.
+   */
+  async getOverview({ days = 30, skipCache = false } = {}) {
+    const span = Math.min(365, Math.max(1, Number(days) || 30));
+    const cacheKey = `overview:${span}`;
+
+    if (!skipCache) {
+      const cached = this.cache.get(cacheKey);
+      if (cached) {
+        return {
+          ...cached,
+          cache: { ...this.getCacheStats(), hit: true },
+        };
+      }
+    }
+
+    const nowTz = dayjs().tz(ANALYTICS_TZ);
+    const now = nowTz.toDate();
+    const sinceTz = nowTz.subtract(span, "day").startOf("day");
+    const since = sinceTz.toDate();
+    const prevSince = sinceTz.subtract(span, "day").toDate();
+    const liveSince = nowTz.subtract(5, "minute").toDate();
 
     const baseHuman = { isBot: false, createdAt: { $gte: since } };
+    const prevHuman = { isBot: false, createdAt: { $gte: prevSince, $lt: since } };
 
     const [
       pageviews,
@@ -246,11 +308,19 @@ export class AnalyticsService {
       liveVisitorsArr,
       botHitsFiltered,
       totalCustomEvents,
-      durationStats,
+      prevPageviews,
+      prevUniqueVisitorsArr,
+      prevSessionsArr,
+      prevBotHits,
+      prevCustomEvents,
+      prevSessionPageCounts,
+      prevDurationDocs,
+      durationDocs,
       sessionPageCounts,
+      pageviewTimestamps,
       dailyRaw,
+      rollupSummaries,
       topPagesRaw,
-      pageDurationRaw,
       referrersRaw,
       devicesRaw,
       browsersRaw,
@@ -260,6 +330,10 @@ export class AnalyticsService {
       vitalsRaw,
       customEventsRaw,
       recentRaw,
+      projectsRaw,
+      blogsRaw,
+      resourcesRaw,
+      subscribersCount,
     ] = await Promise.all([
       AnalyticsEventModel.countDocuments({ ...baseHuman, type: "pageview" }),
       AnalyticsEventModel.distinct("visitorHash", { ...baseHuman, type: "pageview" }),
@@ -270,26 +344,53 @@ export class AnalyticsService {
       }),
       AnalyticsEventModel.countDocuments({ isBot: true, createdAt: { $gte: since } }),
       AnalyticsEventModel.countDocuments({ ...baseHuman, type: "event" }),
+
+      AnalyticsEventModel.countDocuments({ ...prevHuman, type: "pageview" }),
+      AnalyticsEventModel.distinct("visitorHash", { ...prevHuman, type: "pageview" }),
+      AnalyticsEventModel.distinct("sessionId", { ...prevHuman, type: "pageview" }),
+      AnalyticsEventModel.countDocuments({
+        isBot: true,
+        createdAt: { $gte: prevSince, $lt: since },
+      }),
+      AnalyticsEventModel.countDocuments({ ...prevHuman, type: "event" }),
       AnalyticsEventModel.aggregate([
-        { $match: { ...baseHuman, type: "duration", durationMs: { $gt: 0 } } },
-        {
-          $group: {
-            _id: null,
-            avgDurationMs: { $avg: "$durationMs" },
-            avgScrollDepth: { $avg: "$scrollDepth" },
-            samples: { $sum: 1 },
-          },
-        },
+        { $match: { ...prevHuman, type: "pageview" } },
+        { $group: { _id: "$sessionId", count: { $sum: 1 } } },
       ]),
+      AnalyticsEventModel.find(
+        { ...prevHuman, type: "duration", durationMs: { $gt: 0 } },
+        { durationMs: 1, _id: 0 },
+      )
+        .limit(4000)
+        .lean(),
+
+      AnalyticsEventModel.find(
+        { ...baseHuman, type: "duration", durationMs: { $gt: 0 } },
+        { path: 1, durationMs: 1, scrollDepth: 1, _id: 0 },
+      )
+        .limit(6000)
+        .lean(),
       AnalyticsEventModel.aggregate([
         { $match: { ...baseHuman, type: "pageview" } },
         { $group: { _id: "$sessionId", count: { $sum: 1 } } },
       ]),
+      AnalyticsEventModel.find(
+        { ...baseHuman, type: "pageview" },
+        { createdAt: 1, _id: 0 },
+      )
+        .limit(12000)
+        .lean(),
       AnalyticsEventModel.aggregate([
         { $match: { ...baseHuman, type: "pageview" } },
         {
           $group: {
-            _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            _id: {
+              $dateToString: {
+                format: "%Y-%m-%d",
+                date: "$createdAt",
+                timezone: ANALYTICS_TZ,
+              },
+            },
             views: { $sum: 1 },
             visitors: { $addToSet: "$visitorHash" },
           },
@@ -304,6 +405,10 @@ export class AnalyticsService {
         },
         { $sort: { date: 1 } },
       ]),
+      AnalyticsDailySummaryModel.find(
+        { date: { $gte: sinceTz.format("YYYY-MM-DD") } },
+        { date: 1, views: 1, uniqueVisitors: 1, _id: 0 },
+      ).lean(),
       AnalyticsEventModel.aggregate([
         { $match: { ...baseHuman, type: "pageview" } },
         {
@@ -322,17 +427,7 @@ export class AnalyticsService {
           },
         },
         { $sort: { views: -1 } },
-        { $limit: 12 },
-      ]),
-      AnalyticsEventModel.aggregate([
-        { $match: { ...baseHuman, type: "duration", durationMs: { $gt: 0 } } },
-        {
-          $group: {
-            _id: "$path",
-            avgDurationMs: { $avg: "$durationMs" },
-            avgScrollDepth: { $avg: "$scrollDepth" },
-          },
-        },
+        { $limit: 50 },
       ]),
       AnalyticsEventModel.aggregate([
         { $match: { ...baseHuman, type: "pageview" } },
@@ -350,7 +445,7 @@ export class AnalyticsService {
         },
         { $project: { _id: 0, source: "$_id", views: 1 } },
         { $sort: { views: -1 } },
-        { $limit: 10 },
+        { $limit: 12 },
       ]),
       AnalyticsEventModel.aggregate([
         { $match: { ...baseHuman, type: "pageview" } },
@@ -388,7 +483,7 @@ export class AnalyticsService {
         },
         { $project: { _id: 0, code: "$_id", count: 1 } },
         { $sort: { count: -1 } },
-        { $limit: 10 },
+        { $limit: 12 },
       ]),
       AnalyticsEventModel.aggregate([
         { $match: { ...baseHuman, type: "pageview", "geo.city": { $nin: ["", null] } } },
@@ -400,7 +495,7 @@ export class AnalyticsService {
         },
         { $project: { _id: 0, city: "$_id.city", country: "$_id.country", count: 1 } },
         { $sort: { count: -1 } },
-        { $limit: 10 },
+        { $limit: 12 },
       ]),
       AnalyticsEventModel.find(
         { ...baseHuman, type: "vital", "vital.name": { $ne: "" } },
@@ -414,49 +509,110 @@ export class AnalyticsService {
         { $group: { _id: "$eventName", count: { $sum: 1 } } },
         { $project: { _id: 0, name: "$_id", count: 1 } },
         { $sort: { count: -1 } },
-        { $limit: 12 },
+        { $limit: 15 },
       ]),
       AnalyticsEventModel.find(
         { ...baseHuman, type: { $in: ["pageview", "event"] } },
         { type: 1, path: 1, eventName: 1, device: 1, geo: 1, referrerHost: 1, createdAt: 1 },
       )
         .sort({ createdAt: -1 })
-        .limit(20)
+        .limit(25)
         .lean(),
+      ProjectModel.find({}, { title: 1, slug: 1, category: 1, status: 1, views: 1, likes: 1 })
+        .sort({ views: -1 })
+        .limit(20)
+        .lean()
+        .catch(() => []),
+      BlogModel.find({}, { title: 1, slug: 1, category: 1, status: 1, views: 1, likes: 1 })
+        .sort({ views: -1 })
+        .limit(20)
+        .lean()
+        .catch(() => []),
+      ResourceModel.find(
+        {},
+        { title: 1, slug: 1, type: 1, rating: 1, views: 1, upvotes: 1, clicks: 1 },
+      )
+        .sort({ views: -1 })
+        .limit(20)
+        .lean()
+        .catch(() => []),
+      SubscriberModel.countDocuments().catch(() => 0),
     ]);
 
-    // Fill missing days in dailySeries so the chart always has a continuous timeline
-    const byDate = new Map(dailyRaw.map((d) => [d.date, d]));
-    const dailySeries = [];
+    const rollupByDate = new Map(rollupSummaries.map((r) => [r.date, r]));
+    const rawByDate = new Map(dailyRaw.map((d) => [d.date, d]));
+    const baseDailySeries = [];
     for (let i = span - 1; i >= 0; i -= 1) {
-      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      const key = d.toISOString().slice(0, 10);
-      const hit = byDate.get(key);
-      dailySeries.push({
+      const key = nowTz.subtract(i, "day").format("YYYY-MM-DD");
+      const rawHit = rawByDate.get(key);
+      const rollupHit = rollupByDate.get(key);
+      baseDailySeries.push({
         date: key,
         label: key.slice(5),
-        views: hit?.views || 0,
-        visitors: hit?.visitors || 0,
+        views: rawHit ? rawHit.views : rollupHit?.views || 0,
+        visitors: rawHit ? rawHit.visitors : rollupHit?.uniqueVisitors || 0,
       });
     }
 
-    // Merge dwell & scroll metrics onto top pages
-    const pageDurMap = new Map(pageDurationRaw.map((p) => [p._id, p]));
+    const { seriesWithTrend, forecast, summary: regression } =
+      computeTrafficRegression(baseDailySeries);
+
+    const dwellStats = computeDwellStatistics(durationDocs.map((d) => d.durationMs));
+    const prevDwellStats = computeDwellStatistics(prevDurationDocs.map((d) => d.durationMs));
+    const scrollValues = durationDocs.map((d) => Number(d.scrollDepth) || 0).filter((n) => n >= 0);
+    const avgScrollDepth = scrollValues.length ? Math.round(ss.mean(scrollValues)) : 0;
+
+    const perPageDurations = new Map();
+    for (const d of durationDocs) {
+      if (!d.path) continue;
+      let bucket = perPageDurations.get(d.path);
+      if (!bucket) {
+        bucket = { ms: [], scrolls: [] };
+        perPageDurations.set(d.path, bucket);
+      }
+      bucket.ms.push(d.durationMs);
+      bucket.scrolls.push(Number(d.scrollDepth) || 0);
+    }
+
+    const totalPageviewsSafe = Math.max(1, pageviews);
     const topPages = topPagesRaw.map((p) => {
-      const dur = pageDurMap.get(p.path);
+      const bucket = perPageDurations.get(p.path);
+      const secs = bucket ? bucket.ms.map((v) => v / 1000).filter((v) => v > 0) : [];
       return {
-        ...p,
-        avgDurationSec: dur ? Math.round((dur.avgDurationMs || 0) / 1000) : 0,
-        avgScrollDepth: dur ? Math.round(dur.avgScrollDepth || 0) : 0,
+        path: p.path,
+        views: p.views,
+        visitors: p.visitors,
+        sharePct: Number(((p.views / totalPageviewsSafe) * 100).toFixed(1)),
+        medianDurationSec: secs.length ? Math.round(ss.median(secs)) : 0,
+        p95DurationSec: secs.length ? Math.round(ss.quantile(secs, 0.95)) : 0,
+        avgDurationSec: secs.length ? Math.round(ss.mean(secs)) : 0,
+        avgScrollDepth:
+          bucket && bucket.scrolls.length ? Math.round(ss.mean(bucket.scrolls)) : 0,
       };
     });
 
-    // Bounce rate (% of sessions with only 1 pageview)
     const totalSessions = sessionPageCounts.length;
     const singlePageSessions = sessionPageCounts.filter((s) => s.count === 1).length;
     const bounceRate = totalSessions ? Math.round((singlePageSessions / totalSessions) * 100) : 0;
 
-    // Aggregate Core Web Vitals (p75 + rating distribution)
+    const prevTotalSessions = prevSessionPageCounts.length;
+    const prevSinglePage = prevSessionPageCounts.filter((s) => s.count === 1).length;
+    const prevBounceRate = prevTotalSessions
+      ? Math.round((prevSinglePage / prevTotalSessions) * 100)
+      : 0;
+
+    const comparisons = {
+      pageviews: computeGrowthDelta(pageviews, prevPageviews),
+      uniqueVisitors: computeGrowthDelta(uniqueVisitorsArr.length, prevUniqueVisitorsArr.length),
+      sessions: computeGrowthDelta(sessionsArr.length, prevSessionsArr.length),
+      medianDurationSec: computeGrowthDelta(dwellStats.medianSec, prevDwellStats.medianSec),
+      bounceRate: computeGrowthDelta(bounceRate, prevBounceRate, { invertTrend: true }),
+      customEvents: computeGrowthDelta(totalCustomEvents, prevCustomEvents),
+      botHitsFiltered: computeGrowthDelta(botHitsFiltered, prevBotHits),
+    };
+
+    const temporal = computeTemporalBreakdowns(pageviewTimestamps.map((x) => x.createdAt));
+
     const vitalsMap = new Map();
     ["LCP", "INP", "CLS", "FCP", "TTFB"].forEach((name) => {
       vitalsMap.set(name, { name, values: [], good: 0, needsImprovement: 0, poor: 0 });
@@ -474,18 +630,19 @@ export class AnalyticsService {
     });
 
     const webVitals = [...vitalsMap.values()].map((b) => {
-      const sorted = [...b.values].sort((a, c) => a - c);
-      const p75 = percentile(sorted, 75);
-      const avg = sorted.length ? sorted.reduce((s, v) => s + v, 0) / sorted.length : 0;
       const threshold = VITAL_THRESHOLDS[b.name];
       const decimals = b.name === "CLS" ? 3 : 0;
+      const p75 = b.values.length ? ss.quantile(b.values, 0.75) : 0;
+      const median = b.values.length ? ss.median(b.values) : 0;
+      const avg = b.values.length ? ss.mean(b.values) : 0;
       return {
         name: b.name,
         unit: threshold.unit,
-        count: sorted.length,
+        count: b.values.length,
         p75: Number(p75.toFixed(decimals)),
+        median: Number(median.toFixed(decimals)),
         avg: Number(avg.toFixed(decimals)),
-        rating: sorted.length ? rateVital(b.name, p75) : "empty",
+        rating: b.values.length ? rateVital(b.name, p75) : "empty",
         good: b.good,
         needsImprovement: b.needsImprovement,
         poor: b.poor,
@@ -493,22 +650,71 @@ export class AnalyticsService {
       };
     });
 
-    const durRow = durationStats[0];
+    const pathViewMap = new Map(topPagesRaw.map((p) => [p.path, p.views]));
+    const projectsPerf = projectsRaw.map((p) => ({
+      id: String(p._id),
+      title: p.title,
+      slug: p.slug,
+      category: p.category || "Genel",
+      status: p.status || "active",
+      dbViews: Number(p.views) || 0,
+      likes: Number(p.likes) || 0,
+      periodViews: pathViewMap.get(`/projects/${p.slug}`) || 0,
+    }));
+    const blogsPerf = blogsRaw.map((b) => ({
+      id: String(b._id),
+      title: b.title,
+      slug: b.slug,
+      category: b.category || "geliştirme",
+      status: b.status || "draft",
+      dbViews: Number(b.views) || 0,
+      likes: Number(b.likes) || 0,
+      periodViews: pathViewMap.get(`/blog/${b.slug}`) || 0,
+    }));
+    const resourcesPerf = resourcesRaw.map((r) => ({
+      id: String(r._id),
+      title: r.title,
+      slug: r.slug,
+      type: r.type || "diger",
+      rating: Number(r.rating) || 0,
+      dbViews: Number(r.views) || 0,
+      upvotes: Number(r.upvotes) || 0,
+      clicks: Number(r.clicks) || 0,
+      periodViews: pathViewMap.get(`/kaynaklar/${r.slug}`) || 0,
+    }));
 
-    return {
-      period: { days: span, since: since.toISOString(), until: now.toISOString() },
+    const payload = {
+      period: {
+        days: span,
+        timezone: ANALYTICS_TZ,
+        since: since.toISOString(),
+        until: now.toISOString(),
+        previousSince: prevSince.toISOString(),
+        previousUntil: since.toISOString(),
+      },
       kpis: {
         pageviews,
         uniqueVisitors: uniqueVisitorsArr.length,
         sessions: sessionsArr.length,
         liveVisitors: liveVisitorsArr.length,
-        avgDurationSec: durRow ? Math.round((durRow.avgDurationMs || 0) / 1000) : 0,
-        avgScrollDepth: durRow ? Math.round(durRow.avgScrollDepth || 0) : 0,
+        medianDurationSec: dwellStats.medianSec,
+        p95DurationSec: dwellStats.p95Sec,
+        avgDurationSec: dwellStats.meanSec,
+        trimmedDurationSec: dwellStats.trimmedMeanSec,
+        avgScrollDepth,
         bounceRate,
         botHitsFiltered,
         totalCustomEvents,
+        subscribersCount,
       },
-      dailySeries,
+      comparisons,
+      statistics: {
+        dwell: dwellStats,
+        regression,
+        forecast,
+      },
+      temporal,
+      dailySeries: seriesWithTrend,
       topPages,
       referrers: referrersRaw,
       devices: devicesRaw,
@@ -518,6 +724,11 @@ export class AnalyticsService {
       cities: citiesRaw,
       webVitals,
       customEvents: customEventsRaw,
+      contentPerformance: {
+        projects: projectsPerf,
+        blogs: blogsPerf,
+        resources: resourcesPerf,
+      },
       recentActivity: recentRaw.map((r) => ({
         id: r._id.toString(),
         type: r.type,
@@ -535,6 +746,221 @@ export class AnalyticsService {
         backendConfigured: Boolean(this.posthogClient),
         host: this.posthogHost,
       },
+      sentry: getSentryStatus(),
+    };
+
+    this.cache.set(cacheKey, payload);
+
+    return {
+      ...payload,
+      cache: { ...this.getCacheStats(), hit: false },
+    };
+  }
+
+  /** Returns structured event logs (up to 500 rows) for the TanStack Table explorer. */
+  async getEventLogs({ days = 30, limit = 300, includeBots = true } = {}) {
+    const span = Math.min(365, Math.max(1, Number(days) || 30));
+    const cap = Math.min(500, Math.max(20, Number(limit) || 300));
+    const since = dayjs().tz(ANALYTICS_TZ).subtract(span, "day").startOf("day").toDate();
+
+    const query = { createdAt: { $gte: since } };
+    if (!includeBots) query.isBot = false;
+
+    const rows = await AnalyticsEventModel.find(query)
+      .sort({ createdAt: -1 })
+      .limit(cap)
+      .lean();
+
+    return {
+      total: rows.length,
+      days: span,
+      rows: rows.map((r) => ({
+        id: String(r._id),
+        createdAt: r.createdAt,
+        localTime: dayjs(r.createdAt).tz(ANALYTICS_TZ).format("YYYY-MM-DD HH:mm:ss"),
+        type: r.type,
+        path: r.path || "/",
+        eventName:
+          r.type === "event"
+            ? r.eventName
+            : r.type === "vital" && r.vital?.name
+              ? `${r.vital.name}: ${r.vital.value} (${r.vital.rating})`
+              : r.type === "duration"
+                ? `${Math.round((r.durationMs || 0) / 1000)} sn · %${r.scrollDepth || 0}`
+                : "Sayfa Görüntüleme",
+        durationSec: Math.round((r.durationMs || 0) / 1000),
+        scrollDepth: r.scrollDepth || 0,
+        deviceType: r.device?.type || "desktop",
+        browser: r.device?.browser || "Bilinmiyor",
+        os: r.device?.os || "Bilinmiyor",
+        country: r.geo?.country || "Bilinmiyor",
+        city: r.geo?.city || "",
+        referrerHost: r.referrerHost || "Doğrudan",
+        utmSource: r.utm?.source || "",
+        isBot: Boolean(r.isBot),
+        trafficClass: r.isBot ? "Bot" : "İnsan",
+        sessionShort: (r.sessionId || "").slice(0, 8),
+      })),
+    };
+  }
+
+  /** Generates RFC-4180 UTF-8 CSV (with BOM for Excel Turkish support) using @json2csv/plainjs. */
+  async exportCsv({ dataset = "events", days = 30 } = {}) {
+    const span = Math.min(365, Math.max(1, Number(days) || 30));
+    const dateStamp = dayjs().tz(ANALYTICS_TZ).format("YYYY-MM-DD");
+    let rows = [];
+    let fields = [];
+
+    if (dataset === "pages") {
+      const overview = await this.getOverview({ days: span });
+      rows = overview.topPages;
+      fields = [
+        { label: "Sayfa", value: "path" },
+        { label: "Görüntüleme", value: "views" },
+        { label: "Tekil Ziyaretçi", value: "visitors" },
+        { label: "Pay (%)", value: "sharePct" },
+        { label: "Medyan Süre (sn)", value: "medianDurationSec" },
+        { label: "P95 Süre (sn)", value: "p95DurationSec" },
+        { label: "Ort. Süre (sn)", value: "avgDurationSec" },
+        { label: "Ort. Kaydırma (%)", value: "avgScrollDepth" },
+      ];
+    } else if (dataset === "daily") {
+      const overview = await this.getOverview({ days: span });
+      rows = overview.dailySeries;
+      fields = [
+        { label: "Tarih", value: "date" },
+        { label: "Görüntüleme", value: "views" },
+        { label: "Tekil Ziyaretçi", value: "visitors" },
+        { label: "Regresyon Trendi", value: "trendViews" },
+      ];
+    } else if (dataset === "projects") {
+      const docs = await ProjectModel.find(
+        {},
+        { title: 1, slug: 1, category: 1, status: 1, isFeatured: 1, views: 1, likes: 1, createdAt: 1 },
+      )
+        .sort({ views: -1 })
+        .lean();
+      rows = docs.map((p) => ({
+        title: p.title,
+        slug: p.slug,
+        category: p.category || "",
+        status: p.status || "",
+        featured: p.isFeatured ? "Evet" : "Hayır",
+        views: p.views || 0,
+        likes: p.likes || 0,
+        createdAt: p.createdAt ? dayjs(p.createdAt).tz(ANALYTICS_TZ).format("YYYY-MM-DD") : "",
+      }));
+      fields = [
+        { label: "Başlık", value: "title" },
+        { label: "Slug", value: "slug" },
+        { label: "Kategori", value: "category" },
+        { label: "Durum", value: "status" },
+        { label: "Öne Çıkan", value: "featured" },
+        { label: "Görüntüleme", value: "views" },
+        { label: "Beğeni", value: "likes" },
+        { label: "Oluşturulma", value: "createdAt" },
+      ];
+    } else if (dataset === "blogs") {
+      const docs = await BlogModel.find(
+        {},
+        { title: 1, slug: 1, category: 1, status: 1, featured: 1, views: 1, likes: 1, publishedAt: 1 },
+      )
+        .sort({ views: -1 })
+        .lean();
+      rows = docs.map((b) => ({
+        title: b.title,
+        slug: b.slug,
+        category: b.category || "",
+        status: b.status || "",
+        featured: b.featured ? "Evet" : "Hayır",
+        views: b.views || 0,
+        likes: b.likes || 0,
+        publishedAt: b.publishedAt ? dayjs(b.publishedAt).tz(ANALYTICS_TZ).format("YYYY-MM-DD") : "",
+      }));
+      fields = [
+        { label: "Başlık", value: "title" },
+        { label: "Slug", value: "slug" },
+        { label: "Kategori", value: "category" },
+        { label: "Durum", value: "status" },
+        { label: "Öne Çıkan", value: "featured" },
+        { label: "Görüntüleme", value: "views" },
+        { label: "Beğeni", value: "likes" },
+        { label: "Yayın Tarihi", value: "publishedAt" },
+      ];
+    } else if (dataset === "resources") {
+      const docs = await ResourceModel.find(
+        {},
+        { title: 1, slug: 1, type: 1, author: 1, rating: 1, views: 1, upvotes: 1, clicks: 1, url: 1 },
+      )
+        .sort({ views: -1 })
+        .lean();
+      rows = docs.map((r) => ({
+        title: r.title,
+        slug: r.slug,
+        type: r.type || "",
+        author: r.author || "",
+        rating: r.rating || 0,
+        views: r.views || 0,
+        upvotes: r.upvotes || 0,
+        clicks: r.clicks || 0,
+        url: r.url || "",
+      }));
+      fields = [
+        { label: "Kaynak", value: "title" },
+        { label: "Slug", value: "slug" },
+        { label: "Tür", value: "type" },
+        { label: "Yazar", value: "author" },
+        { label: "Puan", value: "rating" },
+        { label: "Görüntüleme", value: "views" },
+        { label: "Oy", value: "upvotes" },
+        { label: "Dış Tıklama", value: "clicks" },
+        { label: "URL", value: "url" },
+      ];
+    } else if (dataset === "subscribers") {
+      const docs = await SubscriberModel.find({}, { email: 1, status: 1, source: 1, createdAt: 1 })
+        .sort({ createdAt: -1 })
+        .lean();
+      rows = docs.map((s) => ({
+        email: s.email,
+        status: s.status,
+        source: s.source || "website",
+        createdAt: s.createdAt ? dayjs(s.createdAt).tz(ANALYTICS_TZ).format("YYYY-MM-DD HH:mm") : "",
+      }));
+      fields = [
+        { label: "E-posta", value: "email" },
+        { label: "Durum", value: "status" },
+        { label: "Kaynak", value: "source" },
+        { label: "Kayıt Tarihi", value: "createdAt" },
+      ];
+    } else {
+      const logs = await this.getEventLogs({ days: span, limit: 500, includeBots: true });
+      rows = logs.rows;
+      fields = [
+        { label: "Zaman (TR)", value: "localTime" },
+        { label: "Tip", value: "type" },
+        { label: "Sayfa", value: "path" },
+        { label: "Detay", value: "eventName" },
+        { label: "Süre (sn)", value: "durationSec" },
+        { label: "Kaydırma (%)", value: "scrollDepth" },
+        { label: "Cihaz", value: "deviceType" },
+        { label: "Tarayıcı", value: "browser" },
+        { label: "İşletim Sistemi", value: "os" },
+        { label: "Ülke", value: "country" },
+        { label: "Şehir", value: "city" },
+        { label: "Kaynak", value: "referrerHost" },
+        { label: "Trafik", value: "trafficClass" },
+      ];
+    }
+
+    const parser = new Json2CsvParser({ fields, defaultValue: "" });
+    const csvBody = rows.length
+      ? parser.parse(rows)
+      : fields.map((f) => `"${f.label}"`).join(",");
+
+    return {
+      filename: `portfolio-${dataset}-${dateStamp}.csv`,
+      csv: `\uFEFF${csvBody}`,
+      rowCount: rows.length,
     };
   }
 }

@@ -5,11 +5,14 @@ export const showAdminToast = (message, options = {}) => {
     return;
   }
 
+  const normalized =
+    typeof options === "string" ? { type: options } : (options || {});
+
   const detail = {
     message: String(message ?? ""),
-    type: options.type || "info", // info | success | error
+    type: normalized.type || "info", // info | success | error
     durationMs:
-      typeof options.durationMs === "number" ? options.durationMs : 2600,
+      typeof normalized.durationMs === "number" ? normalized.durationMs : 2600,
   };
 
   window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail }));

@@ -7,6 +7,9 @@ import {
   notFoundMiddleware,
 } from "../../shared/interfaces/http/middleware/error.middleware.js";
 import { cacheMiddleware } from "../../shared/interfaces/http/middleware/cache.middleware.js";
+import { initSentry } from "../../shared/infrastructure/observability/sentry.js";
+import { httpMetricsMiddleware } from "../../shared/infrastructure/observability/metrics.js";
+import { getStatusMonitor } from "../../shared/infrastructure/observability/statusMonitor.js";
 import { registerRoutes } from "./routes.js";
 
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -32,7 +35,12 @@ export const createHttpApp = ({
   allowedOrigins = resolveAllowedOrigins(),
   enableStatic = false, // Disable static file serving by default
 } = {}) => {
+  initSentry();
   const app = express();
+  const statusMonitor = getStatusMonitor();
+
+  app.use(httpMetricsMiddleware);
+  app.use(statusMonitor.middleware);
 
   app.use(
     cors({
@@ -49,7 +57,12 @@ export const createHttpApp = ({
     })
   );
 
-  app.use(helmet());
+  app.use((req, res, next) => {
+    if (req.path.startsWith("/api/analytics/admin/status-page")) {
+      return helmet({ contentSecurityPolicy: false })(req, res, next);
+    }
+    return helmet()(req, res, next);
+  });
 
   app.use(
     rateLimit({

@@ -1,6 +1,21 @@
 import { useState } from "react";
-import { ArrowLeft, Upload, Link2, ImageIcon, X, Plus, Trash2 } from "lucide-react";
-import { createResource, updateResource } from "../../services/resourceService.js";
+import {
+  ArrowLeft,
+  Award,
+  ImageIcon,
+  Link2,
+  Loader2,
+  Plus,
+  Trash2,
+  Upload,
+  Wand2,
+  X,
+} from "lucide-react";
+import {
+  createResource,
+  fetchResourceUrlMetadata,
+  updateResource,
+} from "../../services/resourceService.js";
 import { showAdminToast } from "../../utils/adminToast.js";
 
 const TYPES = [
@@ -70,49 +85,58 @@ const INITIAL_STATE = {
   estimatedTime: "",
   releaseYear: "",
   collection: "",
+  progress: 0,
+  priority: 5,
+  verdict: "",
+  isEssential: false,
   coverImageFit: "cover",
   isActive: true,
   isFeatured: false,
 };
 
-const ResourceForm = ({ editData, onSuccess, onCancel }) => {
-  const existingCover = editData?.coverImage || "";
+const ResourceForm = ({ editData, initialPrefill = null, onSuccess, onCancel }) => {
+  const seed = editData || initialPrefill;
+  const existingCover = seed?.coverImage || "";
 
   const [form, setForm] = useState(() => {
-    if (editData) {
+    if (seed) {
       return {
-        title: editData.title || "",
-        url: editData.url || "",
-        description: editData.description || "",
-        type: editData.type || "diger",
-        tags: Array.isArray(editData.tags) ? editData.tags.join(", ") : (editData.tags || ""),
-        author: editData.author || "",
-        rating: editData.rating ?? 0,
-        language: editData.language || "tr",
-        difficulty: editData.difficulty || "",
-        notes: editData.notes || "",
-        whyRecommend: editData.whyRecommend || "",
-        keyTakeawaysText: toLines(editData.keyTakeaways),
-        idealForText: toLines(editData.audience?.idealFor),
-        skipIfText: toLines(editData.audience?.skipIf),
-        curationStatus: editData.curation?.status || "",
-        priceModel: editData.curation?.priceModel || "",
-        estimatedTime: editData.curation?.estimatedTime || "",
-        releaseYear: editData.curation?.releaseYear ? String(editData.curation.releaseYear) : "",
-        collection: editData.curation?.collection || "",
-        coverImageFit: editData.coverImageFit || "cover",
-        isActive: editData.isActive !== false,
-        isFeatured: editData.isFeatured === true,
+        title: seed.title || "",
+        url: seed.url || "",
+        description: seed.description || "",
+        type: seed.type || "diger",
+        tags: Array.isArray(seed.tags) ? seed.tags.join(", ") : (seed.tags || ""),
+        author: seed.author || "",
+        rating: seed.rating ?? 0,
+        language: seed.language || "tr",
+        difficulty: seed.difficulty || "",
+        notes: seed.notes || "",
+        whyRecommend: seed.whyRecommend || "",
+        keyTakeawaysText: toLines(seed.keyTakeaways),
+        idealForText: toLines(seed.audience?.idealFor),
+        skipIfText: toLines(seed.audience?.skipIf),
+        curationStatus: seed.curation?.status || "",
+        priceModel: seed.curation?.priceModel || "",
+        estimatedTime: seed.curation?.estimatedTime || "",
+        releaseYear: seed.curation?.releaseYear ? String(seed.curation.releaseYear) : "",
+        collection: seed.curation?.collection || "",
+        progress: Number(seed.curation?.progress) || 0,
+        priority: Number(seed.curation?.priority) || 5,
+        verdict: seed.curation?.verdict || "",
+        isEssential: Boolean(seed.curation?.isEssential),
+        coverImageFit: seed.coverImageFit || "cover",
+        isActive: seed.isActive !== false,
+        isFeatured: seed.isFeatured === true,
       };
     }
     return { ...INITIAL_STATE };
   });
 
   const [quotes, setQuotes] = useState(() =>
-    Array.isArray(editData?.quotes) ? editData.quotes.map((q) => ({ text: q.text || "", locator: q.locator || "", note: q.note || "" })) : [],
+    Array.isArray(seed?.quotes) ? seed.quotes.map((q) => ({ text: q.text || "", locator: q.locator || "", note: q.note || "" })) : [],
   );
   const [links, setLinks] = useState(() =>
-    Array.isArray(editData?.links) ? editData.links.map((l) => ({ label: l.label || "", url: l.url || "" })) : [],
+    Array.isArray(seed?.links) ? seed.links.map((l) => ({ label: l.label || "", url: l.url || "" })) : [],
   );
 
   const [coverMode, setCoverMode] = useState(existingCover && !existingCover.startsWith("data:") ? "url" : "file");
@@ -120,6 +144,36 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(existingCover || "");
   const [submitting, setSubmitting] = useState(false);
+  const [fetchingMeta, setFetchingMeta] = useState(false);
+
+  const handleAutoFetchMeta = async () => {
+    if (!form.url?.trim()) {
+      showAdminToast("Önce geçerli bir URL yapıştır.", { type: "info" });
+      return;
+    }
+    setFetchingMeta(true);
+    try {
+      const meta = await fetchResourceUrlMetadata(form.url.trim());
+      setForm((prev) => ({
+        ...prev,
+        title: prev.title || meta.title || "",
+        description: prev.description || meta.description || "",
+        author: prev.author || meta.author || "",
+        type: prev.type === "diger" && meta.type ? meta.type : prev.type,
+        language: meta.language || prev.language,
+      }));
+      if (meta.coverImage && !coverPreview) {
+        setCoverMode("url");
+        setCoverUrl(meta.coverImage);
+        setCoverPreview(meta.coverImage);
+      }
+      showAdminToast("URL meta bilgileri otomatik dolduruldu.", { type: "success" });
+    } catch (err) {
+      showAdminToast(err.message, { type: "error" });
+    } finally {
+      setFetchingMeta(false);
+    }
+  };
 
   const handleChange = (field) => (e) => {
     const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
@@ -211,6 +265,11 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
           estimatedTime: form.estimatedTime.trim(),
           releaseYear: form.releaseYear ? Number(form.releaseYear) : null,
           collection: form.collection.trim(),
+          progress: Math.min(100, Math.max(0, Number(form.progress) || 0)),
+          priority: Math.min(10, Math.max(1, Number(form.priority) || 5)),
+          verdict: form.verdict.trim(),
+          isEssential: Boolean(form.isEssential),
+          lastReviewedAt: new Date().toISOString(),
         }),
       );
       formData.append(
@@ -263,7 +322,19 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
             </div>
             <div className="form-group">
               <label>URL *</label>
-              <input type="url" value={form.url} onChange={handleChange("url")} required placeholder="https://" />
+              <div className="rsx-url-fetch">
+                <input type="url" value={form.url} onChange={handleChange("url")} required placeholder="https://" />
+                <button
+                  type="button"
+                  className="rsx-soft-btn"
+                  onClick={handleAutoFetchMeta}
+                  disabled={fetchingMeta || !form.url?.trim()}
+                  title="URL'den başlık, açıklama ve kapak görselini otomatik çek"
+                >
+                  {fetchingMeta ? <Loader2 size={13.5} className="rsx-spin" /> : <Wand2 size={13.5} />}
+                  <span>Otomatik Çek</span>
+                </button>
+              </div>
             </div>
             <div className="form-group">
               <label>Tür</label>
@@ -345,6 +416,38 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
             <div className="form-group">
               <label>Yayın Yılı</label>
               <input type="number" min="1950" max="2035" value={form.releaseYear} onChange={handleChange("releaseYear")} placeholder="2024" />
+            </div>
+            <div className="form-group">
+              <label>Okuma / Tamamlama İlerlemesi (%{form.progress})</label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value={form.progress}
+                onChange={handleChange("progress")}
+              />
+            </div>
+            <div className="form-group">
+              <label>Raf Önceliği ({form.priority} / 10)</label>
+              <input
+                type="range"
+                min="1"
+                max="10"
+                step="1"
+                value={form.priority}
+                onChange={handleChange("priority")}
+              />
+            </div>
+            <div className="form-group form-group--full">
+              <label>Tek Cümlelik Küratör Kararı (Verdict)</label>
+              <input
+                type="text"
+                maxLength={220}
+                value={form.verdict}
+                onChange={handleChange("verdict")}
+                placeholder="Örn: Dağıtık sistemler konusunda okuduğum en net ve zamansız başucu kitabı."
+              />
             </div>
           </div>
         </fieldset>
@@ -503,6 +606,10 @@ const ResourceForm = ({ editData, onSuccess, onCancel }) => {
               <label>
                 <input type="checkbox" checked={form.isFeatured} onChange={handleChange("isFeatured")} />
                 Başucu Rafında Öne Çıkar
+              </label>
+              <label>
+                <input type="checkbox" checked={form.isEssential} onChange={handleChange("isEssential")} />
+                <Award size={13} /> Altın Raf (Olmazsa Olmaz)
               </label>
             </div>
           </div>

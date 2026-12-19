@@ -1,5 +1,32 @@
 import { z } from "zod";
 
+const galleryItemSchema = z.object({
+  url: z.string().trim().min(1),
+  alt: z.string().trim().optional().default(""),
+  caption: z.string().trim().optional().default(""),
+  order: z.coerce.number().int().optional().default(0),
+});
+
+const tocItemSchema = z.object({
+  level: z.coerce.number().int().min(1).max(6),
+  title: z.string().trim().min(1),
+  anchor: z.string().trim().min(1),
+});
+
+const seoSchema = z
+  .object({
+    title: z.string().trim().max(60).optional(),
+    description: z.string().trim().max(160).optional(),
+    keywords: z.array(z.string().trim()).optional(),
+    ogImage: z.string().trim().optional(),
+    canonicalUrl: z.string().trim().optional(),
+    focusKeyword: z.string().trim().optional(),
+    metaRobots: z
+      .enum(["index,follow", "noindex,follow", "index,nofollow", "noindex,nofollow"])
+      .optional(),
+  })
+  .partial();
+
 const baseBlogSchema = {
   title: z.string().min(3, "Başlık en az 3 karakter olmalıdır."),
   slug: z.string().trim().optional(),
@@ -17,13 +44,21 @@ const baseBlogSchema = {
     ])
     .optional(),
   category: z.string().optional(),
+  contentType: z.enum(["markdown", "html", "rich-text"]).optional(),
+  language: z.enum(["tr", "en", "de", "fr", "es"]).optional(),
+  priority: z.coerce.number().int().min(1).max(10).optional(),
   thumbnail: z.string().trim().optional(),
   thumbnailUrl: z.string().trim().optional(),
+  galleryImages: z.array(galleryItemSchema).optional(),
+  tableOfContents: z.array(tocItemSchema).optional(),
   isPublished: z.coerce.boolean().optional(),
+  publishedAt: z.union([z.string(), z.date(), z.null()]).optional(),
+  scheduledFor: z.union([z.string(), z.date(), z.null()]).optional(),
   featured: z.coerce.boolean().optional(),
   allowComments: z.coerce.boolean().optional(),
   readingTime: z.coerce.number().min(0).optional(),
   status: z.enum(["draft", "published", "archived", "scheduled"]).optional(),
+  seo: seoSchema.optional(),
 };
 
 export const createBlogSchema = z.object({
