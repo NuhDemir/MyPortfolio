@@ -58,21 +58,24 @@ export const paletteFromPixels = (data) => {
   }
   if (!n) return FALLBACK_PALETTE;
   const avg = [sr / n, sg / n, sb / n];
-  const isDark = luminance(...avg) < 0.18;
+  const lum = luminance(...avg);
+  // Threshold tuned for WCAG AA contrast over dimmed/blurred artwork scrims:
+  // mid-tone covers (< 0.34 luminance) read far better with crisp light ink.
+  const isDark = lum < 0.34;
 
   let best = -1, idx = -1;
   bins.forEach((v, i) => { if (v > best) { best = v; idx = i; } });
   // Monochrome art (black & white covers): keep a neutral, slightly warm palette.
   if (best <= 0.5) {
-    return { accent: isDark ? "#e9e4dc" : "#1b1a18", deep: "#121212", soft: "#efece7", base: toHex(...avg), ink: isDark ? "#f3f1ec" : "#141414", isDark };
+    return { accent: isDark ? "#e9e4dc" : "#1b1a18", deep: "#101012", soft: "#f2efe9", base: toHex(...avg), ink: isDark ? "#f6f3ee" : "#121110", isDark };
   }
   const hue = idx * 10 + 5;
   return {
-    accent: hslToHex(hue, 0.78, 0.58),
-    deep: hslToHex(hue, 0.45, 0.11),
-    soft: hslToHex(hue, 0.55, 0.92),
+    accent: hslToHex(hue, 0.78, isDark ? 0.62 : 0.46),
+    deep: hslToHex(hue, 0.44, 0.09),
+    soft: hslToHex(hue, 0.48, 0.94),
     base: toHex(...avg),
-    ink: isDark ? "#f6f3ee" : hslToHex(hue, 0.35, 0.09),
+    ink: isDark ? "#f6f3ee" : hslToHex(hue, 0.38, 0.08),
     isDark,
   };
 };

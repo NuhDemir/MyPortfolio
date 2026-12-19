@@ -15,9 +15,11 @@ export const useSoundCloudAudioPort = (sc, { reduced }) => {
   const duckState = useRef(null);
 
   useEffect(() => {
+    const dur = sc.durationRef?.current ?? sc.duration ?? 0;
+    const cur = sc.timeRef?.current ?? sc.currentTime ?? 0;
     Object.assign(live.current, {
       isPlaying: sc.isPlaying,
-      progress: sc.duration > 0 ? sc.currentTime / sc.duration : 0,
+      progress: dur > 0 ? cur / dur : 0,
       volume: sc.volume,
       muted: sc.muted,
       reduced,
@@ -36,9 +38,14 @@ export const useSoundCloudAudioPort = (sc, { reduced }) => {
     const S = () => latest.current;
     const seekTo = (sec, play = false) => {
       const s = S();
+      if (s.seekToSeconds) {
+        s.seekToSeconds(sec, play);
+        return;
+      }
       const w = s.widgetRef.current;
-      if (!w || !s.duration) return;
-      w.seekTo(Math.max(0, Math.min(s.duration - 0.5, sec)) * 1000);
+      const dur = s.durationRef?.current ?? s.duration ?? 0;
+      if (!w || !dur) return;
+      w.seekTo(Math.max(0, Math.min(dur - 0.5, sec)) * 1000);
       if (play && !s.isPlaying) w.play();
     };
     return {
@@ -50,11 +57,21 @@ export const useSoundCloudAudioPort = (sc, { reduced }) => {
       isPending: () => pendingPlay.current,
       next: () => S().next(),
       prev: () => S().prev(),
-      skip: (i) => S().skip(i),
-      seekFraction: (f, play) => seekTo(f * S().duration, play),
-      seekBy: (d) => seekTo(S().currentTime + d),
+      skip: (i, opts) => S().skip(i, opts),
+      seekFraction: (f, play) => {
+        const s = S();
+        const dur = s.durationRef?.current ?? s.duration ?? 0;
+        seekTo(f * dur, play);
+      },
+      seekBy: (d) => {
+        const s = S();
+        const cur = s.timeRef?.current ?? s.currentTime ?? 0;
+        seekTo(cur + d);
+      },
       setVolume: (v) => S().setVolume(v),
       toggleMute: () => S().setMuted(!S().muted),
+      toggleShuffle: () => S().toggleShuffle?.(),
+      cycleRepeat: () => S().cycleRepeat?.(),
       /** Lower the music while the visitor plays the piano. */
       duck: () => {
         if (duckState.current) return;

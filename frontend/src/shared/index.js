@@ -25,5 +25,5 @@ export { Button, Card, Tag, Container, Stack, Grid, Section, Input, SearchInput,
 export { default as PageSkeleton } from "./ui/PageSkeleton/PageSkeleton.jsx";
 
 // Music Player
-export { SoundCloudProvider, useSoundCloud } from "./contexts/SoundCloudContext.jsx";
+export { SoundCloudProvider, useSoundCloud, useSoundCloudCore, useSoundCloudTime } from "./contexts/SoundCloudContext.jsx";
 export { default as FloatingPlayer } from "./ui/FloatingPlayer/FloatingPlayer.jsx";

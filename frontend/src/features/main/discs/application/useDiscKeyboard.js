@@ -1,12 +1,17 @@
 import { useEffect, useRef } from "react";
 
 /**
- * useDiscKeyboard — one keymap for the homepage.
- *   ← / →  (↑ / ↓)  browse: previous / next disc · focus: previous / next track
+ * useDiscKeyboard — full studio keymap for the disc homepage.
+ *   ← / → (↑ / ↓)  browse: previous / next disc · focus: previous / next track
  *   Enter           play + focus the centred disc
  *   Space           play / pause
- *   Esc             close the list → leave focus
- *   L               open the list
+ *   M               mute / unmute
+ *   S               toggle shuffle
+ *   R               cycle repeat (off / all / one)
+ *   F               jump to currently playing disc
+ *   L               toggle catalogue index
+ *   ?               toggle keyboard shortcuts guide
+ *   Esc             close modal → close index → leave focus
  */
 export const useDiscKeyboard = (handlers) => {
   const ref = useRef(handlers);
@@ -17,10 +22,23 @@ export const useDiscKeyboard = (handlers) => {
       const tag = e.target?.tagName;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || e.target?.isContentEditable) return;
       const h = ref.current;
+
+      if (e.key === "?") {
+        e.preventDefault();
+        h.toggleShortcuts?.();
+        return;
+      }
+
+      if (h.shortcutsOpen) {
+        if (e.key === "Escape") { e.preventDefault(); h.closeShortcuts?.(); }
+        return;
+      }
+
       if (h.indexOpen) {
         if (e.key === "Escape") { e.preventDefault(); h.closeIndex(); }
         return;
       }
+
       switch (e.key) {
         case "ArrowRight":
         case "ArrowDown":
@@ -38,7 +56,19 @@ export const useDiscKeyboard = (handlers) => {
           h.unfocus(); break;
         case "l":
         case "L":
-          h.openIndex(); break;
+          e.preventDefault(); h.openIndex(); break;
+        case "m":
+        case "M":
+          e.preventDefault(); h.toggleMute?.(); break;
+        case "s":
+        case "S":
+          e.preventDefault(); h.toggleShuffle?.(); break;
+        case "r":
+        case "R":
+          e.preventDefault(); h.cycleRepeat?.(); break;
+        case "f":
+        case "F":
+          e.preventDefault(); h.jumpPlaying?.(); break;
         default:
       }
     };

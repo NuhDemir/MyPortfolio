@@ -1,8 +1,10 @@
 import { paletteFromImage, FALLBACK_PALETTE } from "./palette.js";
 
 /**
- * imageStore — loads each image once (CORS-enabled so it can be sampled and
- * uploaded as a texture) and memoises the image + its palette. Shared by the disc homepage and the blog, so an image is fetched one time.
+ * imageStore — loads and decodes each image once (CORS-enabled so it can be
+ * sampled and uploaded to WebGL without main-thread decode jank) and memoises
+ * both the decoded HTMLImageElement and its palette. Shared by DiscScene,
+ * DiscAmbience, and the blog.
  */
 const cache = new Map(); // url → Promise<{ img: HTMLImageElement|null, palette }>
 
@@ -13,8 +15,16 @@ export const loadArtwork = (url) => {
     p = new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
+      img.referrerPolicy = "no-referrer";
       img.decoding = "async";
-      img.onload = () => resolve({ img, palette: paletteFromImage(img) });
+      const finish = () => resolve({ img, palette: paletteFromImage(img) });
+      img.onload = () => {
+        if (typeof img.decode === "function") {
+          img.decode().then(finish).catch(finish);
+        } else {
+          finish();
+        }
+      };
       img.onerror = () => resolve({ img: null, palette: FALLBACK_PALETTE });
       img.src = url;
     });

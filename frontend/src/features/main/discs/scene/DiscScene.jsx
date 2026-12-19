@@ -1,68 +1,132 @@
-import { useEffect } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
+import { memo, useEffect, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
 import { LAYOUT, responsiveK } from "../domain/layout.js";
 import Disc from "./Disc.jsx";
 
-/** Keeps the responsive factor in the stage ref (viewport = world units at z = 0). */
-const Responsive = ({ stage }) => {
-  const width = useThree((s) => s.viewport.width);
-  useEffect(() => { stage.current.k = responsiveK(width); }, [width, stage]);
-  return null;
+/** Keeps responsive factor + subtle camera pointer parallax in sync with zero re-renders. */
+const StageRig = ({ stage, accent }) => {
+  const { viewport, camera } = useThree();
+  const accentLightRef = useRef(null);
+  const rimLightRef = useRef(null);
+  const targetColor = useRef(new THREE.Color(accent));
+
+  useEffect(() => { stage.current.k = responsiveK(viewport.width); }, [viewport.width, stage]);
+  useEffect(() => { targetColor.current.set(accent); }, [accent]);
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 1 / 20);
+    const s = stage.current;
+    const ptr = s.pointer || { x: 0, y: 0 };
+    const tx = s.reduced ? 0 : ptr.x * 0.22;
+    const ty = s.reduced ? 0 : ptr.y * 0.14;
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, tx, 4.5, dt);
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, ty, 4.5, dt);
+    camera.lookAt(0, 0, 0);
+
+    const step = Math.min(1, dt * 4);
+    accentLightRef.current?.color.lerp(targetColor.current, step);
+    rimLightRef.current?.color.lerp(targetColor.current, step);
+  });
+
+  return (
+    <>
+      <ambientLight intensity={0.38} />
+      <directionalLight position={[3, 5, 6]} intensity={1.38} />
+      <directionalLight ref={accentLightRef} position={[-4, -2, 3]} intensity={0.55} color={accent} />
+      <pointLight ref={rimLightRef} position={[4.2, 1.8, 2.2]} intensity={2.2} distance={14} decay={2} color={accent} />
+    </>
+  );
 };
 
 /**
- * Studio lighting built from Lightformers (no HDR download). One strip takes
- * the palette accent so the clear-coat reflections carry the cover's colour.
+ * Fixed Studio PMREM Environment — baked ONCE at mount (never remounted on
+ * track change), eliminating 256px cubemap regeneration frame drops.
  */
-const Studio = ({ accent }) => (
-  <Environment resolution={256} frames={1} key={accent}>
+const Studio = memo(() => (
+  <Environment resolution={256} frames={1}>
     <Lightformer form="rect" intensity={2.4} position={[0, 4, 3]} scale={[10, 2, 1]} color="#ffffff" />
-    <Lightformer form="rect" intensity={1.2} position={[-5, 0, 2]} rotation-y={Math.PI / 2} scale={[8, 3, 1]} color="#f2f4ff" />
-    <Lightformer form="rect" intensity={1.6} position={[5, 1, 1]} rotation-y={-Math.PI / 2} scale={[8, 2, 1]} color={accent} />
-    <Lightformer form="ring" intensity={1.4} position={[0, -3, 4]} scale={3} color="#ffffff" />
-    <Lightformer form="rect" intensity={0.6} position={[0, 0, -6]} scale={[14, 8, 1]} color={accent} />
+    <Lightformer form="rect" intensity={1.25} position={[-5, 0, 2]} rotation-y={Math.PI / 2} scale={[8, 3, 1]} color="#f2f4ff" />
+    <Lightformer form="rect" intensity={1.45} position={[5, 1, 1]} rotation-y={-Math.PI / 2} scale={[8, 2, 1]} color="#fff5ee" />
+    <Lightformer form="ring" intensity={1.35} position={[0, -3, 4]} scale={3} color="#ffffff" />
+    <Lightformer form="rect" intensity={0.55} position={[0, 0, -6]} scale={[14, 8, 1]} color="#e8eaef" />
   </Environment>
-);
+));
+Studio.displayName = "Studio";
 
 /**
- * DiscScene — the WebGL layer. Renders only the discs near the scroll
- * position (windowed), everything else is pure layout math in each disc.
+ * DiscScene — the WebGL layer. Features:
+ *   - Windowed wrapping render of visible discs only
+ *   - Automatic render pause when tab is hidden (`visibilitychange`)
+ *   - Adaptive DPR via PerformanceMonitor
+ *   - WebGL context-lost / restored recovery
  */
-const DiscScene = ({ tracks, centered, stage, accent, deep, onSelect, active }) => {
-  // Light mode on narrow screens: fewer discs rendered, lower pixel ratio.
-  const compact = typeof window !== "undefined" && window.innerWidth < 640;
+const DiscScene = ({ tracks, centered, stage, accent, deep, onSelect, onHoverChange, onContextLost, active }) => {
+  const [compact, setCompact] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 680 : false));
+  const [dpr, setDpr] = useState(() => (compact ? 1.15 : 1.6));
+  const [pageVisible, setPageVisible] = useState(() => (typeof document !== "undefined" ? !document.hidden : true));
+
+  useEffect(() => {
+    const onVis = () => setPageVisible(!document.hidden);
+    const onResize = () => setCompact(window.innerWidth < 680);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
   const r = Math.ceil(compact ? 2.4 : LAYOUT.windowRadius);
   const n = tracks.length;
-  // Windowed render that wraps: offsets around the apex, taken mod count,
-  // so the wheel is seamless across the first ↔ last disc join.
   const half = Math.min(r, n > 1 ? Math.floor((n - 1) / 2) : 0);
   const visible = [];
   for (let o = -half; o <= half; o += 1) visible.push(((centered + o) % n + n) % n);
+
+  const shouldRender = active && pageVisible;
 
   return (
     <Canvas
       className="dh-canvas"
       camera={{ position: [0, 0, 9], fov: 30, near: 0.1, far: 60 }}
-      dpr={compact ? [1, 1.25] : [1, 1.8]}
-      frameloop={active ? "always" : "never"}
-      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      dpr={dpr}
+      frameloop={shouldRender ? "always" : "never"}
+      gl={{ antialias: !compact, alpha: true, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 0.92;
+        gl.toneMappingExposure = 0.94;
+        const canvas = gl.domElement;
+        const handleLost = (e) => {
+          e.preventDefault();
+          onContextLost?.(true);
+        };
+        const handleRestored = () => onContextLost?.(false);
+        canvas.addEventListener("webglcontextlost", handleLost, false);
+        canvas.addEventListener("webglcontextrestored", handleRestored, false);
       }}
     >
-      <Responsive stage={stage} />
-      <ambientLight intensity={0.35} />
-      <directionalLight position={[3, 5, 6]} intensity={1.4} />
-      <directionalLight position={[-4, -2, 3]} intensity={0.35} color={accent} />
-      <Studio accent={accent} />
+      <PerformanceMonitor
+        onDecline={() => setDpr((d) => Math.max(0.85, Number((d - 0.25).toFixed(2))))}
+        onIncline={() => setDpr((d) => Math.min(compact ? 1.25 : 1.75, Number((d + 0.15).toFixed(2))))}
+      />
+      <StageRig stage={stage} accent={accent} />
+      <Studio />
       {visible.map((i) => (
-        <Disc key={tracks[i].key} track={tracks[i]} index={i} stage={stage} accent={accent} deep={deep} onSelect={onSelect} />
+        <Disc
+          key={tracks[i].key}
+          track={tracks[i]}
+          index={i}
+          stage={stage}
+          accent={accent}
+          deep={deep}
+          compact={compact}
+          onSelect={onSelect}
+          onHoverChange={onHoverChange}
+        />
       ))}
     </Canvas>
   );
 };
 
-export default DiscScene;
+export default memo(DiscScene);
