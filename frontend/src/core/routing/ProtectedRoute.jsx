@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { readStoredUser } from "../auth/authStorage.js";
+import { adminPath } from "./adminPaths.js";
 
 const userHasAccess = (user, allowedRoles) => {
   if (!user?.token) {
@@ -13,7 +14,7 @@ const userHasAccess = (user, allowedRoles) => {
   return allowedRoles.includes(user.role);
 };
 
-const ProtectedRoute = ({ allowedRoles = [], redirectTo = "/dmr217cms/login" }) => {
+const ProtectedRoute = ({ allowedRoles = [], redirectTo = adminPath("login") }) => {
   const user = readStoredUser();
 
   if (userHasAccess(user, allowedRoles)) {

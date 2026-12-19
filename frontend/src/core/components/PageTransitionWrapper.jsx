@@ -15,6 +15,11 @@ export const PageTransitionWrapper = ({ children }) => {
     prevPathRef.current = location.pathname;
 
     if (!containerRef.current) return;
+    // The projects "curtain" already covers the switch; a slide would show through it.
+    if (document.documentElement.dataset.pxCurtain) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
 
     window.scrollTo({ top: 0, behavior: "instant" });
 

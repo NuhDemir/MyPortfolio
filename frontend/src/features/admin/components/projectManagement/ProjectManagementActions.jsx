@@ -9,11 +9,11 @@ const ProjectManagementActions = ({ onNewProject, onOpenJson, onExportJson }) =>
       </button>
       <button type="button" onClick={onOpenJson} className="admin-btn admin-btn--secondary">
         <Upload size={16} />
-        JSON ile Yukle
+        JSON ile ekle / güncelle
       </button>
       <button type="button" onClick={onExportJson} className="admin-btn admin-btn--secondary">
         <Download size={16} />
-        JSON Disa Aktar
+        JSON dışa aktar
       </button>
     </div>
   );

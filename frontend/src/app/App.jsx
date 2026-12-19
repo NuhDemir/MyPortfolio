@@ -23,6 +23,7 @@ import "../shared/design-system/tokens.css";
 import "../shared/design-system/reset.css";
 import "../shared/design-system/typography.css";
 import "../shared/design-system/components/Button.css";
+import { adminPath, ADMIN_BASE, LEGACY_ADMIN_BASES } from "../core/routing/adminPaths.js";
 
 const AdminRoutes = lazy(() => import("@features/admin").then((m) => ({ default: m.AdminRoutes })));
 const BlogListPage = lazy(() => import("@features/blog").then((m) => ({ default: m.BlogListPage })));
@@ -40,6 +41,12 @@ const AppContent = () => {
   return <HomePage />;
 };
 
+/** Old admin bookmarks keep working: /dmr217cms/blog → /admin/blog. */
+const LegacyAdminRedirect = ({ from }) => {
+  const { pathname, search } = useLocation();
+  return <Navigate to={`${ADMIN_BASE}${pathname.slice(from.length)}${search}`} replace />;
+};
+
 const AppLayout = () => {
   const { role } = useUserRole();
   const { theme } = useTheme();
@@ -51,7 +58,11 @@ const AppLayout = () => {
 
   const isHome = location.pathname === "/";
   // Editorial pages (homepage, blog) render their own EditorialNav.
-  const isEditorial = isHome || location.pathname === "/blog" || location.pathname.startsWith("/blog/");
+  const isEditorial =
+    isHome ||
+    location.pathname === "/hakkimda" ||
+    location.pathname === "/blog" || location.pathname.startsWith("/blog/") ||
+    location.pathname === "/projects" || location.pathname.startsWith("/projects/");
 
   return (
     <div className={`app-container show theme-${theme}`}>
@@ -138,13 +149,16 @@ const App = () => {
         <AppBackground />
         <Routes>
           <Route
-            path="/dmr217cms/*"
+            path={adminPath("*")}
             element={
               <Suspense fallback={<PageSkeleton />}>
                 <AdminRoutes />
               </Suspense>
             }
           />
+          {LEGACY_ADMIN_BASES.map((base) => (
+            <Route key={base} path={`${base}/*`} element={<LegacyAdminRedirect from={base} />} />
+          ))}
           <Route element={<AppLayout />}>
             <Route index element={<HomePage />} />
             <Route path="hakkimda" element={<AboutPage />} />

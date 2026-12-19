@@ -32,8 +32,9 @@ describe("ProjectService", () => {
 
       const projects = await projectService.listProjects({ status: "active" });
 
+      // Status filters are case-insensitive exact matches (projectListQueryBuilder).
       expect(projectRepository.findAll).toHaveBeenCalledWith(
-        { status: "active" },
+        { status: /^active$/i },
         { lean: false },
       );
       expect(projects).toHaveLength(1);

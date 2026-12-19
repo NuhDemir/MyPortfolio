@@ -1,5 +1,6 @@
 import axios from "axios";
 import { readStoredUser, clearStoredUser } from "../auth/authStorage.js";
+import { adminPath } from "../routing/adminPaths.js";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.trim() ||
@@ -27,7 +28,7 @@ axiosClient.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       clearStoredUser();
-      window.location.href = "/dmr217cms/login";
+      window.location.href = adminPath("login");
     }
 
     return Promise.reject(error);

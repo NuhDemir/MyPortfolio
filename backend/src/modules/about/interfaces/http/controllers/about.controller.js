@@ -1,33 +1,91 @@
 import asyncHandler from "express-async-handler";
+import crypto from "node:crypto";
 import getPublicAboutUseCase from "../../../application/use-cases/getPublicAbout.use-case.js";
 import getAdminAboutUseCase from "../../../application/use-cases/getAdminAbout.use-case.js";
 import updateAboutUseCase from "../../../application/use-cases/updateAbout.use-case.js";
+import {
+  exportAboutUseCase,
+  getAboutRevisionUseCase,
+  getAboutTemplateUseCase,
+  importAboutUseCase,
+  listAboutRevisionsUseCase,
+  restoreAboutRevisionUseCase,
+} from "../../../application/use-cases/aboutTransfer.use-cases.js";
+import { AboutError } from "../../../application/services/AboutService.js";
+
+/** Domain errors become JSON responses with their own status and details. */
+const handle = (fn) =>
+  asyncHandler(async (req, res, next) => {
+    try {
+      await fn(req, res, next);
+    } catch (error) {
+      if (error instanceof AboutError) {
+        res.status(error.status).json({ message: error.message, ...(error.details || {}) });
+        return;
+      }
+      throw error;
+    }
+  });
+
+const stamp = () => new Date().toISOString().slice(0, 10);
 
 export const createAboutController = (dependencies) => {
-  const getPublic = asyncHandler(async (_req, res) => {
+  const actor = (req) => ({ ...dependencies, actorId: req.user?.id ?? req.user?._id?.toString?.() });
+
+  const getPublic = handle(async (req, res) => {
     const content = await getPublicAboutUseCase({}, dependencies);
-    res.json(content);
+    const body = JSON.stringify(content);
+    const etag = `W/"${crypto.createHash("sha1").update(body).digest("base64url").slice(0, 27)}"`;
+    res.set("ETag", etag);
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=600");
+    if (req.headers["if-none-match"] === etag) {
+      res.status(304).end();
+      return;
+    }
+    res.type("application/json").send(body);
   });
 
-  const getAdmin = asyncHandler(async (_req, res) => {
-    const content = await getAdminAboutUseCase({}, dependencies);
-    res.json(content);
+  const getAdmin = handle(async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json(await getAdminAboutUseCase({}, dependencies));
   });
 
-  const update = asyncHandler(async (req, res) => {
-    const content = await updateAboutUseCase(req.body, {
-      ...dependencies,
-      actorId: req.user?.id,
-    });
-
-    res.json(content);
+  const update = handle(async (req, res) => {
+    res.json(await updateAboutUseCase(req.body, actor(req)));
   });
 
-  return {
-    getPublic,
-    getAdmin,
-    update,
-  };
+  const exportJson = handle(async (req, res) => {
+    const data = await exportAboutUseCase({}, dependencies);
+    if (req.query.download !== "0") {
+      res.set("Content-Disposition", `attachment; filename="hakkimda-${stamp()}-v${data.version}.json"`);
+    }
+    res.set("Cache-Control", "no-store");
+    res.json(data);
+  });
+
+  const template = handle(async (_req, res) => {
+    res.json(await getAboutTemplateUseCase({}, dependencies));
+  });
+
+  const importJson = handle(async (req, res) => {
+    const result = await importAboutUseCase(req.body, actor(req));
+    res.status(result.dryRun || !result.changed ? 200 : 201).json(result);
+  });
+
+  const listRevisions = handle(async (req, res) => {
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+    res.json(await listAboutRevisionsUseCase({ limit }, dependencies));
+  });
+
+  const getRevision = handle(async (req, res) => {
+    res.json(await getAboutRevisionUseCase({ id: req.params.id }, dependencies));
+  });
+
+  const restoreRevision = handle(async (req, res) => {
+    res.json(await restoreAboutRevisionUseCase({ id: req.params.id, note: req.body?.note }, actor(req)));
+  });
+
+  return { getPublic, getAdmin, update, exportJson, template, importJson, listRevisions, getRevision, restoreRevision };
 };
 
 export default createAboutController;

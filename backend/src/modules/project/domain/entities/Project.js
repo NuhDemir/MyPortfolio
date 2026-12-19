@@ -25,6 +25,13 @@
  *   imageUrl, metadata, featured, techStack, githubUrl, liveUrl,
  *   duration, startDate, endDate, difficulty, shares
  */
+/** v4 presentation fields — carried through untouched (see domain/projectContent.js). */
+export const PROJECT_V4_FIELDS = Object.freeze([
+  "presentation", "order", "year", "summary", "story", "features", "architecture",
+  "decisions", "outcomes", "timeline", "learnings", "roadmap", "team",
+  "testimonials", "schemaVersion", "revision",
+]);
+
 export class Project {
   constructor({
     // Identity
@@ -90,6 +97,7 @@ export class Project {
     endDate,      // → context.endDate
     difficulty,   // → context.difficulty
     shares,       // deprecated
+    ...v4
   }) {
     this.id = id;
     this.externalId = externalId;
@@ -128,6 +136,9 @@ export class Project {
     this.endDate = endDate;
     this.difficulty = difficulty;
     this.shares = shares;
+    PROJECT_V4_FIELDS.forEach((key) => {
+      if (v4[key] !== undefined) this[key] = v4[key];
+    });
   }
 
   /**
@@ -174,6 +185,9 @@ export class Project {
       links: this.links,
       views: this.views,
       likes: this.likes,
+      order: this.order,
+      year: this.year,
+      presentation: this.presentation,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };
@@ -267,6 +281,7 @@ export class Project {
       endDate:      doc.endDate,
       difficulty:   doc.difficulty,
       shares:       doc.shares,
+      ...Object.fromEntries(PROJECT_V4_FIELDS.map((key) => [key, doc[key]])),
     });
   }
 }

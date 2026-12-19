@@ -1,16 +1,23 @@
 import initAuthModule from "../auth/auth.module.js";
 import { createProjectService } from "./application/services/ProjectService.js";
+import { createProjectTransferService } from "./application/services/ProjectTransferService.js";
+import { validateProjectContent } from "./interfaces/http/validators/project.schemas.js";
 import { MongooseProjectRepository } from "./infrastructure/persistence/mongoose/MongooseProjectRepository.js";
 import { createProjectRouter } from "./interfaces/http/routes/project.routes.js";
 
 export const initProjectModule = (dependencies = {}) => {
   const projectRepository = new MongooseProjectRepository();
   const projectService = createProjectService({ projectRepository });
+  const projectTransferService = createProjectTransferService({
+    projectRepository,
+    validateContent: validateProjectContent,
+  });
 
   const authModule = dependencies.authModule ?? initAuthModule();
 
   const router = createProjectRouter({
     projectService,
+    projectTransferService,
     middleware: authModule.middleware,
   });
 
@@ -18,6 +25,7 @@ export const initProjectModule = (dependencies = {}) => {
     router,
     services: {
       projectService,
+      projectTransferService,
     },
     repositories: {
       projectRepository,

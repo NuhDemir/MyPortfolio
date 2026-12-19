@@ -6,6 +6,7 @@ import { useTheme } from "@core";
 import { getCurrentUser, logout } from "../services/authService";
 import { ADMIN_NAV_LINKS } from "../utils/adminNav";
 import "../styles/navbar.css";
+import { adminPath } from "../../../core/routing/adminPaths.js";
 
 const HIDDEN_AFTER_SCROLL = 120;
 
@@ -43,20 +44,20 @@ const AdminNavbar = () => {
   }, [location.pathname]);
 
   const isActive = (to) => {
-    if (to === "/dmr217cms/dashboard") return location.pathname === "/dmr217cms/dashboard";
+    if (to === adminPath("dashboard")) return location.pathname === adminPath("dashboard");
     return location.pathname.startsWith(to);
   };
 
   const handleLogout = () => {
     logout();
-    navigate("/dmr217cms/login");
+    navigate(adminPath("login"));
   };
 
   return (
     <>
       <header className={`anv2 ${hidden ? "anv2--hidden" : ""}`}>
         <div className="anv2__inner">
-          <NavLink to="/dmr217cms/dashboard" className="anv2__logo" aria-label="Dashboard">
+          <NavLink to={adminPath("dashboard")} className="anv2__logo" aria-label="Dashboard">
             <Bolt size={16} />
           </NavLink>
 

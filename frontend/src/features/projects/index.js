@@ -1,5 +1,6 @@
-export { default as ProjectsPage } from "./pages/ProjectsPage.jsx";
-export { default as ProjectDetailsPage } from "./pages/ProjectDetailsPage.jsx";
+// Editorial edition (v4). The previous pages stay in the folder for reference.
+export { default as ProjectsPage } from "./pages/ProjectsListPage.jsx";
+export { default as ProjectDetailsPage } from "./pages/ProjectDetailPage.jsx";
 export { default as ProjectCard } from "./components/ProjectCard/ProjectCard.jsx";
 export { default as ProjectGrid } from "./components/ProjectGrid/ProjectGrid.jsx";
 export { default as ProjectHero } from "./components/ProjectHero/ProjectHero.jsx";

@@ -6,6 +6,7 @@ import { AboutGeneralTab } from "../components/about/AboutGeneralTab";
 import { AboutServicesTab } from "../components/about/AboutServicesTab";
 import { AboutStatsTab } from "../components/about/AboutStatsTab";
 import { AboutSEOTab } from "../components/about/AboutSEOTab";
+import { AboutJsonPanel } from "../components/about/AboutJsonPanel";
 import "../styles/admin-shared.css";
 import "../styles/about-management.css";
 
@@ -14,6 +15,7 @@ const TABS = [
   { key: "services", label: "Servisler" },
   { key: "stats", label: "İstatistikler" },
   { key: "seo", label: "SEO" },
+  { key: "json", label: "JSON & Sürümler" },
 ];
 
 const AdminAboutManagementPage = () => {
@@ -82,13 +84,14 @@ const AdminAboutManagementPage = () => {
             />
           )}
           {activeTab === "seo" && <AboutSEOTab formData={formData} onChange={handleInputChange} />}
+          {activeTab === "json" && <AboutJsonPanel onApplied={refresh} />}
         </div>
 
-        <div className="form-actions">
+        {activeTab !== "json" && <div className="form-actions">
           <Button type="submit" variant="primary" icon={Save} disabled={saving || loading}>
             {saving ? "Kaydediliyor..." : "Kaydet"}
           </Button>
-        </div>
+        </div>}
       </form>
     </div>
   );

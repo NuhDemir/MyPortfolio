@@ -4,6 +4,7 @@ import { LoadingSpinner } from "@shared";
 import { getCurrentUser, login } from "../services/authService";
 import { useAuthGuard } from "@core/auth/useAuthGuard.js";
 import "../styles/login.css";
+import { adminPath } from "../../../core/routing/adminPaths.js";
 
 const AdminLoginPage = () => {
   const navigate = useNavigate();
@@ -16,7 +17,7 @@ const AdminLoginPage = () => {
   useEffect(() => {
     const user = getCurrentUser();
     if (user?.token) {
-      navigate("/dmr217cms/dashboard", { replace: true });
+      navigate(adminPath("dashboard"), { replace: true });
     }
   }, [navigate]);
 
@@ -34,7 +35,7 @@ const AdminLoginPage = () => {
     try {
       await login(identity, password);
       refreshUser();
-      window.location.href = "/dmr217cms/dashboard";
+      window.location.href = adminPath("dashboard");
     } catch (err) {
       setError(err.message);
     } finally {

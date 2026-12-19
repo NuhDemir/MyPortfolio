@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "@core";
 import AdminLayout from "../components/AdminLayout.jsx";
 import AdminLoginPage from "../pages/AdminLoginPage.jsx";
+import { adminPath } from "../../../core/routing/adminPaths.js";
 
 const AdminDashboardPage = lazy(() =>
   import("../pages/AdminDashboardPage.jsx")
@@ -29,7 +30,7 @@ const AdminRoutes = () => (
     <Route path="login" element={<AdminLoginPage />} />
     <Route
       element={
-        <ProtectedRoute allowedRoles={["admin"]} redirectTo="/dmr217cms/login" />
+        <ProtectedRoute allowedRoles={["admin"]} redirectTo={adminPath("login")} />
       }
     >
       <Route element={<AdminLayout />}>

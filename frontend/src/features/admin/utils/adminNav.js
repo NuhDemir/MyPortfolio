@@ -4,45 +4,46 @@ import ArticleRoundedIcon from "@mui/icons-material/ArticleRounded";
 import CommentRoundedIcon from "@mui/icons-material/CommentRounded";
 import ContactPageRoundedIcon from "@mui/icons-material/ContactPageRounded";
 import LibraryBooksIcon from "@mui/icons-material/LibraryBooks";
+import { adminPath, ADMIN_BASE } from "../../../core/routing/adminPaths.js";
 
 export const ADMIN_NAV_LINKS = [
   {
-    to: "/dmr217cms/dashboard",
+    to: adminPath("dashboard"),
     label: "Dashboard",
     description: "Anlık gorunum",
     Icon: SpaceDashboardRoundedIcon,
     eyebrow: "Kontrol Merkezi",
   },
   {
-    to: "/dmr217cms/projects",
+    to: adminPath("projects"),
     label: "Projeler",
     description: "Portfoy icerikleri",
     Icon: WorkspacesRoundedIcon,
     eyebrow: "Icerik Yonetimi",
   },
   {
-    to: "/dmr217cms/blog",
+    to: adminPath("blog"),
     label: "Blog",
     description: "Yayin akisi",
     Icon: ArticleRoundedIcon,
     eyebrow: "Icerik Yonetimi",
   },
   {
-    to: "/dmr217cms/resources",
+    to: adminPath("resources"),
     label: "Kaynaklar",
     description: "Onrrilen icerikler",
     Icon: LibraryBooksIcon,
     eyebrow: "Icerik Yonetimi",
   },
   {
-    to: "/dmr217cms/comments",
+    to: adminPath("comments"),
     label: "Yorumlar",
     description: "Yorum yonetimi",
     Icon: CommentRoundedIcon,
     eyebrow: "Moderasyon",
   },
   {
-    to: "/dmr217cms/about",
+    to: adminPath("about"),
     label: "About",
     description: "Hakkimda icerigi",
     Icon: ContactPageRoundedIcon,
@@ -74,7 +75,7 @@ export const getAdminPageMeta = (pathname) => {
     };
   }
 
-  if (path.startsWith("/dmr217cms")) {
+  if (path.startsWith(ADMIN_BASE)) {
     return DEFAULT_META;
   }
 

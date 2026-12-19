@@ -67,3 +67,51 @@ export const exportProjectsJson = async () => {
     handleError(error, "JSON dışa aktarılırken");
   }
 };
+
+/* ── JSON transfer, revisions, migration (schema v4) ─────────────────────── */
+
+/** Server error → readable message (+ per-item plan / zod issues when present). */
+const toTransferError = (error, fallback) => {
+  const data = error?.response?.data;
+  const err = new Error(data?.message ?? error?.message ?? fallback);
+  err.status = error?.response?.status;
+  err.items = Array.isArray(data?.items) ? data.items : [];
+  err.summary = data?.summary;
+  err.issues = Array.isArray(data?.errors)
+    ? data.errors.map((i) => ({ path: (i.path || []).join("."), message: i.message }))
+    : [];
+  return err;
+};
+
+const call = async (request, fallback) => {
+  try {
+    return (await request()).data;
+  } catch (error) {
+    throw toTransferError(error, fallback);
+  }
+};
+
+export const exportProjectsEnvelope = (ids = []) =>
+  call(() => axiosClient.get("/projects/admin/export", { params: { download: 0, ids: ids.join(",") || undefined } }), "Dışa aktarma başarısız.");
+
+export const exportProjectEnvelope = (idOrSlug) =>
+  call(() => axiosClient.get(`/projects/admin/export/${encodeURIComponent(idOrSlug)}`, { params: { download: 0 } }), "Proje dışa aktarılamadı.");
+
+export const getProjectTemplate = () =>
+  call(() => axiosClient.get("/projects/admin/template"), "Şablon alınamadı.");
+
+/** mode: "merge" | "replace"; dryRun returns the per-project plan without saving. */
+export const importProjectsJson = ({ data, mode = "merge", dryRun = false, note = "" }) =>
+  call(() => axiosClient.post("/projects/admin/import", { data, mode, dryRun, note }), "İçe aktarma başarısız.");
+
+export const listProjectRevisions = ({ projectId, limit = 30 } = {}) =>
+  call(() => axiosClient.get("/projects/admin/revisions", { params: { projectId: projectId || undefined, limit } }), "Sürüm geçmişi alınamadı.");
+
+export const getProjectRevision = (id) =>
+  call(() => axiosClient.get(`/projects/admin/revisions/${id}`), "Sürüm alınamadı.");
+
+export const restoreProjectRevision = (id, note = "") =>
+  call(() => axiosClient.post(`/projects/admin/revisions/${id}/restore`, { note }), "Sürüm geri yüklenemedi.");
+
+export const migrateProjects = (dryRun = true) =>
+  call(() => axiosClient.post("/projects/admin/migrate", { dryRun }), "Geçiş başarısız.");

@@ -1,3 +1,4 @@
+import { adminPath } from "../../../core/routing/adminPaths.js";
 const RELATIVE_TIME_FORMATTER = new Intl.RelativeTimeFormat("tr-TR", {
   numeric: "auto",
 });
@@ -53,8 +54,8 @@ export const getActivityHeadline = (item) => {
 };
 
 const ACTIVITY_ROUTES = {
-  project: "/dmr217cms/projects",
-  blog: "/dmr217cms/blog",
+  project: adminPath("projects"),
+  blog: adminPath("blog"),
 };
 
 export const getActivityRoute = (item) => {

@@ -1,5 +1,6 @@
 import { generateSlug } from "../../../../shared/utils/slug.js";
 import { buildProjectListQuery } from "./projectListQueryBuilder.js";
+import { upgradeToV4 } from "../../domain/projectContent.js";
 
 const normalizeTags = (tags) => {
   if (!tags) return [];
@@ -76,7 +77,7 @@ const normalizeProjectResponse = (project) => {
   const context      = resolveContext(project);
   const links        = resolveLinks(project);
 
-  return {
+  return upgradeToV4({
     ...project,
     title,
     tagline,
@@ -97,7 +98,7 @@ const normalizeProjectResponse = (project) => {
     githubUrl: project.githubUrl ?? links.github,
     liveUrl:   project.liveUrl   ?? links.liveDemo,
     metadata: project.metadata ?? (title ? { title, tagline } : null),
-  };
+  });
 };
 
 const normalizeProjectCreatePayload = (data) => {
@@ -242,7 +243,16 @@ export class ProjectService {
     if (!project) throw new Error("Proje bulunamadı.");
     return normalizeProjectResponse(project);
   }
+
+  /** +1 / −1 like (never below zero); returns only the public counters. */
+  async likeProject(id, delta = 1) {
+    const project = await this.projectRepository.adjustLikes(id, delta);
+    if (!project) throw new Error("Proje bulunamadı.");
+    return { id: project.id, likes: project.likes ?? 0, views: project.views ?? 0 };
+  }
 }
+
+export { normalizeProjectResponse, normalizeProjectCreatePayload, normalizeProjectUpdatePayload };
 
 export const createProjectService = ({ projectRepository }) =>
   new ProjectService({ projectRepository });

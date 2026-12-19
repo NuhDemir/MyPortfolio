@@ -84,6 +84,10 @@ export const createProjectController = (dependencies) => {
       payload.imageUrl = payload.visuals.thumbnailUrl;
     }
 
+    await dependencies.projectTransferService?.snapshotById(req.params.id, {
+      reason: "update",
+      editorId: req.user?.id ?? req.user?._id?.toString?.(),
+    });
     const project = await updateProjectUseCase(
       req.params.id,
       payload,
@@ -93,8 +97,22 @@ export const createProjectController = (dependencies) => {
   });
 
   const remove = asyncHandler(async (req, res) => {
+    // Deleted projects stay restorable from the revision history.
+    await dependencies.projectTransferService?.snapshotById(req.params.id, {
+      reason: "delete",
+      editorId: req.user?.id ?? req.user?._id?.toString?.(),
+    });
     const result = await deleteProjectUseCase(req.params.id, dependencies);
     res.json(result);
+  });
+
+  const view = asyncHandler(async (req, res) => {
+    const project = await dependencies.projectService.incrementProjectViews(req.params.id);
+    res.json({ id: project.id, views: project.views ?? 0, likes: project.likes ?? 0 });
+  });
+
+  const like = asyncHandler(async (req, res) => {
+    res.json(await dependencies.projectService.likeProject(req.params.id, req.body?.delta ?? 1));
   });
 
   const exportJson = asyncHandler(async (_req, res) => {
@@ -115,6 +133,8 @@ export const createProjectController = (dependencies) => {
     update,
     remove,
     exportJson,
+    view,
+    like,
   };
 };
 

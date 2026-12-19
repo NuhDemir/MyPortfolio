@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 import { Blocks, FileText, MessageSquare, Contact, CheckCircle, Clock } from "lucide-react";
 import { formatDay } from "../../utils/dashboardFormatters.js";
+import { adminPath } from "../../../../core/routing/adminPaths.js";
 
 const QUICK_LINKS = [
-  { to: "/dmr217cms/projects", Icon: Blocks, label: "Projeler" },
-  { to: "/dmr217cms/blog", Icon: FileText, label: "Blog" },
-  { to: "/dmr217cms/comments", Icon: MessageSquare, label: "Yorumlar" },
-  { to: "/dmr217cms/about", Icon: Contact, label: "About" },
+  { to: adminPath("projects"), Icon: Blocks, label: "Projeler" },
+  { to: adminPath("blog"), Icon: FileText, label: "Blog" },
+  { to: adminPath("comments"), Icon: MessageSquare, label: "Yorumlar" },
+  { to: adminPath("about"), Icon: Contact, label: "About" },
 ];
 
 const DashboardHero = ({ stats }) => {

@@ -119,6 +119,15 @@ const projectSchema = new mongoose.Schema({
     wireframeUrl: { type: String },
     beforeImageUrl: { type: String },
     afterImageUrl: { type: String },
+    coverFocus: { type: String, trim: true }, // CSS object-position, e.g. "50% 30%"
+  },
+
+  // ── Presentation (v4): how the detail page stages this project ──────────
+  presentation: {
+    frame: { type: String, enum: ["browser", "phone", "tablet", "terminal", "none"] },
+    theme: { type: String, enum: ["auto", "light", "dark"], default: undefined },
+    cover: { type: String, enum: ["image", "video"] },
+    intro: { type: String, trim: true, maxlength: 160 },
   },
 
   // ── Technologies (merged techStack + technologies) ───────────────────────
@@ -133,6 +142,7 @@ const projectSchema = new mongoose.Schema({
         type: String,
         trim: true,
       },
+      why: { type: String, trim: true, maxlength: 160 },
     },
   ],
 
@@ -142,6 +152,11 @@ const projectSchema = new mongoose.Schema({
     github: { type: String, trim: true },
     figma: { type: String, trim: true },
     documentation: { type: String, trim: true },
+    appStore: { type: String, trim: true },
+    playStore: { type: String, trim: true },
+    video: { type: String, trim: true },
+    article: { type: String, trim: true },
+    other: [{ label: { type: String, trim: true }, url: { type: String, trim: true } }],
   },
 
   // ── Gallery ──────────────────────────────────────────────────────────────
@@ -155,6 +170,7 @@ const projectSchema = new mongoose.Schema({
         enum: ["screenshot", "diagram", "wireframe", "mockup", "other"],
         default: "screenshot",
       },
+      device: { type: String, enum: ["desktop", "tablet", "phone", "none"] },
     },
   ],
 
@@ -224,6 +240,112 @@ const projectSchema = new mongoose.Schema({
     testCoverage: { type: Number, min: 0, max: 100 },
     deployments: { type: Number, min: 0 },
   },
+
+  // ── v4 presentation content (all optional; filled from v3 on read) ─────
+  order: { type: Number, default: 0 },
+  year: { type: Number, min: 1990, max: 2100 },
+  summary: {
+    pitch: { type: String, trim: true, maxlength: 600 },
+    audience: { type: String, trim: true, maxlength: 200 },
+    scope: { type: String, trim: true, maxlength: 200 },
+  },
+  story: {
+    hook: { type: String, trim: true, maxlength: 300 },
+    chapters: [
+      {
+        key: { type: String, trim: true },
+        kicker: { type: String, trim: true, maxlength: 40 },
+        title: { type: String, trim: true },
+        body: { type: String },
+        layout: { type: String, enum: ["text", "split", "full", "quote", "stat"], default: "text" },
+        media: {
+          type: { type: String, enum: ["image", "video", "none"] },
+          url: { type: String, trim: true },
+          poster: { type: String, trim: true },
+          alt: { type: String, trim: true },
+          caption: { type: String, trim: true },
+        },
+        quote: { type: String, trim: true },
+        stat: {
+          value: { type: String, trim: true },
+          unit: { type: String, trim: true },
+          label: { type: String, trim: true },
+        },
+      },
+    ],
+  },
+  features: [
+    {
+      title: { type: String, trim: true, required: true },
+      description: { type: String, trim: true },
+      icon: { type: String, trim: true },
+      mediaUrl: { type: String, trim: true },
+    },
+  ],
+  architecture: {
+    summary: { type: String, trim: true },
+    diagramUrl: { type: String, trim: true },
+    layers: [
+      {
+        name: { type: String, trim: true },
+        description: { type: String, trim: true },
+        items: [{ type: String, trim: true }],
+      },
+    ],
+    flow: [{ type: String, trim: true }],
+  },
+  decisions: [
+    {
+      title: { type: String, trim: true },
+      context: { type: String, trim: true },
+      decision: { type: String, trim: true },
+      consequence: { type: String, trim: true },
+      alternatives: [{ type: String, trim: true }],
+    },
+  ],
+  outcomes: [
+    {
+      label: { type: String, trim: true },
+      before: { type: String, trim: true },
+      value: { type: String, trim: true },
+      unit: { type: String, trim: true },
+      note: { type: String, trim: true },
+    },
+  ],
+  timeline: [
+    {
+      date: { type: String, trim: true }, // "2026", "2026-03" or "2026-03-14"
+      title: { type: String, trim: true },
+      description: { type: String, trim: true },
+      kind: { type: String, enum: ["start", "milestone", "release", "pivot", "launch"], default: "milestone" },
+    },
+  ],
+  learnings: [{ type: String, trim: true }],
+  roadmap: [
+    {
+      title: { type: String, trim: true },
+      status: { type: String, enum: ["planned", "in-progress", "done"], default: "planned" },
+      note: { type: String, trim: true },
+    },
+  ],
+  team: [
+    {
+      name: { type: String, trim: true },
+      role: { type: String, trim: true },
+      url: { type: String, trim: true },
+    },
+  ],
+  testimonials: [
+    {
+      quote: { type: String, trim: true, maxlength: 600 },
+      author: { type: String, trim: true },
+      role: { type: String, trim: true },
+      url: { type: String, trim: true },
+      avatarUrl: { type: String, trim: true },
+    },
+  ],
+  schemaVersion: { type: Number, default: 4 },
+  revision: { type: Number, default: 0 },
 
   // ── Timestamps ───────────────────────────────────────────────────────────
   createdAt: { type: Date, default: Date.now },
@@ -382,6 +504,7 @@ projectSchema.index({ createdAt: -1 });
 projectSchema.index({ views: -1 });
 projectSchema.index({ likes: -1 });
 projectSchema.index({ priority: -1 });
+projectSchema.index({ order: 1, priority: -1 });
 // Compound index for the most common list query: featured active projects by priority
 projectSchema.index({ isFeatured: 1, status: 1, priority: -1 });
 

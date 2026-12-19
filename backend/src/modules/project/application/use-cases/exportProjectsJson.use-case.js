@@ -1,12 +1,4 @@
-export const exportProjectsJsonUseCase = async ({ projectService }) => {
-  const projects = await projectService.listProjects({ lean: true });
-
-  return {
-    type: "projects",
-    exportedAt: new Date().toISOString(),
-    count: projects.length,
-    items: projects,
-  };
-};
+/** Legacy GET /projects/export/json — now the same envelope as the admin export. */
+export const exportProjectsJsonUseCase = ({ projectTransferService }) => projectTransferService.exportAll();
 
 export default exportProjectsJsonUseCase;

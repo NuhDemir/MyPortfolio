@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { v4FieldSchemas, v4LinkFields } from "./projectContent.schemas.js";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -31,6 +32,7 @@ const technologySchema = z.object({
   name:        z.string().min(1),
   category:    z.string().optional(),
   proficiency: z.string().optional(),
+  why:         z.string().max(160).optional(),
 });
 
 const projectContextSchema = z
@@ -59,6 +61,7 @@ const projectVisualsSchema = z
     wireframeUrl:           optionalUrl,
     beforeImageUrl:         optionalUrl,
     afterImageUrl:          optionalUrl,
+    coverFocus:             z.string().max(40).optional(),
   })
   .partial();
 
@@ -68,6 +71,7 @@ const projectLinksSchema = z
     github:        optionalUrl,
     figma:         optionalUrl,
     documentation: optionalUrl,
+    ...v4LinkFields,
   })
   .partial();
 
@@ -176,6 +180,7 @@ const v3BaseFields = {
         alt:     z.string().optional(),
         caption: z.string().optional(),
         type:    z.enum(["screenshot","diagram","wireframe","mockup","other"]).optional(),
+        device:  z.enum(["desktop","tablet","phone","none"]).optional(),
       }),
     ),
   ).optional(),
@@ -183,6 +188,7 @@ const v3BaseFields = {
   seo:        seoSchema,
   client:     clientSchema,
   metrics:    metricsSchema,
+  ...v4FieldSchemas,
 };
 
 // ── Legacy (v1/v2) backward-compat fields ──────────────────────────────────
@@ -219,6 +225,23 @@ const legacyCompatFields = {
 };
 
 // ── Exported schemas ──────────────────────────────────────────────────────
+
+/**
+ * One project inside a JSON import: canonical (v3 + v4) fields only — legacy
+ * shims and unknown keys are stripped, so an export round-trips cleanly.
+ */
+export const projectContentSchema = z.object(v3BaseFields);
+
+/** Validates one import item → { ok, data, issues[] } (paths are field names). */
+export const validateProjectContent = (input) => {
+  const result = projectContentSchema.safeParse(input);
+  if (result.success) return { ok: true, data: result.data, issues: [] };
+  return {
+    ok: false,
+    data: null,
+    issues: result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+  };
+};
 
 export const createProjectSchema = z
   .object({

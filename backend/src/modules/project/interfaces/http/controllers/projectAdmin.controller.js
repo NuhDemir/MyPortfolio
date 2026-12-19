@@ -1,0 +1,75 @@
+import asyncHandler from "express-async-handler";
+import {
+  exportProjectUseCase,
+  exportProjectsUseCase,
+  getProjectRevisionUseCase,
+  getProjectTemplateUseCase,
+  importProjectsUseCase,
+  listProjectRevisionsUseCase,
+  migrateProjectsUseCase,
+  restoreProjectRevisionUseCase,
+} from "../../../application/use-cases/projectTransfer.use-cases.js";
+import { ProjectError } from "../../../application/services/ProjectTransferService.js";
+
+/** Domain errors become JSON responses with their own status and details. */
+export const handle = (fn) =>
+  asyncHandler(async (req, res, next) => {
+    try {
+      await fn(req, res, next);
+    } catch (error) {
+      if (error instanceof ProjectError) {
+        res.status(error.status).json({ message: error.message, ...(error.details || {}) });
+        return;
+      }
+      throw error;
+    }
+  });
+
+const stamp = () => new Date().toISOString().slice(0, 10);
+const listParam = (v) => String(v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
+export const createProjectAdminController = (dependencies) => {
+  const actor = (req) => ({ ...dependencies, actorId: req.user?.id ?? req.user?._id?.toString?.() });
+  const attach = (req, res, name) => {
+    if (req.query.download !== "0") res.set("Content-Disposition", `attachment; filename="${name}"`);
+    res.set("Cache-Control", "no-store");
+  };
+
+  const exportAll = handle(async (req, res) => {
+    const data = await exportProjectsUseCase({ ids: listParam(req.query.ids) }, dependencies);
+    attach(req, res, `projeler-${stamp()}.json`);
+    res.json(data);
+  });
+
+  const exportOne = handle(async (req, res) => {
+    const data = await exportProjectUseCase({ idOrSlug: req.params.idOrSlug }, dependencies);
+    attach(req, res, `proje-${data.items[0]?.slug ?? "x"}-${stamp()}.json`);
+    res.json(data);
+  });
+
+  const template = handle(async (_req, res) => res.json(await getProjectTemplateUseCase({}, dependencies)));
+
+  const importJson = handle(async (req, res) => {
+    const result = await importProjectsUseCase(req.body, actor(req));
+    const wrote = !result.dryRun && (result.summary.create + result.summary.update) > 0;
+    res.status(wrote ? 201 : 200).json(result);
+  });
+
+  const listRevisions = handle(async (req, res) => {
+    res.json(await listProjectRevisionsUseCase({ projectId: req.query.projectId, slug: req.query.slug, limit: req.query.limit }, dependencies));
+  });
+
+  const getRevision = handle(async (req, res) => res.json(await getProjectRevisionUseCase({ id: req.params.id }, dependencies)));
+
+  const restoreRevision = handle(async (req, res) => {
+    res.json(await restoreProjectRevisionUseCase({ id: req.params.id, note: req.body?.note }, actor(req)));
+  });
+
+  const migrate = handle(async (req, res) => {
+    res.json(await migrateProjectsUseCase({ dryRun: req.body?.dryRun !== false }, actor(req)));
+  });
+
+  return { exportAll, exportOne, template, importJson, listRevisions, getRevision, restoreRevision, migrate };
+};
+
+export default createProjectAdminController;

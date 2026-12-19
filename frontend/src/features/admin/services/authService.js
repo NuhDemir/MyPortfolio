@@ -4,6 +4,7 @@ import {
   readStoredUser,
   writeStoredUser,
 } from "@core/auth/authStorage.js";
+import { adminPath } from "../../../core/routing/adminPaths.js";
 
 export const login = async (identity, password) => {
   try {
@@ -24,7 +25,7 @@ export const login = async (identity, password) => {
 
 export const logout = () => {
   clearStoredUser();
-  window.location.href = "/dmr217cms/login";
+  window.location.href = adminPath("login");
 };
 
 export const getCurrentUser = () => readStoredUser();

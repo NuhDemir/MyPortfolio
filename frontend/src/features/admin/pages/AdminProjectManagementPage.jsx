@@ -1,59 +1,34 @@
+import { useState } from "react";
+import { Braces, LayoutGrid } from "lucide-react";
 import { ErrorMessage } from "@shared";
-import JsonTemplateModal from "../components/common/JsonTemplateModal.jsx";
-import JsonUploadModal from "../components/common/JsonUploadModal.jsx";
 import ProjectForm from "../components/projectManagement/ProjectForm.jsx";
 import ProjectManagementActions from "../components/projectManagement/ProjectManagementActions.jsx";
 import ProjectsTable from "../components/projectManagement/ProjectsTable.jsx";
+import ProjectJsonPanel from "../components/projectManagement/ProjectJsonPanel.jsx";
 import { useAdminProjects } from "../hooks/useAdminProjects";
 import { useProjectEditor } from "../hooks/useProjectEditor";
-import { useProjectJsonImport } from "../hooks/useProjectJsonImport";
-import { exportProjectsJson } from "../services/projectService";
-import { downloadFromAxiosBlobResponse } from "../utils/download";
-import { showAdminToast } from "../utils/adminToast";
-import {
-  projectJsonTemplateDescription,
-  projectJsonUploadPlaceholder,
-  projectJsonUploadTitle,
-  projectV2JsonTemplate,
-  projectV2JsonTemplateInfoItems,
-} from "../utils/projectTemplates";
+import { useProjectTransfer } from "../hooks/useProjectTransfer";
 import "../styles/admin-shared.css";
+import "../styles/about-management.css";
 
+const TABS = [
+  { id: "list", label: "Projeler", Icon: LayoutGrid },
+  { id: "json", label: "JSON & Sürümler", Icon: Braces },
+];
+
+/**
+ * Projects admin: card grid + form for quick edits, and a JSON workspace for
+ * complete v4 presentations (bulk add / update, dry-run diff, revisions).
+ */
 const AdminProjectManagementPage = () => {
-  const {
-    projects,
-    loading,
-    error,
-    setError,
-    fetchProjects,
-    handleDelete,
-    setLoading,
-  } = useAdminProjects();
-
+  const { projects, loading, error, setError, fetchProjects, handleDelete, setLoading } = useAdminProjects();
   const editor = useProjectEditor({ fetchProjects, setError, setLoading });
-  const jsonImport = useProjectJsonImport({
-    fetchProjects,
-    setError,
-    setLoading,
-  });
+  const transfer = useProjectTransfer({ onApplied: fetchProjects });
+  const [tab, setTab] = useState("list");
 
-  const handleCopyTemplate = () => {
-    navigator.clipboard.writeText(
-      JSON.stringify(projectV2JsonTemplate, null, 2),
-    );
-    showAdminToast("Şablon panoya kopyalandı!", { type: "success" });
-  };
-
-  const handleExportJson = async () => {
-    setLoading(true);
-    try {
-      const response = await exportProjectsJson();
-      downloadFromAxiosBlobResponse(response, "projects-export.json");
-    } catch (err) {
-      setError(err?.message || "Projeler dışa aktarılırken bir hata oluştu.");
-    } finally {
-      setLoading(false);
-    }
+  const openJson = (project) => {
+    setTab("json");
+    if (project) transfer.loadOne(project.slug || project.id);
   };
 
   return (
@@ -61,63 +36,49 @@ const AdminProjectManagementPage = () => {
       <h1>Proje Yönetimi</h1>
       {error ? <ErrorMessage message={error} /> : null}
 
-      {!editor.isFormVisible ? (
-        <ProjectManagementActions
-          onNewProject={editor.startNew}
-          onOpenJson={jsonImport.openJsonModal}
-          onExportJson={handleExportJson}
-        />
-      ) : null}
+      <nav className="abt-tabs" role="tablist" aria-label="Proje yönetimi">
+        {TABS.map(({ id, label, Icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id}
+            className={`abt-tab-btn ${tab === id ? "abt-tab-btn--active" : ""}`} onClick={() => setTab(id)}>
+            <Icon size={15} /> {label}
+          </button>
+        ))}
+      </nav>
 
-      {editor.isFormVisible ? (
-        <ProjectForm
-          editingId={editor.editingId}
-          loading={loading}
-          formData={editor.formData}
-          coverPreview={editor.coverPreview}
-          coverMode={editor.coverMode}
-          coverUrl={editor.coverUrl}
-          coverFile={editor.coverFile}
-          onInputChange={editor.handleInputChange}
-          onCoverFileChange={editor.handleCoverFileChange}
-          onCoverUrlChange={editor.handleCoverUrlChange}
-          onCoverModeChange={editor.handleCoverModeChange}
-          onClearCover={editor.handleClearCover}
-          onSubmit={editor.handleSubmit}
-          onCancel={editor.resetForm}
-        />
-      ) : null}
+      {tab === "json" ? (
+        <ProjectJsonPanel projects={projects} transfer={transfer} />
+      ) : (
+        <>
+          {!editor.isFormVisible ? (
+            <ProjectManagementActions
+              onNewProject={editor.startNew}
+              onOpenJson={() => { setTab("json"); transfer.loadTemplate(); }}
+              onExportJson={transfer.exportFile}
+            />
+          ) : null}
 
-      <ProjectsTable
-        projects={projects}
-        loading={loading}
-        error={error}
-        onEdit={editor.startEdit}
-        onDelete={handleDelete}
-      />
+          {editor.isFormVisible ? (
+            <ProjectForm
+              editingId={editor.editingId}
+              loading={loading}
+              formData={editor.formData}
+              coverPreview={editor.coverPreview}
+              coverMode={editor.coverMode}
+              coverUrl={editor.coverUrl}
+              coverFile={editor.coverFile}
+              onInputChange={editor.handleInputChange}
+              onCoverFileChange={editor.handleCoverFileChange}
+              onCoverUrlChange={editor.handleCoverUrlChange}
+              onCoverModeChange={editor.handleCoverModeChange}
+              onClearCover={editor.handleClearCover}
+              onSubmit={editor.handleSubmit}
+              onCancel={editor.resetForm}
+            />
+          ) : null}
 
-      <JsonUploadModal
-        isOpen={jsonImport.isJsonModalOpen}
-        loading={loading}
-        title={projectJsonUploadTitle}
-        jsonInput={jsonImport.jsonInput}
-        onChangeJsonInput={jsonImport.setJsonInput}
-        onClose={jsonImport.closeJsonModal}
-        onFilePick={jsonImport.handleJsonFilePick}
-        onSubmit={jsonImport.handleJsonSubmit}
-        onOpenTemplate={() => jsonImport.setIsTemplateModalOpen(true)}
-        placeholder={projectJsonUploadPlaceholder}
-        filePickLabel="Dosya Seç"
-      />
-
-      <JsonTemplateModal
-        isOpen={jsonImport.isTemplateModalOpen}
-        onClose={() => jsonImport.setIsTemplateModalOpen(false)}
-        template={projectV2JsonTemplate}
-        onCopy={handleCopyTemplate}
-        description={projectJsonTemplateDescription}
-        infoItems={projectV2JsonTemplateInfoItems}
-      />
+          <ProjectsTable projects={projects} loading={loading} error={error} onEdit={editor.startEdit} onDelete={handleDelete} onJson={openJson} />
+        </>
+      )}
     </div>
   );
 };

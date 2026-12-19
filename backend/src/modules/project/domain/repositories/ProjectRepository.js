@@ -26,6 +26,27 @@ export class ProjectRepository {
   async incrementViews(_id) {
     throw new Error("ProjectRepository#incrementViews must be implemented");
   }
+
+  async adjustLikes(_id, _delta) {
+    throw new Error("ProjectRepository#adjustLikes must be implemented");
+  }
+
+  /* ── revision history (JSON import / restore) ─────────────────────────── */
+  async createRevision(_revision) {
+    throw new Error("ProjectRepository#createRevision must be implemented");
+  }
+
+  async listRevisions(_filter = {}, _options = {}) {
+    throw new Error("ProjectRepository#listRevisions must be implemented");
+  }
+
+  async findRevision(_id) {
+    throw new Error("ProjectRepository#findRevision must be implemented");
+  }
+
+  async pruneRevisions(_projectId, _keep) {
+    throw new Error("ProjectRepository#pruneRevisions must be implemented");
+  }
 }
 
 export default ProjectRepository;
