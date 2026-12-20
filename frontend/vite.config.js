@@ -116,6 +116,14 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Rollup's virtual CJS interop helpers must live in react-vendor.
+          // If they land in another vendor chunk (e.g. charts-vendor),
+          // react-vendor imports that chunk back, creating a circular chunk
+          // dependency: charts-vendor then executes before react-vendor has
+          // initialized and React's CJS exports are still undefined, crashing
+          // with "Cannot set properties of undefined (setting 'Children')".
+          if (id.includes("commonjsHelpers")) return "react-vendor";
+          if (id.includes("/scheduler/")) return "react-vendor";
           if (!id.includes("node_modules")) return undefined;
           if (id.includes("/react-dom/") || id.includes("/react-router") || /\/node_modules\/react\//.test(id)) {
             return "react-vendor";
