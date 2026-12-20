@@ -2,17 +2,19 @@ import crypto from "node:crypto";
 import { AuthSessionModel } from "./mongoose/AuthSessionModel.js";
 
 /**
- * Oturum deposu: login → oluştur, logout/revoke → sil, protect → varlık kontrolü.
+ * Oturum deposu: login → oluştur, logout/revoke → sil, protect → varlık kontrolü,
+ * refresh → rotation + replay tespiti (refreshHash zinciri).
  */
 export class AuthSessionRepository {
-  async create({ userId, ip, userAgent, expiresAt }) {
-    const jti = crypto.randomUUID();
+  async create({ userId, jti = null, ip, userAgent, expiresAt, refreshHash = null }) {
+    const sessionId = jti ?? crypto.randomUUID();
     const session = await AuthSessionModel.create({
       userId,
-      jti,
+      jti: sessionId,
       ip,
       userAgent,
       expiresAt,
+      refreshHash,
     });
     return { id: session.id ?? String(session._id), jti: session.jti };
   }
@@ -21,6 +23,48 @@ export class AuthSessionRepository {
     if (!jti) return false;
     const doc = await AuthSessionModel.findOne({ jti }).select({ _id: 1 }).lean();
     return Boolean(doc);
+  }
+
+  /** Rotation doğrulaması için tam oturum kaydı (hash'ler dahil). */
+  async findByJti(jti) {
+    if (!jti) return null;
+    const doc = await AuthSessionModel.findOne({ jti })
+      .select({
+        jti: 1,
+        userId: 1,
+        refreshHash: 1,
+        prevRefreshHash: 1,
+        rotatedAt: 1,
+      })
+      .lean();
+
+    if (!doc) return null;
+
+    return {
+      jti: doc.jti,
+      userId: String(doc.userId),
+      refreshHash: doc.refreshHash ?? null,
+      prevRefreshHash: doc.prevRefreshHash ?? null,
+      rotatedAt: doc.rotatedAt ?? null,
+    };
+  }
+
+  /**
+   * Refresh token rotation: yeni token'ın özetini aktif yap, öncekini prev'e taşı.
+   * Çağrı sırası: findByJti ile okunan hash'ler kullanılmalı (atomik olmayan ama
+   * tek-admin trafiğinde yarış penceresi önemsiz; grace penceresi de koruyor).
+   */
+  async rotateRefresh(jti, newRefreshHash, previousRefreshHash) {
+    await AuthSessionModel.updateOne(
+      { jti },
+      {
+        $set: {
+          refreshHash: newRefreshHash,
+          prevRefreshHash: previousRefreshHash ?? null,
+          rotatedAt: new Date(),
+        },
+      }
+    );
   }
 
   async touch(jti) {

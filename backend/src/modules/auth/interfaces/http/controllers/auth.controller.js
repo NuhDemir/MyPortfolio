@@ -24,7 +24,7 @@ export const createAuthController = (dependencies) => {
       dependencies
     );
 
-    // 2FA açıksa oturum henüz kurulmaz; pre-token gövdede döner (5 dk ömürlü)
+    // 2FA/passkey açıksa oturum henüz kurulmaz; pre-token gövdede döner (5 dk ömürlü)
     if (result.twoFactorRequired) {
       return res.status(200).json(result);
     }
@@ -55,6 +55,29 @@ export const createAuthController = (dependencies) => {
     res.json({ user: result.user });
   });
 
+  const loginWebAuthn = asyncHandler(async (req, res) => {
+    const { preToken, credential } = req.body;
+
+    if (!preToken || !credential?.id || !credential?.response?.authenticatorData) {
+      res.status(400);
+      throw new Error("Passkey doğrulama verisi eksik.");
+    }
+
+    const result = await dependencies.authService.webauthnLoginVerify({
+      preToken,
+      credential,
+      ip: req.ip,
+      userAgent: req.get("user-agent"),
+    });
+
+    setAuthCookies(res, {
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    });
+    logger.info("Admin logged in (passkey)", { id: result.user._id });
+    res.json({ user: result.user });
+  });
+
   const refresh = asyncHandler(async (req, res) => {
     const refreshToken = req.cookies?.[REFRESH_COOKIE];
     if (!refreshToken) {
@@ -67,7 +90,11 @@ export const createAuthController = (dependencies) => {
         refreshToken,
         ip: req.ip,
       });
-      setAuthCookies(res, { accessToken: result.accessToken });
+      // Rotation: yeni refresh token da çereze yazılır (eski geçersizleşir)
+      setAuthCookies(res, {
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      });
       res.json({ user: result.user });
     } catch (error) {
       clearAuthCookies(res);
@@ -141,6 +168,37 @@ export const createAuthController = (dependencies) => {
     res.json({ success: true });
   });
 
+  // ── WebAuthn (passkey) ────────────────────────────────────────────────────
+
+  const webauthnRegisterOptions = asyncHandler(async (req, res) => {
+    const options = await dependencies.authService.webauthnRegisterOptions(req.user.id);
+    res.json(options);
+  });
+
+  const webauthnRegisterVerify = asyncHandler(async (req, res) => {
+    const result = await dependencies.authService.webauthnRegisterVerify(
+      req.user.id,
+      req.body?.credential
+    );
+    dependencies.flushUserCache?.(req.user.id);
+    logger.info("Passkey registered", { id: req.user.id });
+    res.json(result);
+  });
+
+  const webauthnList = asyncHandler(async (req, res) => {
+    const credentials = await dependencies.authService.webauthnListCredentials(req.user.id);
+    res.json({ credentials });
+  });
+
+  const webauthnRemove = asyncHandler(async (req, res) => {
+    const result = await dependencies.authService.webauthnRemoveCredential(
+      req.user.id,
+      req.params.credentialId
+    );
+    logger.info("Passkey removed", { id: req.user.id });
+    res.json(result);
+  });
+
   const register = asyncHandler(async (req, res) => {
     const { username, email, password } = req.body;
     const result = await registerAdminUseCase(
@@ -165,6 +223,7 @@ export const createAuthController = (dependencies) => {
   return {
     login,
     loginTwoFactor,
+    loginWebAuthn,
     refresh,
     logout,
     logoutAll,
@@ -174,6 +233,10 @@ export const createAuthController = (dependencies) => {
     setupTwoFactor,
     enableTwoFactor,
     disableTwoFactor,
+    webauthnRegisterOptions,
+    webauthnRegisterVerify,
+    webauthnList,
+    webauthnRemove,
     register,
   };
 };

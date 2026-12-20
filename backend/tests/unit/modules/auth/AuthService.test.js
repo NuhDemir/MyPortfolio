@@ -68,6 +68,7 @@ describe("AuthService", () => {
           email: "admin@example.com",
           role: "admin",
           twoFactorEnabled: false,
+          passkeyCount: 0,
         },
         accessToken: "access-token",
         refreshToken: "refresh-token",

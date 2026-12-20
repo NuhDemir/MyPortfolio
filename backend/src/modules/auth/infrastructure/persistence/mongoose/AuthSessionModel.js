@@ -22,6 +22,11 @@ const authSessionSchema = new mongoose.Schema(
     },
     ip: { type: String, trim: true },
     userAgent: { type: String, trim: true },
+    // Refresh token rotation: aktif ve önceki token'ın SHA-256 özeti.
+    // Sunulan token hiçbirine (grace penceresi dışında) uymuyorsa → replay.
+    refreshHash: { type: String, default: null },
+    prevRefreshHash: { type: String, default: null },
+    rotatedAt: { type: Date, default: null },
     createdAt: { type: Date, default: Date.now },
     lastSeenAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, required: true },

@@ -189,6 +189,12 @@ const AdminSecurityPage = () => {
 
         {setupData && (
           <div className="sec-card__body">
+            {setupData.qrSvg && (
+              <div className="sec-qr">
+                <img src={setupData.qrSvg} alt="2FA QR kodu — authenticator ile tarayın" width="200" height="200" />
+                <p className="sec-qr__hint">QR'ı authenticator uygulamanızla tarayın</p>
+              </div>
+            )}
             <ol className="sec-steps">
               <li>Telefonunuzdaki authenticator uygulamasında "Hesap ekle" → "Kurulum anahtarını gir" seçin.</li>
               <li>

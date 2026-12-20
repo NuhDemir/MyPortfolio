@@ -7,11 +7,25 @@ import {
   buildOtpauthUrl,
 } from "../../infrastructure/security/TotpService.js";
 import SecretBox from "../../infrastructure/security/SecretBox.js";
+import { qrSvgDataUrl } from "../../infrastructure/security/QrCode.js";
+import {
+  getWebAuthnConfig,
+  generateWebAuthnChallenge,
+  verifyRegistration,
+  verifyAssertion,
+  buildRegistrationOptions,
+} from "../../infrastructure/security/WebAuthnService.js";
 
 const SESSION_TTL_MS = () => {
   const days = Number(process.env.JWT_REFRESH_EXPIRES_IN_DAYS ?? 30);
   return (Number.isFinite(days) ? days : 30) * 24 * 60 * 60 * 1000;
 };
+
+// Rotasyondan sonra eski refresh token'a tanınan çok-sekme yarış toleransı
+const REFRESH_GRACE_MS = 60 * 1000;
+
+const sha256Hex = (value) =>
+  crypto.createHash("sha256").update(String(value)).digest("hex");
 
 export class AuthService {
   constructor({
@@ -46,11 +60,18 @@ export class AuthService {
       throw new Error("Kullanıcı adı veya şifre yanlış.");
     }
 
-    // 2FA açıksa ilk adımı tamamla: oturum yok, 5 dakikalık pre-token ver
-    if (user.twoFactor?.enabled) {
+    // 2FA (TOTP) VEYA passkey varsa ilk adımı tamamla: oturum yok, pre-token ver.
+    // Passkey login için challenge pre-token'a gömülür (tek kullanımlık).
+    const hasPasskeys = (user.webAuthnCredentials?.length ?? 0) > 0;
+    if (user.twoFactor?.enabled || hasPasskeys) {
+      const webauthn = hasPasskeys ? generateWebAuthnChallenge() : undefined;
       return {
         twoFactorRequired: true,
-        preToken: this.tokenService.signPre2faToken({ id: user.id }),
+        preToken: this.tokenService.signPre2faToken({ id: user.id, challenge: webauthn }),
+        passkeyAvailable: hasPasskeys,
+        ...(webauthn && {
+          webauthn: { challenge: webauthn, rpId: getWebAuthnConfig().rpId },
+        }),
       };
     }
 
@@ -88,23 +109,34 @@ export class AuthService {
   /** Oturum oluştur + access/refresh token çifti üret. */
   async completeLogin(user, { ip, userAgent } = {}) {
     let sessionId = null;
+    let refreshToken = null;
 
     if (this.sessionRepository) {
-      const session = await this.sessionRepository.create({
+      // jti önce üretilir: her iki token da aynı oturum kimliğine bağlanır
+      sessionId = crypto.randomUUID();
+      refreshToken = this.tokenService.signRefreshToken({
+        id: user.id,
+        tokenVersion: user.tokenVersion ?? 0,
+        sessionId,
+      });
+
+      await this.sessionRepository.create({
         userId: user.id,
+        jti: sessionId,
         ip,
         userAgent,
         expiresAt: new Date(Date.now() + SESSION_TTL_MS()),
+        refreshHash: sha256Hex(refreshToken),
       });
-      sessionId = session.jti;
+    } else {
+      refreshToken = this.tokenService.signRefreshToken({
+        id: user.id,
+        tokenVersion: user.tokenVersion ?? 0,
+        sessionId: null,
+      });
     }
 
     const accessToken = this.tokenService.signAccessToken({
-      id: user.id,
-      tokenVersion: user.tokenVersion ?? 0,
-      sessionId,
-    });
-    const refreshToken = this.tokenService.signRefreshToken({
       id: user.id,
       tokenVersion: user.tokenVersion ?? 0,
       sessionId,
@@ -126,7 +158,13 @@ export class AuthService {
     };
   }
 
-  /** Refresh token → yeni access token (oturum hâlâ açıksa). */
+  /**
+   * Refresh token → yeni access token + ROTATION (yeni refresh token).
+   *
+   * Replay tespiti: sunulan token'ın özeti oturumun aktif hash'iyle eşleşmeli;
+   * önceki hash ancak 60 sn grace penceresi içinde kabul edilir (çok sekme yarışı).
+   * İkisine de uymayan token → çalıntı/tekrar oynatma şüphesi → oturum KAPATILIR.
+   */
   async refresh({ refreshToken, ip }) {
     const decoded = this.tokenService.verifyRefresh(refreshToken);
     if (decoded.typ !== "refresh") {
@@ -141,15 +179,46 @@ export class AuthService {
       throw new Error("Oturum geçersiz kılınmış. Lütfen tekrar giriş yapın.");
     }
 
+    let newRefreshToken = refreshToken;
+
     if (this.sessionRepository) {
-      const alive = await this.sessionRepository.exists(decoded.jti);
-      if (!alive) {
+      const session = await this.sessionRepository.findByJti(decoded.jti);
+
+      if (!session) {
         throw new Error("Oturum kapatılmış. Lütfen tekrar giriş yapın.");
       }
-      this.sessionRepository.touch(decoded.jti).catch(() => {});
-      if (ip) {
-        // lastSeenAt touch yukarıda; ip bilgisi login anından kalır
+
+      const presentedHash = sha256Hex(refreshToken);
+
+      if (session.refreshHash) {
+        const matchesCurrent = presentedHash === session.refreshHash;
+        const withinGrace =
+          presentedHash === session.prevRefreshHash &&
+          session.rotatedAt !== null &&
+          Date.now() - new Date(session.rotatedAt).getTime() < REFRESH_GRACE_MS;
+
+        if (!matchesCurrent && !withinGrace) {
+          // Replay: token'ın bir kopyası başka bir yerde dolaşıyor — güvenlik kapatma
+          await this.sessionRepository.delete(decoded.jti);
+          throw new Error(
+            "Refresh token tekrar oynatıldı. Güvenlik nedeniyle oturum kapatıldı; lütfen tekrar giriş yapın."
+          );
+        }
       }
+      // refreshHash yoksa: rotation öncesi (eski) oturum — ilk rotasyonda hash kaydı başlar
+
+      // Rotation: yeni refresh token + hash zincirini ilerlet
+      newRefreshToken = this.tokenService.signRefreshToken({
+        id: user.id,
+        tokenVersion: user.tokenVersion ?? 0,
+        sessionId: decoded.jti,
+      });
+      await this.sessionRepository.rotateRefresh(
+        decoded.jti,
+        sha256Hex(newRefreshToken),
+        session.refreshHash
+      );
+      this.sessionRepository.touch(decoded.jti).catch(() => {});
     }
 
     const accessToken = this.tokenService.signAccessToken({
@@ -158,7 +227,7 @@ export class AuthService {
       sessionId: decoded.jti,
     });
 
-    return { user: this.formatUser(user), accessToken };
+    return { user: this.formatUser(user), accessToken, refreshToken: newRefreshToken };
   }
 
   /** Tek oturumu kapat (token'ın sid'si ile). */
@@ -210,9 +279,21 @@ export class AuthService {
       pendingSecret: this.encryptSecret(secret),
     });
 
+    const otpauthUrl = buildOtpauthUrl({ username: user.username, secret });
+
+    // QR (bağımlılıksız üretici, ≤122 bayt kapasite). Aşılırsa null döner —
+    // manuel secret girişi daima yedek olarak gösterilir.
+    let qrSvg = null;
+    try {
+      qrSvg = qrSvgDataUrl(otpauthUrl);
+    } catch {
+      qrSvg = null;
+    }
+
     return {
-      secret, // Manuel kayıt için (QR yerine authenticator'a elle girilir)
-      otpauthUrl: buildOtpauthUrl({ username: user.username, secret }),
+      secret, // Manuel kayıt yedeği (QR taranamıyorsa authenticator'a elle girilir)
+      otpauthUrl,
+      qrSvg,
     };
   }
 
@@ -267,6 +348,108 @@ export class AuthService {
     return { success: true };
   }
 
+  // ── WebAuthn (passkey) yaşam döngüsü ──────────────────────────────────────
+
+  /** Kayıt seçenekleri üret + challenge'ı kullanıcı dokümanına yaz. */
+  async webauthnRegisterOptions(userId) {
+    const user = await this.userRepository.findById(userId);
+    if (!user) throw new Error("Kullanıcı bulunamadı.");
+
+    const { rpId } = getWebAuthnConfig();
+    const challenge = generateWebAuthnChallenge();
+    await this.userRepository.updateWebAuthn(userId, { challenge });
+
+    return buildRegistrationOptions({
+      userId,
+      username: user.username,
+      email: user.email,
+      challenge,
+      rpId,
+      existingCredentials: user.webAuthnCredentials ?? [],
+    });
+  }
+
+  /** Kayıt doğrula → credential'ı sakla, challenge'ı tüket. */
+  async webauthnRegisterVerify(userId, credential) {
+    const user = await this.userRepository.findById(userId);
+    if (!user) throw new Error("Kullanıcı bulunamadı.");
+    if (!user.webauthnChallenge) {
+      throw new Error("Passkey kaydı başlatılmamış. Önce kurulumu açın.");
+    }
+
+    const stored = verifyRegistration({
+      credential,
+      expectedChallenge: user.webauthnChallenge,
+      ...getWebAuthnConfig(),
+    });
+
+    const credentials = [...(user.webAuthnCredentials ?? []), stored];
+    await this.userRepository.updateWebAuthn(userId, {
+      credentials,
+      challenge: null,
+    });
+
+    return { success: true, credentialId: stored.credentialId };
+  }
+
+  async webauthnListCredentials(userId) {
+    const user = await this.userRepository.findById(userId);
+    if (!user) throw new Error("Kullanıcı bulunamadı.");
+    return (user.webAuthnCredentials ?? []).map((item) => ({
+      credentialId: item.credentialId,
+      transports: item.transports ?? [],
+      createdAt: item.createdAt,
+    }));
+  }
+
+  async webauthnRemoveCredential(userId, credentialId) {
+    const user = await this.userRepository.findById(userId);
+    if (!user) throw new Error("Kullanıcı bulunamadı.");
+
+    const remaining = (user.webAuthnCredentials ?? []).filter(
+      (item) => item.credentialId !== credentialId
+    );
+    if (remaining.length === (user.webAuthnCredentials ?? []).length) {
+      throw new Error("Passkey bulunamadı.");
+    }
+
+    await this.userRepository.updateWebAuthn(userId, { credentials: remaining });
+    return { success: true };
+  }
+
+  /** Passkey ile login'in ikinci adımı: pre-token'taki challenge + assertion. */
+  async webauthnLoginVerify({ preToken, credential, ip, userAgent }) {
+    const decoded = this.tokenService.verify(preToken);
+    if (decoded.typ !== "pre2fa") {
+      throw new Error("Geçersiz doğrulama token'ı.");
+    }
+    if (!decoded.wa) {
+      throw new Error("Bu oturum passkey için başlatılmamış.");
+    }
+
+    const user = await this.userRepository.findById(decoded.id);
+    if (!user || user.isActive === false) {
+      throw new Error("Kullanıcı bulunamadı.");
+    }
+
+    const result = verifyAssertion({
+      credential,
+      expectedChallenge: decoded.wa,
+      storedCredentials: user.webAuthnCredentials ?? [],
+      ...getWebAuthnConfig(),
+    });
+
+    // Sayacı güncelle (klon tespiti için ilerlemeli)
+    const credentials = (user.webAuthnCredentials ?? []).map((item) =>
+      item.credentialId === result.credentialId
+        ? { ...item, counter: result.counter }
+        : item
+    );
+    await this.userRepository.updateWebAuthn(user.id, { credentials });
+
+    return this.completeLogin(user, { ip, userAgent });
+  }
+
   // ── Yardımcılar ──────────────────────────────────────────────────────────
 
   async consumeRecoveryCode(user, code) {
@@ -305,6 +488,7 @@ export class AuthService {
       email: user.email,
       role: user.role,
       twoFactorEnabled: Boolean(user.twoFactor?.enabled),
+      passkeyCount: user.webAuthnCredentials?.length ?? 0,
     };
   }
 

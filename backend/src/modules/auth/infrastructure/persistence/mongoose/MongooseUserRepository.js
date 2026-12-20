@@ -54,6 +54,20 @@ export class MongooseUserRepository extends UserRepository {
     return document ? User.fromPersistence(document) : null;
   }
 
+  /** WebAuthn passkey listesini / challenge'ı güncelle. */
+  async updateWebAuthn(id, { credentials, challenge }) {
+    const patch = {};
+    if (credentials !== undefined) patch.webAuthnCredentials = credentials;
+    if (challenge !== undefined) patch.webauthnChallenge = challenge;
+
+    const document = await UserModel.findByIdAndUpdate(
+      id,
+      { $set: patch },
+      { new: true }
+    );
+    return document ? User.fromPersistence(document) : null;
+  }
+
   async updateLastLogin(id) {
     await UserModel.updateOne({ _id: id }, { $set: { lastLogin: new Date() } });
   }

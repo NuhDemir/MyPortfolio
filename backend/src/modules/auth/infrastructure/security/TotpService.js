@@ -110,12 +110,14 @@ export const verifyTotp = (secret, token, { window = 1, step = 30, digits = 6 } 
 };
 
 /**
- * Authenticator'lara girilebilen otpauth:// URI (QR alternatifi — manuel kayıt).
+ * Authenticator'lara girilebilen otpauth:// URI.
+ * algorithm/digits/period bilinçli atlanır — authenticator'lar SHA1/6/30
+ * varsayılanına uyar ve URL kısalarak QR kapasitesi korunur.
  */
 export const buildOtpauthUrl = ({ username, secret, issuer = "MyPortfolio" }) =>
   `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(
     username
-  )}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+  )}?secret=${secret}&issuer=${encodeURIComponent(issuer)}`;
 
 export default {
   base32Decode,

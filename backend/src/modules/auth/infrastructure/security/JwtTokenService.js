@@ -43,8 +43,14 @@ export class JwtTokenService {
     );
   }
 
-  signPre2faToken({ id }) {
-    return jwt.sign({ id, typ: "pre2fa" }, this.secret, { expiresIn: "5m" });
+  /**
+   * 2FA adımını bekleyen login token'ı (5 dk). Passkey login için challenge
+   * (wa claim) gömülür — ikinci adımda tek kullanımlık doğrulanır.
+   */
+  signPre2faToken({ id, challenge = undefined }) {
+    const payload = { id, typ: "pre2fa" };
+    if (challenge) payload.wa = challenge;
+    return jwt.sign(payload, this.secret, { expiresIn: "5m" });
   }
 
   /** Backward compat: genel amaçlı imza (seed scriptleri vb.) */

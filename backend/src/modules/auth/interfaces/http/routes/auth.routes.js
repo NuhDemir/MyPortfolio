@@ -56,6 +56,7 @@ export const createAuthRouter = (dependencies) => {
   // ── Public ────────────────────────────────────────────────────────────────
   router.post("/login", loginLimiter, validateRequest(loginSchema), controller.login);
   router.post("/login/2fa", twoFactorLimiter, validateRequest(twoFactorSchema), controller.loginTwoFactor);
+  router.post("/login/webauthn", twoFactorLimiter, controller.loginWebAuthn);
   router.post("/refresh", refreshLimiter, controller.refresh);
   router.post(
     "/register",
@@ -75,6 +76,12 @@ export const createAuthRouter = (dependencies) => {
   router.post("/2fa/setup", protect, controller.setupTwoFactor);
   router.post("/2fa/enable", twoFactorLimiter, protect, controller.enableTwoFactor);
   router.post("/2fa/disable", twoFactorLimiter, protect, controller.disableTwoFactor);
+
+  // ── WebAuthn passkey (🔒) ─────────────────────────────────────────────────
+  router.post("/webauthn/register/options", protect, controller.webauthnRegisterOptions);
+  router.post("/webauthn/register/verify", protect, controller.webauthnRegisterVerify);
+  router.get("/webauthn/credentials", protect, controller.webauthnList);
+  router.delete("/webauthn/credentials/:credentialId", protect, controller.webauthnRemove);
 
   return router;
 };

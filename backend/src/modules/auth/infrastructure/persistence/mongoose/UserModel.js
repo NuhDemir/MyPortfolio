@@ -138,6 +138,25 @@ const userSchema = new mongoose.Schema({
       default: [],
     },
   },
+  // WebAuthn passkey'leri: credentialId (base64url) + JWK + sayaç
+  webAuthnCredentials: {
+    type: [
+      {
+        _id: false,
+        credentialId: { type: String, required: true },
+        publicKeyJwk: { type: String, required: true },
+        counter: { type: Number, default: 0 },
+        transports: { type: [String], default: [] },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    default: [],
+  },
+  // Kayıt challenge'ı (options → verify arasında; verify'da tüketilir)
+  webauthnChallenge: {
+    type: String,
+    default: null,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

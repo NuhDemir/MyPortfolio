@@ -131,6 +131,24 @@
 }
 
 /* ── 2FA kurulum ────────────────────────────────────────────────────────── */
+.sec-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.sec-qr img {
+  border-radius: 12px;
+  border: 1px solid var(--adm-line);
+  background: #fff;
+  padding: 6px;
+}
+.sec-qr__hint {
+  margin: 0;
+  font: 400 11.5px/1.3 var(--adm-sans, sans-serif);
+  color: var(--adm-ink-2);
+}
+
 .sec-steps {
   margin: 0;
   padding-left: 18px;

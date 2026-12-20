@@ -378,6 +378,36 @@ const scanProjectItem = (item, itemIndex) => {
           });
         }
       });
+      // v4 chapter media object: { type, url, poster, alt }
+      if (ch?.media && typeof ch.media === "object") {
+        const isVideo = ch.media.type === "video";
+        if (!isVideo) {
+          slots.push({
+            id: `item-${itemIndex}-ch-${idx}-media-url`,
+            itemIndex,
+            kind: "path",
+            path: ["story", "chapters", idx, "media", "url"],
+            group: "Hikaye Bölümü",
+            label: `Bölüm #${idx + 1} Görseli`,
+            hint: ch?.media?.alt || ch?.title || `story.chapters[${idx}].media.url`,
+            url: ch.media.url || "",
+            status: classifyMediaUrl(ch.media.url),
+          });
+        }
+        if (isVideo || Object.prototype.hasOwnProperty.call(ch.media, "poster")) {
+          slots.push({
+            id: `item-${itemIndex}-ch-${idx}-media-poster`,
+            itemIndex,
+            kind: "path",
+            path: ["story", "chapters", idx, "media", "poster"],
+            group: "Hikaye Bölümü",
+            label: `Bölüm #${idx + 1} Video Kapağı`,
+            hint: ch?.title || `story.chapters[${idx}].media.poster`,
+            url: ch.media.poster || "",
+            status: classifyMediaUrl(ch.media.poster),
+          });
+        }
+      }
       if (typeof ch?.body === "string") {
         slots.push(...scanMarkdownContentSlots(ch.body, itemIndex, ["story", "chapters", idx, "body"]));
       }
@@ -386,7 +416,7 @@ const scanProjectItem = (item, itemIndex) => {
 
   if (Array.isArray(item?.features)) {
     item.features.forEach((f, idx) => {
-      ["image", "imageUrl", "screenshot"].forEach((k) => {
+      ["image", "imageUrl", "screenshot", "mediaUrl"].forEach((k) => {
         if (Object.prototype.hasOwnProperty.call(f || {}, k)) {
           slots.push({
             id: `item-${itemIndex}-feat-${idx}-${k}`,

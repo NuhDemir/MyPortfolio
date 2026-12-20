@@ -12,6 +12,8 @@ export class User {
     lockUntil,
     tokenVersion = 0,
     twoFactor = { enabled: false, secret: null, pendingSecret: null, recoveryCodes: [] },
+    webAuthnCredentials = [],
+    webauthnChallenge = null,
   }) {
     this.id = id;
     this.username = username;
@@ -25,6 +27,8 @@ export class User {
     this.lockUntil = lockUntil;
     this.tokenVersion = tokenVersion;
     this.twoFactor = twoFactor;
+    this.webAuthnCredentials = webAuthnCredentials;
+    this.webauthnChallenge = webauthnChallenge;
   }
 
   static fromPersistence(model) {
@@ -41,6 +45,8 @@ export class User {
       lockUntil: model.lockUntil,
       tokenVersion: model.tokenVersion ?? 0,
       twoFactor: model.twoFactor ?? { enabled: false, secret: null, pendingSecret: null, recoveryCodes: [] },
+      webAuthnCredentials: model.webAuthnCredentials ?? [],
+      webauthnChallenge: model.webauthnChallenge ?? null,
     });
   }
 }

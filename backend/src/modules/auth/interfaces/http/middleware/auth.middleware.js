@@ -1,5 +1,6 @@
 import asyncHandler from "express-async-handler";
 import NodeCache from "node-cache";
+import geoip from "geoip-lite";
 import { ACCESS_COOKIE } from "../authCookies.js";
 
 export const createAuthMiddleware = ({ tokenService, userRepository, sessionRepository = null }) => {
@@ -12,8 +13,32 @@ export const createAuthMiddleware = ({ tokenService, userRepository, sessionRepo
     .map((entry) => entry.trim())
     .filter(Boolean);
 
-  const isIpAllowed = (req) =>
-    adminIpAllowlist.length === 0 || adminIpAllowlist.includes(req.ip);
+  // Opsiyonel admin ülke allowlist (env ile açılır): "TR" veya "TR,DE,NL" gibi.
+  // geoip-lite zaten analytics modülünde kullanımda — ek bağımlılık yok.
+  // Bakım notu: geoip veritabanı güncelse 1-2 ay eski olabilir; tam doğruluk için
+  // Cloudflare Access gibi kenar katman tercih edilebilir.
+  const adminGeoAllowlist = (process.env.ADMIN_GEO_ALLOWLIST || "")
+    .split(",")
+    .map((code) => code.trim().toUpperCase())
+    .filter(Boolean);
+
+  const isIpAllowed = (req) => {
+    if (adminIpAllowlist.length !== 0 && !adminIpAllowlist.includes(req.ip)) {
+      return false;
+    }
+
+    if (adminGeoAllowlist.length !== 0) {
+      // Ülke çözülemeyen IP (özel ağ, dev localhost, IPv6 eksik kayıt) → kapalı değil,
+      // kapalı-güvenlik riski almamak için reddetmeyip geçiyoruz; kısıtlama
+      // "bilinen yabancı ülke" trafiğini kesmeye yönelik.
+      const lookup = req.ip ? geoip.lookup(req.ip) : null;
+      if (lookup?.country && !adminGeoAllowlist.includes(lookup.country)) {
+        return false;
+      }
+    }
+
+    return true;
+  };
 
   const resolveUser = async (userId) => {
     const key = String(userId || "");
