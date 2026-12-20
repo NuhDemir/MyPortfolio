@@ -1,13 +1,13 @@
 {
-  "builtAt": "2026-12-20T13:02:31.167Z",
+  "builtAt": "2026-12-20T13:12:35.195Z",
   "chunkCount": 215,
-  "totalRawKb": 13313,
-  "totalGzipKb": 3885.6,
-  "entryRawKb": 1806.9,
-  "entryGzipKb": 545,
+  "totalRawKb": 13752.3,
+  "totalGzipKb": 4061.3,
+  "entryRawKb": 1992.6,
+  "entryGzipKb": 617.9,
   "topChunks": [
     {
-      "file": "assets/render-O7CIS3YK-COYsqB28.js",
+      "file": "assets/render-O7CIS3YK-BaMMIB1J.js",
       "name": "render-O7CIS3YK",
       "type": "js",
       "isEntry": false,
@@ -15,23 +15,23 @@
       "gzipKb": 604.8
     },
     {
-      "file": "assets/index-BstpunGg.js",
+      "file": "assets/index-4hXxBnuR.js",
       "name": "index",
       "type": "js",
       "isEntry": true,
-      "rawKb": 1063.8,
-      "gzipKb": 370.1
+      "rawKb": 1134.3,
+      "gzipKb": 397
     },
     {
-      "file": "assets/three-vendor-DO2sLnXH.js",
+      "file": "assets/three-vendor-CFX1MdjO.js",
       "name": "three-vendor",
       "type": "js",
       "isEntry": false,
-      "rawKb": 898.3,
-      "gzipKb": 246.5
+      "rawKb": 897.3,
+      "gzipKb": 246
     },
     {
-      "file": "assets/cynefin-OW5HDTMX-GVF3BKWE-CuEE5sxk.js",
+      "file": "assets/cynefin-OW5HDTMX-GVF3BKWE-DqrIIXbl.js",
       "name": "cynefin-OW5HDTMX-GVF3BKWE",
       "type": "js",
       "isEntry": false,
@@ -39,7 +39,7 @@
       "gzipKb": 157.4
     },
     {
-      "file": "assets/cynefin-OW5HDTMX-BeJzrUk3.js",
+      "file": "assets/cynefin-OW5HDTMX-D_TVdlk8.js",
       "name": "cynefin-OW5HDTMX",
       "type": "js",
       "isEntry": false,
@@ -47,7 +47,7 @@
       "gzipKb": 151.5
     },
     {
-      "file": "assets/charts-vendor-zpDJHw1N.js",
+      "file": "assets/charts-vendor-C2Raumlk.js",
       "name": "charts-vendor",
       "type": "js",
       "isEntry": false,
@@ -55,7 +55,7 @@
       "gzipKb": 147.2
     },
     {
-      "file": "assets/chunk-7XDTSPCN-D_3ep5S9.js",
+      "file": "assets/chunk-7XDTSPCN-BuUhgWO8.js",
       "name": "chunk-7XDTSPCN",
       "type": "js",
       "isEntry": false,
@@ -63,7 +63,7 @@
       "gzipKb": 147.1
     },
     {
-      "file": "assets/mermaid.core-BmoVkSlP.js",
+      "file": "assets/mermaid.core-CB2ghy4A.js",
       "name": "mermaid.core",
       "type": "js",
       "isEntry": false,
@@ -79,7 +79,7 @@
       "gzipKb": 139.1
     },
     {
-      "file": "assets/telemetry-vendor-DC5N0CSV.js",
+      "file": "assets/telemetry-vendor-CFoNdern.js",
       "name": "telemetry-vendor",
       "type": "js",
       "isEntry": false,
@@ -87,7 +87,7 @@
       "gzipKb": 126.1
     },
     {
-      "file": "assets/markdown-vendor-BJaA5RJ0.js",
+      "file": "assets/markdown-vendor-DCnDiQg1.js",
       "name": "markdown-vendor",
       "type": "js",
       "isEntry": false,
@@ -95,7 +95,7 @@
       "gzipKb": 107.2
     },
     {
-      "file": "assets/katex-N6JRN4PM-D-D8gNJd.js",
+      "file": "assets/katex-N6JRN4PM-CTKLwwTb.js",
       "name": "katex-N6JRN4PM",
       "type": "js",
       "isEntry": false,
@@ -111,15 +111,31 @@
       "gzipKb": 75.8
     },
     {
-      "file": "assets/react-vendor-ptH0e69Z.js",
+      "file": "assets/react-vendor-B07UKcOh.js",
       "name": "react-vendor",
       "type": "js",
       "isEntry": false,
-      "rawKb": 222.4,
-      "gzipKb": 72
+      "rawKb": 222.9,
+      "gzipKb": 72.3
     },
     {
-      "file": "assets/architectureDiagram-5GKGNRK7-C4PU3XN7-AH0ZmJ-o.js",
+      "file": "assets/motion-vendor-BzIPdJYJ.js",
+      "name": "motion-vendor",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 197.3,
+      "gzipKb": 69.6
+    },
+    {
+      "file": "assets/index-BBj88Ym0.js",
+      "name": "index",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 162.4,
+      "gzipKb": 51.6
+    },
+    {
+      "file": "assets/architectureDiagram-5GKGNRK7-C4PU3XN7-BHZpB1CK.js",
       "name": "architectureDiagram-5GKGNRK7-C4PU3XN7",
       "type": "js",
       "isEntry": false,
@@ -127,28 +143,12 @@
       "gzipKb": 43.4
     },
     {
-      "file": "assets/swimlanes-XN3QIQJK-N6N2CCQ6-6u1XrIwL.js",
+      "file": "assets/swimlanes-XN3QIQJK-N6N2CCQ6-BAvac1rd.js",
       "name": "swimlanes-XN3QIQJK-N6N2CCQ6",
       "type": "js",
       "isEntry": false,
       "rawKb": 119.6,
       "gzipKb": 42.7
-    },
-    {
-      "file": "assets/motion-vendor-EzXfjv6S.js",
-      "name": "motion-vendor",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 126.5,
-      "gzipKb": 42.4
-    },
-    {
-      "file": "assets/architectureDiagram-5GKGNRK7-D9Mcm46V.js",
-      "name": "architectureDiagram-5GKGNRK7",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 148.5,
-      "gzipKb": 42.3
     }
   ]
 }

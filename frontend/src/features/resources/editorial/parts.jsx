@@ -6,7 +6,7 @@ import {
   useScroll,
   useSpring,
   useTransform,
-} from "framer-motion";
+} from "motion/react";
 import { BookOpen, Ellipsis, FileText, GraduationCap, Play, Wrench } from "lucide-react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 

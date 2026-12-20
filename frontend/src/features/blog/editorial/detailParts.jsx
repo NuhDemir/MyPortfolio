@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useScroll, useSpring, useTransform } from "motion/react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 import { SplitTitle } from "./parts.jsx";
 import { SwingPolaroid } from "./Polaroid.jsx";

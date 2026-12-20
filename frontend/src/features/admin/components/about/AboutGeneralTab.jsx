@@ -1,5 +1,5 @@
 // eslint-disable-next-line no-unused-vars
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { ArrowUpRight, Github, Radio, Sparkles } from "lucide-react";
 
 const SPRING_SWITCH = { type: "spring", stiffness: 520, damping: 32 };

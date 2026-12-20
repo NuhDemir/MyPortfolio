@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { AnimatePresence, motion, useSpring } from "framer-motion";
+import { AnimatePresence, motion, useSpring } from "motion/react";
 import { ArrowUpRight, Check, Copy, Download, RotateCcw, Send, Sparkles } from "lucide-react";
 import "@fontsource/caveat/500.css";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";

@@ -1,5 +1,5 @@
 import React from "react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { Mail, Linkedin, Github, Send } from "lucide-react";
 import "./style/ContactPanel.css";
 

@@ -1,7 +1,7 @@
 import React from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import "./style/CodeViewer.css";
 
 const CodeViewer = ({ project }) => {

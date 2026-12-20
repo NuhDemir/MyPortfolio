@@ -1,6 +1,6 @@
 import { forwardRef, memo, useEffect, useState } from "react";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { loadArtwork } from "@shared/editorial/imageStore.js";
 
 /**

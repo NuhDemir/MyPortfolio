@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence, useDragControls } from "framer-motion";
+import { motion, AnimatePresence, useDragControls } from "motion/react";
 import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, List, X, Disc3 } from "lucide-react";
 import { useSoundCloud } from "../../contexts/SoundCloudContext.jsx";
 import { fmtTime } from "../../hooks/useSoundCloudPlayer.js";

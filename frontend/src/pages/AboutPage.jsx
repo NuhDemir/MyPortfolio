@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 import { useTheme } from "@core";
 import { usePalette } from "@shared/editorial/usePalette.js";
 import { useLenis } from "@shared/editorial/useLenis.js";

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 // eslint-disable-next-line no-unused-vars
-import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
+import { motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
 
 const SPRING = { stiffness: 320, damping: 24, mass: 0.35 };
 

@@ -16,6 +16,9 @@ export const registerSchema = z.object({
   username: z.string().min(3, "Kullanıcı adı en az 3 karakter olmalıdır."),
   email: z.string().email("Geçerli bir email adresi giriniz."),
   password: z.string().min(6, "Şifre en az 6 karakter olmalıdır."),
+  // ADMIN_INVITE_TOKEN ile kayıt açıldığında zorunlu; şema seviyesinde opsiyonel
+  // (zorunluluk env yapılandırmasına bağlı olduğundan route gate'de kontrol edilir)
+  inviteToken: z.string().optional(),
 });
 
 export default {

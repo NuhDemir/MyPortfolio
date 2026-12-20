@@ -45,6 +45,9 @@ class CommentService {
       commentData.resourceId = commentData.blogId;
     }
 
+    // Defense in depth: public akışta durum asla client'tan gelmez
+    commentData.status = "pending";
+
     return this.repository.create(commentData);
   }
 

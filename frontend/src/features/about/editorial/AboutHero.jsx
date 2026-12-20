@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 import { ProofMarks, SplitTitle } from "@features/blog/editorial/parts.jsx";
 import { AVAILABILITY } from "./aboutModel.js";

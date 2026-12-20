@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, LayoutGroup, motion, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion, useScroll, useTransform } from "motion/react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 import { SplitTitle } from "@features/blog/editorial/parts.jsx";
 import { CATEGORY_LABELS, KIND_LABELS, SECTION_LABELS, formatDuration, formatPartialDate } from "./aboutModel.js";

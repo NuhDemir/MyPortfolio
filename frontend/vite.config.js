@@ -79,7 +79,13 @@ const emitBuildMetricsPlugin = () => ({
 
 export default defineConfig({
   plugins: [
-    react(),
+    react({
+      babel: {
+        // React Compiler (stable, requires React 19.1+): auto-memoizes
+        // components at build time, removing most manual useMemo/useCallback.
+        plugins: ["babel-plugin-react-compiler"],
+      },
+    }),
     compression({
       algorithms: ["gzip", "brotliCompress"],
       threshold: 2048,
@@ -128,7 +134,9 @@ export default defineConfig({
           if (id.includes("/react-dom/") || id.includes("/react-router") || /\/node_modules\/react\//.test(id)) {
             return "react-vendor";
           }
-          if (id.includes("/framer-motion/")) return "motion-vendor";
+          if (id.includes("/motion/") || id.includes("/motion-dom/") || id.includes("/motion-utils/")) {
+            return "motion-vendor";
+          }
           if (id.includes("/gsap/") || id.includes("/lenis/")) return "scroll-anim-vendor";
           if (id.includes("/three/") || id.includes("/@react-three/")) return "three-vendor";
           if (id.includes("/recharts/") || id.includes("/d3-")) return "charts-vendor";

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import {
   AnimatePresence, motion, useMotionValue, useScroll, useSpring, useTransform, useVelocity,
-} from "framer-motion";
+} from "motion/react";
 import "@fontsource/caveat/500.css";
 
 /**

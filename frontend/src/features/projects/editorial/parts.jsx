@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AnimatePresence, animate, motion, useInView, useMotionValue, useScroll, useSpring,
   useTransform, useVelocity, useAnimationFrame,
-} from "framer-motion";
+} from "motion/react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 
 /**

@@ -1,5 +1,6 @@
 import express from "express";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
+import { createActionGuard } from "../../../../../shared/interfaces/http/middleware/actionGuard.middleware.js";
 import createBlogUpload from "../../../infrastructure/storage/CloudinaryStorageService.js";
 import createBlogController from "../controllers/blog.controller.js";
 import createBlogAdminController from "../controllers/blogAdmin.controller.js";
@@ -64,7 +65,12 @@ export const createBlogRouter = ({ middleware, ...dependencies }) => {
     controller.remove,
   );
 
-  router.post("/:id/like", controller.like);
+  // Like: increment-only sayaç → IP bazlı limit + kaynak bazlı tekilleştirme
+  router.post(
+    "/:id/like",
+    ...createActionGuard({ windowMs: 60 * 60 * 1000, max: 20, dedupeWindowMs: 60 * 60 * 1000 }),
+    controller.like,
+  );
 
   return router;
 };

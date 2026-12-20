@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "motion/react";
 import { useTheme } from "@core";
 import { useLenis } from "@shared/editorial/useLenis.js";
 import { useEditorialBody } from "@shared/editorial/useEditorialBody.js";

@@ -54,6 +54,10 @@ export const createHttpApp = ({
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization"],
       credentials: true,
+      // Cache preflight responses for 24h so browsers stop re-sending an
+      // OPTIONS request before every single API call (was visible as
+      // duplicate OPTIONS counts per route in Prometheus metrics).
+      maxAge: 86400,
     })
   );
 

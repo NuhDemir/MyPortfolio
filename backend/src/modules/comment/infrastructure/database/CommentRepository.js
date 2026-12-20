@@ -117,20 +117,20 @@ class CommentRepository {
   }
 
   async getStats() {
-    const [total, pending, approved, rejected, spam] = await Promise.all([
-      Comment.countDocuments(),
-      Comment.countDocuments({ status: "pending" }),
-      Comment.countDocuments({ status: "approved" }),
-      Comment.countDocuments({ status: "rejected" }),
-      Comment.countDocuments({ status: "spam" }),
+    // Single aggregation round-trip instead of five countDocuments calls
+    // (was ~5x MongoDB latency on /api/comments/stats).
+    const rows = await Comment.aggregate([
+      { $group: { _id: "$status", count: { $sum: 1 } } },
     ]);
 
+    const byStatus = Object.fromEntries(rows.map((r) => [r._id ?? "unknown", r.count]));
+
     return {
-      total,
-      pending,
-      approved,
-      rejected,
-      spam,
+      total: rows.reduce((sum, r) => sum + r.count, 0),
+      pending: byStatus.pending ?? 0,
+      approved: byStatus.approved ?? 0,
+      rejected: byStatus.rejected ?? 0,
+      spam: byStatus.spam ?? 0,
     };
   }
 

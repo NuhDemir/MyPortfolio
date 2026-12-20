@@ -6,7 +6,7 @@ import {
 import { commentService } from "../services/commentService";
 import "./CommentSection.css";
 
-const INITIAL_FORM = { name: "", email: "", website: "", content: "" };
+const INITIAL_FORM = { name: "", email: "", website: "", content: "", company: "" };
 
 const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
   const [comments, setComments] = useState([]);
@@ -77,6 +77,9 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
           website: formData.website.trim() || undefined,
         },
         content: formData.content.trim(),
+        // Honeypot: gerçek kullanıcı bu alanı görmez/doldurmaz; bot doldurursa
+        // backend yorumu sessizce reddeder.
+        company: formData.company || undefined,
       });
       setFormSuccess("Yorumunuz gönderildi. Onaylandıktan sonra görünecektir.");
       setFormData(INITIAL_FORM);
@@ -202,6 +205,18 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
 
               <form onSubmit={handleSubmit}>
                 {formError && <div className="comment-form__error">{formError}</div>}
+
+                {/* Honeypot — ekran okuyuculardan ve kullanıcıdan gizli */}
+                <input
+                  type="text"
+                  name="company"
+                  value={formData.company}
+                  onChange={handleInputChange}
+                  className="comment-form__honeypot"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                />
 
                 <div className="comment-form__grid">
                   <div className="comment-form__field">

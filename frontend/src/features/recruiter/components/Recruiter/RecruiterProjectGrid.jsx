@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { ExternalLink } from "lucide-react";
 import { useProjectData } from "@features/projects/hooks/useProjectData.js";
 import { ProjectModal } from "@shared";

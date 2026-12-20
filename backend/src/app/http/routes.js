@@ -40,8 +40,6 @@ export const registerRoutes = (app) => {
   
   const adminDashboardRouter = createAdminDashboardRouter({
     middleware: modules.auth.middleware,
-    blogRepository: modules.blog.repositories.blogRepository,
-    projectRepository: modules.project.repositories.projectRepository,
   });
   
   app.use("/api/auth", modules.auth.router);

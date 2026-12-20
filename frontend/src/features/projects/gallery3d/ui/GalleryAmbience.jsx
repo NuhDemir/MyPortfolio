@@ -1,6 +1,6 @@
 import { memo } from "react";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 
 /**

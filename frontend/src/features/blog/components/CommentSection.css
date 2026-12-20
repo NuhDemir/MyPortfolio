@@ -2,6 +2,17 @@
    COMMENT SECTION — Apple-standard, ds-token driven, fully responsive
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* Honeypot — spam botlar için gizli tuzak alanı; insan kullanıcıya görünmez */
+.comment-form__honeypot {
+  position: absolute !important;
+  left: -9999px !important;
+  top: -9999px !important;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ── Section ─────────────────────────────────────────────────────────────── */
 .comment-section {
   padding-top: var(--ds-space-12);

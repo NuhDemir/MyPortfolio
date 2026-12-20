@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
 import { PatternBackground, useModalAnimation } from "@shared";
 import { overlayVariants, panelSlideDown } from "@shared/hooks/useModalAnimation";

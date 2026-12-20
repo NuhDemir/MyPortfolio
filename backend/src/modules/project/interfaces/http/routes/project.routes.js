@@ -1,5 +1,6 @@
 import express from "express";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
+import { createActionGuard } from "../../../../../shared/interfaces/http/middleware/actionGuard.middleware.js";
 import createProjectUpload from "../../../infrastructure/storage/ProjectMediaUpload.js";
 import createProjectController from "../controllers/project.controller.js";
 import createProjectAdminController from "../controllers/projectAdmin.controller.js";
@@ -34,8 +35,20 @@ export const createProjectRouter = ({ middleware, ...dependencies }) => {
 
   // ── Public ──────────────────────────────────────────────────────────────
   router.get("/", controller.list);
-  router.post("/:id/view", mongoId, controller.view);
-  router.post("/:id/like", mongoId, validateRequest(likeProjectSchema), controller.like);
+  // View: increment-only → limit + kısa dedupe; Like: toggle (delta ±1) → yalnız limit
+  router.post(
+    "/:id/view",
+    mongoId,
+    ...createActionGuard({ windowMs: 10 * 60 * 1000, max: 120, dedupeWindowMs: 60 * 1000 }),
+    controller.view,
+  );
+  router.post(
+    "/:id/like",
+    mongoId,
+    validateRequest(likeProjectSchema),
+    ...createActionGuard({ windowMs: 60 * 60 * 1000, max: 20 }),
+    controller.like,
+  );
   router.get(
     "/export/json",
     middleware.protect,

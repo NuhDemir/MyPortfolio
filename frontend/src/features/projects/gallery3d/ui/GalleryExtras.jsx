@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, X } from "lucide-react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 

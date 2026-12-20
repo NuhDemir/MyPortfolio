@@ -19,9 +19,28 @@ export const createAuthRouter = (dependencies) => {
     legacyHeaders: false, // `X-RateLimit-*` başlıklarını devreden çıkarır
   });
 
+  // Admin kaydı varsayılan olarak KAPALIdır.
+  // Açmanın iki yolu:
+  //   1. ALLOW_ADMIN_REGISTER=true → geçici olarak herkese açık (ilk kurulum)
+  //   2. ADMIN_INVITE_TOKEN=<gizli> → yalnızca doğru inviteToken gövdesini gönderen kayıt olabilir
+  const registerGate = (req, res, next) => {
+    const inviteToken = process.env.ADMIN_INVITE_TOKEN;
+    const allowOpen = process.env.ALLOW_ADMIN_REGISTER === "true";
+
+    if (allowOpen || (inviteToken && req.body?.inviteToken === inviteToken)) {
+      return next();
+    }
+
+    return res.status(403).json({
+      success: false,
+      message: "Yönetici kaydı şu anda devre dışı.",
+    });
+  };
+
   router.post("/login", loginLimiter, validateRequest(loginSchema), controller.login);
   router.post(
     "/register",
+    registerGate,
     validateRequest(registerSchema),
     controller.register
   );

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useUserRole } from "@core";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "motion/react";
 import { Briefcase, User, MessageSquare, ArrowLeft } from "lucide-react";
 import { NavbarV2 } from "@features/navbar/v2/NavbarV2.jsx";
 import { FooterV2 } from "@features/footer/v2/FooterV2.jsx";

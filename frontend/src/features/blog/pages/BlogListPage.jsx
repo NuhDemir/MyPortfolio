@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Bookmark, Sparkles } from "lucide-react";
 import { usePalette } from "@shared/editorial/usePalette.js";
 import { useLenis } from "@shared/editorial/useLenis.js";

@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { Heart, Eye, ExternalLink, Github, ArrowRight } from "lucide-react";
 import { getProjectTitle, getProjectTagline, getProjectStatus, getProjectPlatform, getProjectLinks, getProjectRole, isProjectFeatured, hasCaseStudy } from "../../utils/projectFormatters.js";
 import HoverVideo from "@shared/ui/HoverVideo/HoverVideo.jsx";

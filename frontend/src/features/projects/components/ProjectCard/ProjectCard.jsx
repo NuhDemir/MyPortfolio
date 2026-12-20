@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { Heart, Eye } from "lucide-react";
 import { getProjectTitle, getProjectTagline, getProjectStatus, getProjectPlatform, getProjectCreatedAt, getPrimaryTechStack, isProjectFeatured, hasCaseStudy } from "../../utils/projectFormatters.js";
 import "./ProjectCard.css";

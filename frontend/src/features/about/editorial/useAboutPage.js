@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { animate, useInView } from "framer-motion";
+import { animate, useInView } from "motion/react";
 import { fetchAboutContent, fetchGitHubStats } from "../services/aboutService.js";
 import { toAboutView } from "./aboutModel.js";
 

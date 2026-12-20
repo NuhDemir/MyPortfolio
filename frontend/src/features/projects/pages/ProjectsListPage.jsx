@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "motion/react";
 import { useTheme } from "@core";
 import { usePalette } from "@shared/editorial/usePalette.js";
 import { useEditorialBody } from "@shared/editorial/useEditorialBody.js";

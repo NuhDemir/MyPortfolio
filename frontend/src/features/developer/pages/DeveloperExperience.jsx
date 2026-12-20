@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useUserRole } from "@core";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "motion/react";
 import { Terminal as TerminalIcon, Bot, ArrowRight } from "lucide-react";
 import { NavbarV2 } from "@features/navbar/v2/NavbarV2.jsx";
 import { FooterV2 } from "@features/footer/v2/FooterV2.jsx";

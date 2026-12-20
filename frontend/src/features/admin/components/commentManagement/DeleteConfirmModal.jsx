@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, Trash2, X } from "lucide-react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 

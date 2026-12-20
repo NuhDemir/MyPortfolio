@@ -7,7 +7,7 @@ import {
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
-} from "framer-motion";
+} from "motion/react";
 import {
   ArrowUpRight,
   LogOut,

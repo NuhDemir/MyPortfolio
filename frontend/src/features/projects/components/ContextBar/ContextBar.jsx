@@ -1,4 +1,4 @@
-import { MotionConfig } from "framer-motion";
+import { MotionConfig } from "motion/react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { getProjectRole, getProjectTeam, getProjectDuration, getProjectArchitecture, getProjectRepositoryAccess, getProjectDifficulty, getProjectCreatedAt, getPrimaryTechStack } from "../../utils/projectFormatters.js";
 import "./ContextBar.css";

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Award,
   BookOpen,

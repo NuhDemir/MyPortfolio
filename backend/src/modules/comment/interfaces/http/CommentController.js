@@ -1,4 +1,17 @@
 import express from "express";
+import rateLimit from "express-rate-limit";
+
+// Yorum oluşturma için IP başına dar limit (global 1000/15dk'nın üzerinde)
+const commentLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 dakika
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Çok fazla yorum gönderildi. Lütfen daha sonra tekrar deneyin.",
+  },
+});
 
 class CommentController {
   constructor(commentService, authMiddleware = null) {
@@ -15,7 +28,7 @@ class CommentController {
       "/:resourceType/:resourceId",
       this.getCommentsByResource.bind(this)
     );
-    this.router.post("/", this.createComment.bind(this));
+    this.router.post("/", commentLimiter, this.createComment.bind(this));
 
     // Admin routes (only if middleware is provided)
     if (this.middleware) {
@@ -158,8 +171,28 @@ class CommentController {
 
   async createComment(req, res, next) {
     try {
+      // Honeypot: gerçek kullanıcının göremediği gizli alan doluysa bot'tur.
+      // Başarılı görünümüyle sessizce reddet (botlara ipucu vermemek için).
+      if (req.body?.company) {
+        return res.status(201).json({ success: true });
+      }
+
+      const { author = {}, content, resourceType, resourceId, blogId, parentId } = req.body ?? {};
+
+      // Alan whitelist'i: gövdeden yalnızca bu alanlar kabul edilir.
+      // status/likes/isEdited/ipAddress gibi alanlar client tarafından SET EDİLEMEZ.
       const commentData = {
-        ...req.body,
+        author: {
+          name: String(author.name ?? "").trim(),
+          email: String(author.email ?? "").trim().toLowerCase(),
+          website: author.website ? String(author.website).trim() : undefined,
+        },
+        content: String(content ?? "").trim(),
+        resourceType,
+        resourceId,
+        blogId,
+        parentId,
+        status: "pending", // Moderasyon state machine her zaman buradan başlar
         ipAddress: req.ip,
         userAgent: req.get("user-agent"),
       };

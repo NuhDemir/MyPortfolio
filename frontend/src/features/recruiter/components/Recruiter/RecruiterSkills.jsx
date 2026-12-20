@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { skillsData } from "./skillsData.jsx";
 import { useProjectData } from "@features/projects/hooks/useProjectData.js";
 import "./style/RecruiterSkills.css";

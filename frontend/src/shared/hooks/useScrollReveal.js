@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAnimation } from "framer-motion";
+import { useAnimation } from "motion/react";
 
 export const revealVariants = {
   fadeUp: {

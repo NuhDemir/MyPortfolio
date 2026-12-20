@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "motion/react";
 import gsap from "gsap";
 import Lenis from "lenis";
 

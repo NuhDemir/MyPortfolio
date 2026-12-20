@@ -28,6 +28,9 @@ export const initAuthModule = () => {
       authService,
     },
     middleware,
+    // Şifre/rol değişimi veya hesap pasifleştirmede diğer modüller çağırabilir:
+    // authModule.middleware.flushUserCache(userId)
+    flushUserCache: middleware.flushUserCache,
     repositories: {
       userRepository,
     },

@@ -1,5 +1,6 @@
 import express from "express";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
+import { createActionGuard } from "../../../../../shared/interfaces/http/middleware/actionGuard.middleware.js";
 import createResourceUpload from "../../../infrastructure/storage/CloudinaryStorageService.js";
 import createResourceController from "../controllers/resource.controller.js";
 import createResourceAdminController from "../controllers/resourceAdmin.controller.js";
@@ -33,9 +34,22 @@ export const createResourceRouter = ({ middleware, ...dependencies }) => {
 
   // ── Public ──────────────────────────────────────────────────────────────────
   router.get("/", controller.list);
-  router.post("/:id/view", controller.trackView);
-  router.post("/:id/upvote", controller.toggleUpvote);
-  router.post("/:id/click", controller.trackClick);
+  // View: increment-only → limit + kısa dedupe; Upvote/Click: toggle veya serbest tekrar → yalnız limit
+  router.post(
+    "/:id/view",
+    ...createActionGuard({ windowMs: 10 * 60 * 1000, max: 120, dedupeWindowMs: 60 * 1000 }),
+    controller.trackView,
+  );
+  router.post(
+    "/:id/upvote",
+    ...createActionGuard({ windowMs: 60 * 60 * 1000, max: 30 }),
+    controller.toggleUpvote,
+  );
+  router.post(
+    "/:id/click",
+    ...createActionGuard({ windowMs: 60 * 60 * 1000, max: 60 }),
+    controller.trackClick,
+  );
   router.get("/:slug", controller.get);
 
   router.post(

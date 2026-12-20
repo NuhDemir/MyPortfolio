@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { fmtClock, fmtCount } from "../domain/trackInfo.js";
 import { CloseIcon, SearchIcon } from "./icons.jsx";
 import { EASE_IN_OUT, EASE_OUT } from "@shared/editorial/motionTokens.js";

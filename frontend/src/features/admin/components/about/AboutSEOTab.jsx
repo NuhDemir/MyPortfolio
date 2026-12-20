@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { Globe, Plus, Search, X } from "lucide-react";
 
 const TITLE_MAX = 60;

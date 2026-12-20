@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { EASE_IN_OUT, EASE_OUT } from "./motionTokens.js";
 
 /**

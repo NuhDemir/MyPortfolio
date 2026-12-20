@@ -1,6 +1,6 @@
 import { memo } from "react";
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,

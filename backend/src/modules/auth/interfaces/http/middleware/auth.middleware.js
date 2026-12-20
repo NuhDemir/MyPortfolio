@@ -12,14 +12,27 @@ export const createAuthMiddleware = ({ tokenService, userRepository }) => {
     if (cached) return cached;
     const user = await userRepository.findById(key, { includePassword: false });
     if (!user) return null;
+    // Pasife alınmış hesap cache'lenmeden reddedilir
+    if (user.isActive === false) return null;
     const safeUser = {
       id: user.id,
       username: user.username,
       email: user.email,
       role: user.role,
+      isActive: user.isActive !== false,
     };
     userCache.set(key, safeUser);
     return safeUser;
+  };
+
+  /**
+   * Şifre/rol değişimi veya hesap pasifleştirmede çağrılmalı:
+   * kullanıcıyı cache'den anında düşürür (120s TTL beklemeden).
+   * userId verilirse tek kullanıcı, verilirse tüm cache temizlenir.
+   */
+  const flushUserCache = (userId) => {
+    if (userId) userCache.del(String(userId));
+    else userCache.flushAll();
   };
 
   const protect = asyncHandler(async (req, res, next) => {
@@ -83,6 +96,7 @@ export const createAuthMiddleware = ({ tokenService, userRepository }) => {
     optionalAuth,
     authorize,
     authorizeAdmin,
+    flushUserCache,
   };
 };
 
