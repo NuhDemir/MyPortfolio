@@ -20,7 +20,7 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Strict-Transport-Security = "max-age=63072000; includeSubDomains; preload"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-    Content-Security-Policy = "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; frame-src 'self' https://w.soundcloud.com https://*.soundcloud.com https://www.youtube.com https://codesandbox.io https://codepen.io;"
+    Content-Security-Policy = "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; frame-src 'self' https://w.soundcloud.com https://*.soundcloud.com https://www.youtube.com https://codesandbox.io https://codepen.io https://challenges.cloudflare.com;"
 
 [[headers]]
   for = "/assets/*"

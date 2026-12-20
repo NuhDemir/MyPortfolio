@@ -1,0 +1,67 @@
+/* Newsletter double opt-in onay/çıkış sayfası — editoryal sade kart */
+
+.nl-confirm {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--ds-bg, #faf9f7);
+}
+
+.nl-confirm__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 420px;
+  width: 100%;
+  padding: clamp(28px, 5vw, 44px);
+  border-radius: 22px;
+  border: 1px solid var(--ds-border-soft, #e5e1da);
+  background: var(--ds-surface, #fff);
+  text-align: center;
+  box-shadow: 0 18px 60px -30px rgb(20 18 15 / 0.25);
+}
+
+.nl-confirm__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+}
+.nl-confirm__icon--ok {
+  background: color-mix(in oklab, #1b7f3b 12%, transparent);
+  color: #14572a;
+}
+.nl-confirm__icon--error {
+  background: color-mix(in oklab, #b3261e 12%, transparent);
+  color: #8c1d18;
+}
+.nl-confirm__icon--loading {
+  background: color-mix(in oklab, var(--ds-accent, #7c6cff) 12%, transparent);
+  color: var(--ds-accent, #7c6cff);
+}
+
+.nl-confirm__title {
+  margin: 0;
+  font: 700 clamp(20px, 3vw, 24px)/1.25 var(--ds-font-display, serif);
+  color: var(--ds-fg, #121110);
+}
+
+.nl-confirm__message {
+  margin: 0;
+  font: 400 14px/1.6 var(--ds-font-body, sans-serif);
+  color: var(--ds-fg-muted, #6b655c);
+}
+
+.nl-confirm__home {
+  margin-top: 6px;
+  font: 600 13px/1 var(--ds-font-body, sans-serif);
+  color: var(--ds-fg, #121110);
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 2px;
+}

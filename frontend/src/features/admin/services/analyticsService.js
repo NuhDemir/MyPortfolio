@@ -1,5 +1,4 @@
 import { axiosClient } from "@core";
-import { readStoredUser } from "../../../core/auth/authStorage.js";
 
 const extractErr = (error, fallback) =>
   new Error(error?.response?.data?.message || error?.message || fallback);
@@ -110,8 +109,9 @@ export const downloadAnalyticsCsv = async ({ dataset = "events", days = 30 } = {
 
 export const getStatusMonitorUrl = () => {
   const base = (axiosClient.defaults.baseURL || "").replace(/\/$/, "");
-  const token = readStoredUser()?.token || "";
-  return `${base}/analytics/admin/status-page?token=${encodeURIComponent(token)}`;
+  // Auth artık HttpOnly cookie ile: sekme backend alanına açıldığında tarayıcı
+  // çerezi otomatik gönderir — URL'de token taşmaya gerek yok.
+  return `${base}/analytics/admin/status-page`;
 };
 
 export default {

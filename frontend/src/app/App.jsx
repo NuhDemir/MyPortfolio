@@ -33,6 +33,9 @@ const ProjectsPage = lazy(() => import("@features/projects").then((m) => ({ defa
 const ProjectDetailsPage = lazy(() => import("@features/projects").then((m) => ({ default: m.ProjectDetailsPage })));
 const ResourcesPage = lazy(() => import("@features/resources").then((m) => ({ default: m.ResourcesPage })));
 const ResourceDetailPage = lazy(() => import("@features/resources").then((m) => ({ default: m.ResourceDetailPage })));
+const NewsletterConfirmPage = lazy(() =>
+  import("../features/newsletter/pages/NewsletterConfirmPage.jsx")
+);
 
 const AppContent = () => {
   const { role } = useUserRole();
@@ -215,6 +218,23 @@ const App = () => {
               }
             />
             <Route path="iletisim" element={<ContactPage />} />
+            {/* Bülten double opt-in onay / çıkış (e-posta bağlantı hedefi) */}
+            <Route
+              path="bulten-onay"
+              element={
+                <Suspense fallback={<PageSkeleton />}>
+                  <NewsletterConfirmPage mode="confirm" />
+                </Suspense>
+              }
+            />
+            <Route
+              path="bulten-cikis"
+              element={
+                <Suspense fallback={<PageSkeleton />}>
+                  <NewsletterConfirmPage mode="unsubscribe" />
+                </Suspense>
+              }
+            />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

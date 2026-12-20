@@ -4,6 +4,7 @@ import {
   CornerDownRight, CloudOff, CircleCheck, ChevronDown,
 } from "lucide-react";
 import { commentService } from "../services/commentService";
+import TurnstileWidget from "../../../shared/ui/TurnstileWidget.jsx";
 import "./CommentSection.css";
 
 const INITIAL_FORM = { name: "", email: "", website: "", content: "", company: "" };
@@ -17,6 +18,7 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState(null);
 
   const actualResourceId = resourceId || blogId;
   const actualResourceType = resourceId ? resourceType : "Blog";
@@ -80,6 +82,8 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
         // Honeypot: gerçek kullanıcı bu alanı görmez/doldurmaz; bot doldurursa
         // backend yorumu sessizce reddeder.
         company: formData.company || undefined,
+        // Turnstile (sitekey tanımlıysa backend zorunlu doğrular)
+        cfTurnstileResponse: turnstileToken || undefined,
       });
       setFormSuccess("Yorumunuz gönderildi. Onaylandıktan sonra görünecektir.");
       setFormData(INITIAL_FORM);
@@ -281,6 +285,8 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
                     <span>{submitting ? "Gönderiliyor..." : "Gönder"}</span>
                   </button>
                 </div>
+
+                <TurnstileWidget onVerify={setTurnstileToken} />
               </form>
             </div>
           )}

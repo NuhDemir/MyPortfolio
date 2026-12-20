@@ -8,6 +8,7 @@ import {
   ListFilter,
   MessageSquare,
   Server,
+  ShieldCheck,
   UserRound,
 } from "lucide-react";
 import { adminPath, ADMIN_BASE } from "../../../core/routing/adminPaths.js";
@@ -96,6 +97,18 @@ export const ADMIN_NAV_LINKS = [
     Icon: UserRound,
     eyebrow: "Profil",
     shortcut: "H",
+  },
+  {
+    key: "security",
+    to: adminPath("security"),
+    publicTo: "/",
+    publicLabel: "Canlı Site",
+    label: "Güvenlik",
+    shortLabel: "Güvenlik",
+    description: "Oturumlar, 2FA ve hesap erişimi",
+    Icon: ShieldCheck,
+    eyebrow: "Hesap",
+    shortcut: "G",
   },
 ];
 

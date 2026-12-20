@@ -111,7 +111,11 @@ export class AuthService {
     });
 
     if (this.userRepository.updateLastLogin) {
-      this.userRepository.updateLastLogin(user.id).catch(() => {});
+      try {
+        await this.userRepository.updateLastLogin(user.id);
+      } catch {
+        // lastLogin güncellemesi akışı bloklamasın
+      }
     }
 
     return {

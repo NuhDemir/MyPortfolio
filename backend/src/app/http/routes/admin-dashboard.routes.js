@@ -16,6 +16,9 @@ const toDate = (value) => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
+// .lean() dokümanlarında `id` yoktur, `_id` vardır — string'e çevir
+const docId = (doc) => String(doc?._id ?? doc?.id ?? "");;
+
 const resolveAction = (createdAt, updatedAt) => {
   if (createdAt && updatedAt) {
     const diff = updatedAt.getTime() - createdAt.getTime();
@@ -41,7 +44,7 @@ const mapProjectActivity = (project) => {
   const { action, occurredAt } = resolveAction(createdAt, updatedAt);
 
   return {
-    id: `project-${project.id}`,
+    id: `project-${docId(project)}`,
     type: "project",
     action,
     headline:
@@ -61,7 +64,7 @@ const mapBlogActivity = (blog) => {
   const { action, occurredAt } = resolveAction(createdAt, updatedAt);
 
   return {
-    id: `blog-${blog.id}`,
+    id: `blog-${docId(blog)}`,
     type: "blog",
     action,
     headline:
