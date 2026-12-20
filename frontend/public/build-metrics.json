@@ -1,10 +1,10 @@
 {
-  "builtAt": "2026-12-20T13:12:35.195Z",
-  "chunkCount": 215,
-  "totalRawKb": 13752.3,
-  "totalGzipKb": 4061.3,
-  "entryRawKb": 1992.6,
-  "entryGzipKb": 617.9,
+  "builtAt": "2026-12-20T13:44:49.848Z",
+  "chunkCount": 220,
+  "totalRawKb": 13774.4,
+  "totalGzipKb": 4069.4,
+  "entryRawKb": 1997.5,
+  "entryGzipKb": 619.3,
   "topChunks": [
     {
       "file": "assets/render-O7CIS3YK-BaMMIB1J.js",
@@ -15,12 +15,12 @@
       "gzipKb": 604.8
     },
     {
-      "file": "assets/index-4hXxBnuR.js",
+      "file": "assets/index-F3uAH3ZK.js",
       "name": "index",
       "type": "js",
       "isEntry": true,
-      "rawKb": 1134.3,
-      "gzipKb": 397
+      "rawKb": 1135.4,
+      "gzipKb": 397.4
     },
     {
       "file": "assets/three-vendor-CFX1MdjO.js",
@@ -63,7 +63,7 @@
       "gzipKb": 147.1
     },
     {
-      "file": "assets/mermaid.core-CB2ghy4A.js",
+      "file": "assets/mermaid.core-Crg9V7KM.js",
       "name": "mermaid.core",
       "type": "js",
       "isEntry": false,
@@ -127,7 +127,7 @@
       "gzipKb": 69.6
     },
     {
-      "file": "assets/index-BBj88Ym0.js",
+      "file": "assets/index-DR4Eusn8.js",
       "name": "index",
       "type": "js",
       "isEntry": false,

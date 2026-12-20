@@ -119,7 +119,8 @@ Tüm modeller Mongoose default collection adlandırması kullanır (model adı �
 
 | Koleksiyon | Model | Modül | Amaç |
 |---|---|---|---|
-| `users` | User | auth | Yönetici hesapları (admin/user rolleri, hesap kilidi) |
+| `users` | User | auth | Yönetici hesapları (admin/user rolleri, hesap kilidi, tokenVersion, 2FA alanları) |
+| `authsessions` | AuthSession | auth | Aktif oturum kayıtları (jti, IP, UA, expiresAt TTL) — token revocation |
 | `blogs` | Blog | blog | Blog yazıları (v2 şema: SEO, TOC, gallery, gömülü revisions) |
 | `blogrevisions` | BlogRevision | blog | Blog rollback snapshot'ları |
 | `projects` | Project | project | Projeler (schemaVersion 4: story/chapters, case study, decisions, timeline) |
@@ -217,12 +218,22 @@ Base URL (prod): `https://nuhdemirdev.onrender.com/api` · (dev): `http://localh
 
 ### 4.1 Auth — `/api/auth`
 
+**Oturum mimarisi (2026-12-20):** Token'lar **HttpOnly + Secure + SameSite** cookie'de taşınır (`portfolio_access` path `/api` — tüm API uçları okur; `portfolio_refresh` path `/api/auth` — yalnız refresh); login yanıtı gövdesinde token **dönmez**. localStorage'da yalnız kimlik olmayan oturum özeti (`{_id, username, email, role}`) durur. Access token payload `{id, v(=tokenVersion), sid(=oturum jti), typ}`; refresh `{id, v, jti, typ}`. Token iptali: `logout` → `authsessions` kaydı silinir; `logout-all` → `tokenVersion` bump. Detay: `docs/security/01-auth-cookie-architecture.md`.
+
 | Metot | Yol | Auth | Açıklama |
 |---|---|---|---|
-| POST | `/login` | 🔓 | Body: `identity` (veya username/email) + password → `{_id, username, email, role, token}`. Hesap kilidi: 5 hata → 2h |
+| POST | `/login` | 🔓 | 5 deneme/saat/IP. Yanıt: `{user}` + çerez; 2FA açıksa `{twoFactorRequired, preToken}` (oturum kurulmaz) |
+| POST | `/login/2fa` | 🔓 | `{preToken, code}` → tam oturum; 10 deneme/10dk; TOTP veya yedek kod (tek kullanımlık) |
+| POST | `/refresh` | 🔓 | Refresh cookie'den yeni access token; 60/saat |
+| POST | `/logout` | 🔒 | Aktif oturumu kapat (authsessions kaydı silinir → token anında geçersiz) |
+| POST | `/logout-all` | 🔒 | Tüm cihazlardan çık: tokenVersion +1 + tüm oturumlar silinir |
+| GET | `/me` | 🔒 | Aktif kullanıcı özeti |
+| GET | `/sessions` | 🔒 | Cihaz/IP/tarih listesi (`current` işaretli) |
+| DELETE | `/sessions/:jti` | 🔒 | Tek oturumu uzaktan kapatma |
+| POST | `/2fa/setup` · `/2fa/enable` · `/2fa/disable` | 🔒 | TOTP kurulum/etkinleştirme/kapatma (enable → 5 yedek kod bir kez gösterilir, bcrypt hash saklanır) |
 | POST | `/register` | 🔓 | **Varsayılan kapalı (403).** Açmanın iki yolu: `ALLOW_ADMIN_REGISTER=true` (ilk kurulum, geçici) veya `ADMIN_INVITE_TOKEN` tanımlıyken gövdede doğru `inviteToken` göndermek (tek kullanımlık davet). Ayrıca `npm run seed:admin` script'i var |
 
-JWT: `JWT_SECRET` zorunlu env, expiry `JWT_EXPIRES_IN` (prod 24h), payload `{id}`. Şifreler bcryptjs 10 round.
+JWT: access `JWT_SECRET` + `JWT_EXPIRES_IN` (default 2h); refresh `JWT_REFRESH_SECRET` + `JWT_REFRESH_EXPIRES_IN` (default 30d). Şifreler bcryptjs 10 round. `ADMIN_IP_ALLOWLIST` tanımlıysa protect yalnız o IP'lere izin verir.
 
 ### 4.2 Blog — `/api/blog`
 
@@ -285,7 +296,9 @@ Public: `GET /`, `GET /:slug`, `POST /:id/view` (120/10dk + 60s dedupe), `POST /
 
 | Metot | Yol | Auth | Açıklama |
 |---|---|---|---|
-| POST | `/subscribe` | 🔓 | E-posta aboneliği (unique; status pending) |
+| POST | `/subscribe` | 🔓 | 5 talep/saat/IP. Kayıt `pending` + rastgele onay token'ı (48s ömür); `BREVO_API_KEY` varsa onay e-postası (link: `/bulten-onay?token=…`) |
+| POST | `/confirm` | 🔓 | `{token}` → status `subscribed`; kişi ancak bundan sonra Brevo listesine eklenir (double opt-in, KVKK/GDPR) |
+| POST | `/unsubscribe` | 🔓 | `{token}` → status `unsubscribed` (e-posta alt bilgi linki: `/bulten-cikis?token=…`) |
 
 ### 4.8 Analytics — `/api/analytics`
 
@@ -319,13 +332,16 @@ Public: `GET /`, `GET /:slug`, `POST /:id/view` (120/10dk + 60s dedupe), `POST /
 
 ### 5.1 Middleware Zinciri (sırayla)
 
+0. `trust proxy` (Render arkasında gerçek istemci IP'si req.ip'de)
 1. `httpMetricsMiddleware` — Prometheus sayaçları + rolling sistem telemetrisi (path normalizasyonu: `:id`/`:uuid`/`:num` → label kardinalitesi sınırlı)
 2. `express-status-monitor` middleware (public route mount edilmez)
 3. `cors` — origin allowlist (`CORS_ALLOWED_ORIGINS` + default'lar), credentials, **`maxAge: 86400`** (preflight 24h cache → tekrarlı OPTIONS trafiğini keser)
 4. `helmet` (status-page route'unda CSP kapalı)
 5. Global rate limit (1000/15dk)
 6. `express.json` (1mb) + urlencoded
-7. Rotalar → `notFoundMiddleware` → `errorMiddleware` (Sentry capture + son 40 hata ring buffer'ı)
+7. Cookie parse (bağımlılıksız `parseCookies` — auth HttpOnly çerezleri için)
+8. **CSRF origin gate** — POST/PUT/PATCH/DELETE'te Origin başlığı CORS allowlist dışındaysa 403 (SameSite=None çerezler için savunma)
+9. Rotalar → `notFoundMiddleware` → `errorMiddleware` (Sentry capture + son 40 hata ring buffer'ı)
 
 ### 5.2 Cron İşleri (node-cron, TZ: `ANALYTICS_TIMEZONE` default Europe/Istanbul)
 
@@ -378,6 +394,7 @@ Giriş: `main.jsx` → Sentry init (`initClientSentry`, PII scrubbing) → `AppE
 | `/blog` · `/blog/:slug` | Blog listesi + detay (ReaderStudio okuma modu) | lazy |
 | `/kaynaklar` · `/kaynaklar/:slug` | Kaynak rafı + dosya detayı | lazy |
 | `/iletisim` | ContactPage (Formspree ile) | eager |
+| `/bulten-onay` · `/bulten-cikis` | Bülten double opt-in onay / abonelikten çıkış sayfası | lazy |
 | `/admin/*` | Admin paneli (bkz. §7) | lazy (her sayfa ayrıca lazy) |
 | `/dmr217cms/*` | → `/admin/*` legacy redirect | — |
 | `*` | `/`'ye yönlendir | — |
@@ -441,6 +458,7 @@ Giriş: `/admin/login` → JWT `authStorage`'a yazılır → `ProtectedRoute all
 | **Resource Yönetimi** | 4 sekme: **Studio** · **Analytics** · **Audit** · **JSON** (+ link health check, metadata fetch tetikleme) | `/resources/admin/*` |
 | **Comment Moderasyon** | `CommentStream`, `CommentFilters`, `CommentInspector`, `CommentStatsBar`, `DeleteConfirmModal`; approve/reject/spam akışları | `/comments/*` |
 | **About CMS** | Sekmeler: **General** · **Services** · **Stats** · **SEO** · **JSON** + `AboutLivePreviewCard`, `AboutSummary` | `/about/admin/*` |
+| **Güvenlik** | `AdminSecurityPage` — oturum listesi (cihaz/IP, tek tıkla kapatma, "tüm cihazlardan çık") + TOTP 2FA kurulum/kapatma (secret + otpauth URI, yedek kodlar) | `/auth/sessions`, `/auth/2fa/*`, `/auth/logout-all` |
 
 ### 7.2 Ortak Bileşenler
 
@@ -552,6 +570,11 @@ Web servisi (Oregon), `npm install` + `npm start`; env: MONGO_URI, JWT_SECRET, J
 | `WEEKLY_DIGEST_WEBHOOK_URL` | backend | Haftalık özet webhook |
 | `ALLOW_ADMIN_REGISTER` | backend | `true` ise `/api/auth/register` geçici olarak herkese açık (default: kapalı/403) |
 | `ADMIN_INVITE_TOKEN` | backend | Tanımlıysa register yalnızca doğru `inviteToken` gövdesi ile çalışır |
+| `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRES_IN` | backend | Refresh token imzası + ömrü (default 30d); oturum TTL'i |
+| `ADMIN_IP_ALLOWLIST` | backend | Tanımlıysa protect yalnız bu IP'lere izin verir (default: kapalı) |
+| `TURNSTILE_SECRET_KEY` | backend | Tanımlıysa yorum oluşturmada Turnstile doğrulaması zorunlu |
+| `VITE_TURNSTILE_SITE_KEY` | frontend | Tanımlıysa yorum formunda Turnstile widget'ı görünür |
+| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | backend | Double opt-in onay e-postası göndericisi |
 | `VITE_API_PROXY_TARGET` | frontend dev | API proxy hedefi |
 
 ---
@@ -568,7 +591,20 @@ Web servisi (Oregon), `npm install` + `npm start`; env: MONGO_URI, JWT_SECRET, J
 6. **React Compiler** aktif (React 19.1.0 ile)
 7. **Stale artifact temizliği:** `cloudinaryAssetMap.json` (referanssız, Nisan 2026 tarihli) silindi; `NuhDemirCV.pdf` ve 2 README referanssız ama içerik değeri taşıdığında tutuldu (CV, CMS `resumeUrl`'inden Cloudinary'den sunuluyor)
 
-### 2026-12-20 güvenlik sertleştirme oturumu (hızlı kritik paket)
+### 2026-12-20 güvenlik sertleştirme oturumu II — auth mimari paketi
+
+Tam dokümantasyon: **`docs/security/`** (README + 5 konu dokümanı). Özet:
+
+1. **HttpOnly cookie oturum mimarisi:** token localStorage'dan kalktı; access (2h default) + refresh (30d) çifti HttpOnly + Secure + SameSite cookie'de; login gövdesinde token dönmez; `axiosClient` 401'de otomatik `/auth/refresh` + retry; CSRF için origin gate; `trust proxy` açık
+2. **Token revocation:** yeni `authsessions` koleksiyonu (TTL'li) + `tokenVersion` claim — `logout` tek oturumu, `logout-all` tüm cihazları anında geçersiz kılar
+3. **Oturum yönetimi UI:** `/admin/security` sayfası — aktif cihaz/IP listesi, tek tıkla oturum kapatma, tüm cihazlardan çık
+4. **TOTP 2FA (RFC 6238):** `otplib` yerine Node `crypto` ile birebir RFC implementasyonu (RFC vektörleri test edildi); secret AES-256-GCM ile şifreli saklanır; 5 tek kullanımlık bcrypt'li yedek kod; login iki adımlı
+5. **Bülten double opt-in tamamlandı:** `/newsletter/confirm` + `/unsubscribe` uçları, 48s ömürlü onay token'ı, onaydan SONRA Brevo listesine ekleme; `/bulten-onay` ve `/bulten-cikis` public sayfaları
+6. **Cloudflare Turnstile (opsiyonel):** `TURNSTILE_SECRET_KEY` tanımlıysa yorumda zorunlu; frontend widget'ı `VITE_TURNSTILE_SITE_KEY` ile; CSP frame-src güncellendi
+7. **Admin IP allowlist (opsiyonel):** `ADMIN_IP_ALLOWLIST` env'i protect içinde kontrol eder
+8. **Yan bulgu düzeltmesi:** `/api/admin/dashboard` aktivite id'leri `.lean()` nedeniyle `undefined` üretiyordu (React duplicate key) → `_id`'den string üretildi
+
+### 2026-12-20 güvenlik sertleştirme oturumu I (hızlı kritik paket)
 
 1. **Yorum mass-assignment (kritik):** `POST /api/comments` gövdesindeki `...req.body` yayılımı ile `status: "approved"` enjekte edilebiliyordu (moderasyon bypass). → Controller'da alan whitelist'i + `status` server'da "pending" zorlanıyor (servis katmanında da defense-in-depth); 5/10dk/IP limit; gizli `company` honeypot alanı (frontend'te de render edilir) doluysa 201 ile sessizce reddedilir
 2. **Public admin register kapısı:** `/api/auth/register` artık default 403; `ALLOW_ADMIN_REGISTER` veya `ADMIN_INVITE_TOKEN` (gövde `inviteToken` ile) ile açılır
@@ -584,12 +620,13 @@ Web servisi (Oregon), `npm install` + `npm start`; env: MONGO_URI, JWT_SECRET, J
 - Event-loop max 299ms spike — olası neden: overview soğuk cache'te 30+ paralel sorgu + 12k timestamp dokümanı serileştirmesi; izlenmeli
 - PII scrubbing Sentry/PostHog beforeSend'de env bazlı zorunlu kılınmalı
 
-### Bilinen güvenlik açık kalemleri (ikinci paket adayları)
+### Bilinen güvenlik açık kalemleri
 
-- **Refresh token + revocation:** `/refresh` ve `/logout` (token blacklist/rotation) uçları yok; 24h'lik tek access token çalınırsa süresi dolana kadar iptal edilemez (`JWT_REFRESH_SECRET` render.yaml'da tanımlı ama kullanılmıyor)
-- **HttpOnly cookie geçişi:** JWT localStorage'da (`authStorage.js`) tutuluyor → XSS'te çalınabilir; HttpOnly + Secure + SameSite cookie mimarisi (frontend refactor gerektirir)
-- **2FA (TOTP/Passkey):** tek yönetici hesabı için ek doğrulama katmanı yok
-- **Admin oturum yönetimi:** aktif cihaz/IP listesi + "tüm cihazlardan çık" özelliği yok
-- **Admin IP/geo kısıtlama:** admin uçları tüm dünyaya açık; opsiyonel IP allowlist veya Cloudflare Access düşünülmeli
-- **Bülten double opt-in tamamlanmamış:** Brevo DOI şablonu varsa onay maili gidiyor ama onay sonrası DB `subscribed`'a çeviren `/confirm` ucu yok — DB doğrulanmış onayı yansıtmıyor
-- **Turnstile:** yorum honeypot + rate limit mevcut; istenirse Cloudflare Turnstile entegrasyonu eklenebilir
+**Kapandı (2026-12-20, iki pakette):** yorum mass-assignment + honeypot/whitelist, public register kapısı, auth cache iptal kancağı, engagement guard'ları, refresh/revocation, HttpOnly cookie mimarisi, TOTP 2FA, oturum yönetimi UI, opsiyonel IP allowlist, bülten double opt-in + unsubscribe, opsiyonel Turnstile.
+
+**Kalan (ertelenmiş):**
+- 2FA kurulumunda QR **görseli** yok (otpauth URI + manuel secret mevcut) — `qrcode` paketi kurulumu ayrıca onaylanmalı; TOTP implementasyonu bağımlılıksız (Node `crypto`, RFC 6238 vektörlü testler)
+- WebAuthn/Passkey — TOTP yeterli görüldü
+- Geo-IP bazlı admin kısıtlama — Cloudflare Access katmanı önerilir (uygulama kodu değil)
+- Refresh token rotation (şu an sabit ömür; iptal `sid` + `tokenVersion` üzerinden)
+- Şifre değiştirme ucu yok — eklendiğinde `flushUserCache(id)` + `tokenVersion` bump çağrılmalı (altyapı hazır)
