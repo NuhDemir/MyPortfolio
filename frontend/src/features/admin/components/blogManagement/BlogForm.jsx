@@ -11,13 +11,16 @@ import {
   LayoutTemplate,
   Link2,
   Play,
+  Plus,
   Save,
+  Search,
   Sparkles,
   Upload,
   Wand2,
   X,
 } from "lucide-react";
 import BlogContentRenderer from "../../../blog/components/Interactive/BlogContentRenderer.jsx";
+import { BLOCK_CATEGORIES, BLOG_BLOCK_CATALOG } from "../../../blog/components/Interactive/blocks/blockRegistry.js";
 import { getBlogTemplate } from "../../services/blogService.js";
 import { countBlogWords } from "../../hooks/useAdminBlogs.js";
 
@@ -71,7 +74,19 @@ const BlogForm = ({
   const [jsonError, setJsonError] = useState("");
   const [loadingTpl, setLoadingTpl] = useState(false);
   const [showSeo, setShowSeo] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteCat, setPaletteCat] = useState("all");
+  const [paletteQuery, setPaletteQuery] = useState("");
   const textareaRef = useRef(null);
+
+  const filteredBlocks = useMemo(() => {
+    const q = paletteQuery.trim().toLowerCase();
+    return BLOG_BLOCK_CATALOG.filter((b) => {
+      if (paletteCat !== "all" && b.category !== paletteCat) return false;
+      if (!q) return true;
+      return `${b.id} ${b.label} ${b.desc}`.toLowerCase().includes(q);
+    });
+  }, [paletteCat, paletteQuery]);
 
   useEffect(() => {
     if (viewMode === "json") {
@@ -291,8 +306,66 @@ const BlogForm = ({
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  className={`blg-snip-btn is-palette ${paletteOpen ? "is-on" : ""}`}
+                  onClick={() => setPaletteOpen((v) => !v)}
+                >
+                  <Plus size={11.5} />
+                  <span>48 Blok Kütüphanesi</span>
+                </button>
               </div>
             </div>
+
+            {paletteOpen && (
+              <div className="blg-block-palette">
+                <div className="blg-block-palette__top">
+                  <label className="blg-block-palette__search">
+                    <Search size={13} />
+                    <input
+                      type="search"
+                      value={paletteQuery}
+                      onChange={(e) => setPaletteQuery(e.target.value)}
+                      placeholder="48 blok içinde ara (callout, timeline, calculator, api-spec…)"
+                    />
+                  </label>
+                  <div className="blg-block-palette__cats">
+                    <button type="button" className={paletteCat === "all" ? "is-on" : ""} onClick={() => setPaletteCat("all")}>
+                      Tümü ({BLOG_BLOCK_CATALOG.length})
+                    </button>
+                    {BLOCK_CATEGORIES.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={paletteCat === c.id ? "is-on" : ""}
+                        onClick={() => setPaletteCat(c.id)}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="blg-block-palette__grid">
+                  {filteredBlocks.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className="blg-block-item"
+                      onClick={() => {
+                        insertSnippet(b.snippet);
+                        setPaletteOpen(false);
+                      }}
+                    >
+                      <div className="blg-block-item__top">
+                        <strong>{b.label}</strong>
+                        <code>{b.id}</code>
+                      </div>
+                      <span>{b.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className={`blg-md-stage ${viewMode === "split" ? "is-split" : ""}`}>
               <textarea

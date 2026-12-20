@@ -35,15 +35,36 @@ export const countWords = (md = "") => {
   return clean.split(/\s+/).filter(Boolean).length;
 };
 
+const EDITORIAL_BLOCK_RE = /```(?:callout|admonition|note|tip|warning|pullquote|quote|citation|tldr|summary|author-note|footnote|marginalia|definition|glossary|key-takeaways|takeaways|alert-banner|banner|checkpoint|spoiler|reveal|accordion|faq)\b/gi;
+const STRUCTURED_BLOCK_RE = /```(?:timeline|stepper|steps|pros-cons|tradeoffs|comparison|matrix|decision-matrix|changelog|release-notes|roadmap|rubric|scorecard|checklist|tasks|flashcards|cards)\b/gi;
+const TECHNICAL_BLOCK_RE = /```(?:code-diff|diff|terminal|cli|shell-session|api-spec|endpoint|architecture|layers|file-tree|tree|shortcuts|keymap|benchmark|perf|formula|math-box|prompt-card|ai-prompt|tech-stack|stack)\b/gi;
+const VISUAL_BLOCK_RE = /```(?:metrics|kpi|stats|poll|vote|calculator|calc|simulator|rating|verdict|color-palette|palette|swatches|gallery|carousel|annotated-image|hotspots|link-card|bookmark|embed|video|audio-embed|resource-shelf|reading-list)\b/gi;
+
 export const detectInteractiveWidgets = (md = "") => {
   const src = String(md || "");
+  const mermaid = (src.match(/```mermaid\b/gi) || []).length;
+  const chart = (src.match(/```(?:chart|graph)\b/gi) || []).length;
+  const quiz = (src.match(/```(?:quiz|question)\b/gi) || []).length;
+  const tabs = (src.match(/```tabs\b/gi) || []).length;
+  const liveCode = (src.match(/```(?:[\w-]+:live|live)\b/gi) || []).length;
+  const beforeAfter = (src.match(/!\[[^\]]*before-after[^\]]*\]\([^)]*\|[^)]*\)/gi) || []).length;
+  const editorial = (src.match(EDITORIAL_BLOCK_RE) || []).length;
+  const structured = (src.match(STRUCTURED_BLOCK_RE) || []).length;
+  const technical = (src.match(TECHNICAL_BLOCK_RE) || []).length;
+  const visual = (src.match(VISUAL_BLOCK_RE) || []).length;
+  const total = mermaid + chart + quiz + tabs + liveCode + beforeAfter + editorial + structured + technical + visual;
   return {
-    mermaid: (src.match(/```mermaid\b/gi) || []).length,
-    chart: (src.match(/```chart\b/gi) || []).length,
-    quiz: (src.match(/```quiz\b/gi) || []).length,
-    tabs: (src.match(/```tabs\b/gi) || []).length,
-    liveCode: (src.match(/```(?:[\w-]+:live|live)\b/gi) || []).length,
-    beforeAfter: (src.match(/!\[[^\]]*before-after[^\]]*\]\([^)]*\|[^)]*\)/gi) || []).length,
+    mermaid,
+    chart,
+    quiz,
+    tabs,
+    liveCode,
+    beforeAfter,
+    editorial,
+    structured,
+    technical,
+    visual,
+    total,
   };
 };
 
@@ -141,6 +162,10 @@ export class BlogAnalyticsService {
       tabs: 0,
       liveCode: 0,
       beforeAfter: 0,
+      editorial: 0,
+      structured: 0,
+      technical: 0,
+      visual: 0,
     };
     let interactivePostsCount = 0;
 
@@ -166,8 +191,7 @@ export class BlogAnalyticsService {
       else readingBuckets["10+ dk"] += 1;
 
       const w = detectInteractiveWidgets(b.content);
-      const sumW = w.mermaid + w.chart + w.quiz + w.tabs + w.liveCode + w.beforeAfter;
-      if (sumW > 0) interactivePostsCount += 1;
+      if (w.total > 0) interactivePostsCount += 1;
       Object.keys(widgetTotals).forEach((k) => {
         widgetTotals[k] += w[k];
       });
@@ -330,9 +354,13 @@ export class BlogAnalyticsService {
           count,
         })),
         interactiveUsage: [
-          { name: "Mermaid Diyagram", count: widgetTotals.mermaid },
           { name: "Veri Grafiği (Chart)", count: widgetTotals.chart },
-          { name: "Etkileşimli Quiz", count: widgetTotals.quiz },
+          { name: "Soru / Quiz", count: widgetTotals.quiz },
+          { name: "Editoryal Bloklar (12)", count: widgetTotals.editorial },
+          { name: "Yapısal & Karar (10)", count: widgetTotals.structured },
+          { name: "Teknik & Mühendislik (10)", count: widgetTotals.technical },
+          { name: "Görsel & Etkileşimli (10)", count: widgetTotals.visual },
+          { name: "Mermaid Diyagram", count: widgetTotals.mermaid },
           { name: "Kod Sekmeleri (Tabs)", count: widgetTotals.tabs },
           { name: "Canlı JS Playground", count: widgetTotals.liveCode },
           { name: "Önce / Sonra Slider", count: widgetTotals.beforeAfter },

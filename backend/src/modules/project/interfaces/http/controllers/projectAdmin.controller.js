@@ -69,7 +69,54 @@ export const createProjectAdminController = (dependencies) => {
     res.json(await migrateProjectsUseCase({ dryRun: req.body?.dryRun !== false }, actor(req)));
   });
 
-  return { exportAll, exportOne, template, importJson, listRevisions, getRevision, restoreRevision, migrate };
+  const stats = handle(async (_req, res) => {
+    const data = await dependencies.projectAnalyticsService.getStats();
+    res.set("Cache-Control", "no-store");
+    res.json(data);
+  });
+
+  const bulkAction = handle(async (req, res) => {
+    const { ids, action, value } = req.body || {};
+    const result = await dependencies.projectAnalyticsService.bulkAction({ ids, action, value });
+    res.json(result);
+  });
+
+  const duplicate = handle(async (req, res) => {
+    const cloned = await dependencies.projectAnalyticsService.duplicateProject(req.params.id);
+    if (!cloned) {
+      res.status(404).json({ message: "Kopyalanacak proje bulunamadı." });
+      return;
+    }
+    res.status(201).json(cloned);
+  });
+
+  const exportCsv = handle(async (_req, res) => {
+    const { csv } = await dependencies.projectAnalyticsService.exportCsv();
+    res.set("Content-Type", "text/csv; charset=utf-8");
+    res.set("Content-Disposition", `attachment; filename="projeler-${stamp()}.csv"`);
+    res.set("Cache-Control", "no-store");
+    res.send(csv);
+  });
+
+  const uploadMedia = handle(async (req, res) => {
+    if (!req.file?.path) {
+      res.status(400).json({ message: "Yüklenecek görsel dosyası bulunamadı." });
+      return;
+    }
+    res.status(201).json({
+      url: req.file.path,
+      publicId: req.file.filename || "",
+      originalName: req.file.originalname || "",
+      mimeType: req.file.mimetype || "",
+      size: req.file.size || 0,
+    });
+  });
+
+  return {
+    exportAll, exportOne, template, importJson,
+    listRevisions, getRevision, restoreRevision, migrate,
+    stats, bulkAction, duplicate, exportCsv, uploadMedia,
+  };
 };
 
 export default createProjectAdminController;

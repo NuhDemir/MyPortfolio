@@ -115,3 +115,41 @@ export const restoreProjectRevision = (id, note = "") =>
 
 export const migrateProjects = (dryRun = true) =>
   call(() => axiosClient.post("/projects/admin/migrate", { dryRun }), "Geçiş başarısız.");
+
+export const getProjectAdminStats = () =>
+  call(() => axiosClient.get("/projects/admin/stats"), "Proje istatistikleri alınamadı.");
+
+export const bulkUpdateProjects = ({ ids, action, value }) =>
+  call(() => axiosClient.post("/projects/admin/bulk", { ids, action, value }), "Toplu işlem başarısız.");
+
+export const duplicateProjectAdmin = (id) =>
+  call(() => axiosClient.post(`/projects/admin/${id}/duplicate`), "Proje kopyalanamadı.");
+
+export const uploadProjectMedia = (file) => {
+  const fd = new FormData();
+  fd.append("image", file);
+  return call(
+    () =>
+      axiosClient.post("/projects/admin/media", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      }),
+    "Proje görseli yüklenemedi.",
+  );
+};
+
+export const downloadProjectsCsv = async () => {
+  try {
+    const res = await axiosClient.get("/projects/admin/export/csv", { responseType: "blob" });
+    const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `projeler-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    handleError(error, "CSV dışa aktarılırken");
+  }
+};

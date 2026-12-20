@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   exportProjectEnvelope,
   exportProjectsEnvelope,
@@ -8,7 +8,9 @@ import {
   listProjectRevisions,
   migrateProjects,
   restoreProjectRevision,
+  uploadProjectMedia,
 } from "../services/projectService";
+import { appendMediaToPayload, patchMediaSlotInPayload } from "../utils/jsonMediaSlots.js";
 import { downloadJson } from "./useAboutTransfer";
 
 export const PROJECT_FORMAT = "nuhdemir.projects";
@@ -72,11 +74,16 @@ export const useProjectTransfer = ({ onApplied } = {}) => {
   const [revisions, setRevisions] = useState([]);
   const [revisionFilter, setRevisionFilter] = useState("");
   const [migration, setMigration] = useState(null);
+  const skipPlanResetRef = useRef(false);
 
   const validation = useMemo(() => validateProjectsJson(json), [json]);
 
   useEffect(() => {
     try { json ? localStorage.setItem(DRAFT_KEY, json) : localStorage.removeItem(DRAFT_KEY); } catch { /* quota */ }
+    if (skipPlanResetRef.current) {
+      skipPlanResetRef.current = false;
+      return;
+    }
     setPlan(null);
   }, [json, mode]);
 
@@ -182,9 +189,34 @@ export const useProjectTransfer = ({ onApplied } = {}) => {
     onApplied?.();
   }), [run, loadRevisions, onApplied]);
 
+  const patchMediaSlot = useCallback(
+    (slot, nextUrl, options = {}) => {
+      if (!validation.data) return;
+      const updated = patchMediaSlotInPayload(validation.data, "project", slot, nextUrl, options);
+      skipPlanResetRef.current = true;
+      setJson(JSON.stringify(updated, null, 2));
+      setMessage({ tone: "ok", text: `"${slot.label}" görseli JSON'a işlendi. Hazır olduğunda Uygula'ya tıkla.` });
+    },
+    [validation.data],
+  );
+
+  const appendMediaSlot = useCallback(
+    (itemIndex, media) => {
+      if (!validation.data) return;
+      const updated = appendMediaToPayload(validation.data, "project", itemIndex, media);
+      skipPlanResetRef.current = true;
+      setJson(JSON.stringify(updated, null, 2));
+      setMessage({ tone: "ok", text: "Yeni galeri görseli JSON'a eklendi. Hazır olduğunda Uygula'ya tıkla." });
+    },
+    [validation.data],
+  );
+
   return {
     json, setJson, mode, setMode, note, setNote, busy, plan, message, issues, validation,
     revisions, revisionFilter, setRevisionFilter, migration,
+    uploadMedia: uploadProjectMedia,
+    patchMediaSlot,
+    appendMediaSlot,
     loadAll, loadOne, exportFile, copyExport, loadTemplate, pickFile, format, dryRun, apply,
     restore, openRevision, checkMigration, runMigration,
     clear: () => setJson(""),

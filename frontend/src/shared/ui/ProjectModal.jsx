@@ -1,5 +1,6 @@
 import React from "react";
 import { useEffect, useRef, useState } from "react";
+import DOMPurify from "dompurify";
 import { X, ExternalLink, Github } from "lucide-react";
 import "@shared/design-system/components/ProjectModal.css";
 
@@ -277,7 +278,7 @@ const ProjectModal = ({ project, isOpen, onClose }) => {
             {/* Proje hakkında detaylı bilgi (HTML olarak render edilir) */}
             <div className="project-modal-description">
               {hasDetailsHtml ? (
-                <div dangerouslySetInnerHTML={{ __html: project.details }} />
+                <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(project.details, { USE_PROFILES: { html: true } }) }} />
               ) : (
                 <>
                   {tagline ? (

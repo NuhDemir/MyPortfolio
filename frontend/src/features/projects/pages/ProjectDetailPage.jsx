@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
 import { useReducedMotion } from "framer-motion";
 import { useTheme } from "@core";
 import { usePalette } from "@shared/editorial/usePalette.js";
@@ -40,7 +39,7 @@ const ProjectMeta = ({ project }) => {
     author: { "@type": "Person", name: "Nuh Demir", url: SITE },
   };
   return (
-    <Helmet>
+    <>
       <title>{title}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={url} />
@@ -52,7 +51,7 @@ const ProjectMeta = ({ project }) => {
       <meta name="twitter:card" content="summary_large_image" />
       {project.seo?.keywords?.length > 0 && <meta name="keywords" content={project.seo.keywords.join(", ")} />}
       <script type="application/ld+json">{JSON.stringify(schema)}</script>
-    </Helmet>
+    </>
   );
 };
 

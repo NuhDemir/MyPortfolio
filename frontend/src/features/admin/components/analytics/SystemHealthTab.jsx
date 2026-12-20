@@ -8,6 +8,7 @@ import {
   Radio,
   RefreshCw,
   Server,
+  ShieldCheck,
   Terminal,
   Timer,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import {
   getPrometheusMetricsText,
   getStatusMonitorUrl,
   getSystemMetrics,
+  getOptimizationSnapshot,
 } from "../../services/analyticsService.js";
 import AdminDataTable from "../common/AdminDataTable.jsx";
 import { fmtNum, fmtTime, fmtUptime } from "./analyticsFormatters.jsx";
@@ -42,6 +44,7 @@ const TOOLTIP_STYLE = {
 
 const SystemHealthTab = () => {
   const [sys, setSys] = useState(null);
+  const [optimization, setOptimization] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [livePoll, setLivePoll] = useState(true);
@@ -53,8 +56,12 @@ const SystemHealthTab = () => {
     if (!silent) setLoading(true);
     setError("");
     try {
-      const res = await getSystemMetrics();
+      const [res, optimizationRes] = await Promise.all([
+        getSystemMetrics(),
+        getOptimizationSnapshot(),
+      ]);
       setSys(res);
+      setOptimization(optimizationRes);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -335,6 +342,110 @@ const SystemHealthTab = () => {
               </div>
             </section>
           </div>
+
+          {/* Build & Bundle Optimization Studio */}
+          <section className="anx-panel">
+            <header className="anx-panel__head">
+              <h2>Bundle &amp; Kod Bölme Optimizasyonu</h2>
+              <p>
+                Son Vite üretim çıktısı; gzip boyutu, ağır chunk'lar, paket sürümleri ve kaynak haritası güvenliği.
+              </p>
+            </header>
+
+            {optimization?.build ? (
+              <>
+                <div className="anx-kpis">
+                  <article className="anx-kpi">
+                    <div className="anx-kpi__top"><span>Toplam Chunk</span><Cpu size={16} /></div>
+                    <strong>{optimization.build.chunkCount}</strong>
+                    <small>JS/CSS üretim çıktısı</small>
+                  </article>
+                  <article className="anx-kpi">
+                    <div className="anx-kpi__top"><span>Ham / Gzip</span><HardDrive size={16} /></div>
+                    <strong>{optimization.build.totalGzipKb} KB</strong>
+                    <small>{optimization.build.totalRawKb} KB ham çıktı</small>
+                  </article>
+                  <article className="anx-kpi">
+                    <div className="anx-kpi__top"><span>Entry Gzip</span><Activity size={16} /></div>
+                    <strong>{optimization.build.entryGzipKb} KB</strong>
+                    <small>Bütçe: {optimization.budgets.entryGzipKb} KB</small>
+                  </article>
+                  <article className="anx-kpi">
+                    <div className="anx-kpi__top"><span>Source Map</span><ShieldCheck size={16} /></div>
+                    <strong>{optimization.runtimeChecks.hiddenSourceMaps ? "Hidden" : "Açık"}</strong>
+                    <small>Sentry üretim haritası modu</small>
+                  </article>
+                </div>
+
+                <div className="anx-grid-two">
+                  <section className="anx-panel anx-panel--flush">
+                    <header className="anx-panel__head">
+                      <h2>En Ağır Chunklar</h2>
+                      <p>Gzip boyutu 250 KB üzeri olanlar öncelikli bölme adaylarıdır.</p>
+                    </header>
+                    <AdminDataTable
+                      data={(optimization.build.topChunks || []).map((chunk) => ({
+                        file: chunk.file,
+                        raw: `${chunk.rawKb} KB`,
+                        gzip: `${chunk.gzipKb} KB`,
+                        type: chunk.type.toUpperCase(),
+                      }))}
+                      columns={[
+                        { accessorKey: "type", header: "Tür" },
+                        { accessorKey: "file", header: "Dosya", cell: ({ getValue }) => <code>{getValue()}</code> },
+                        { accessorKey: "raw", header: "Ham" },
+                        { accessorKey: "gzip", header: "Gzip", cell: ({ getValue }) => <strong>{getValue()}</strong> },
+                      ]}
+                      defaultPageSize={8}
+                      compact
+                      emptyText="Build manifestinde chunk bulunamadı."
+                    />
+                  </section>
+
+                  <section className="anx-panel anx-panel--flush">
+                    <header className="anx-panel__head">
+                      <h2>Bölme Önerileri</h2>
+                      <p>Gerçek build boyutuna göre otomatik aksiyon sırası.</p>
+                    </header>
+                    {optimization.splitCandidates?.length ? (
+                      <ul className="anx-feed">
+                        {optimization.splitCandidates.map((item) => (
+                          <li key={item.file}>
+                            <span className="anx-feed__ico"><AlertTriangle size={14} /></span>
+                            <div className="anx-feed__main">
+                              <strong>{item.file}</strong>
+                              <span>{item.gzipKb} KB gzip · {item.recommendation}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="anx-empty">Şu an 250 KB gzip üzeri kritik chunk bulunmuyor.</p>
+                    )}
+                  </section>
+                </div>
+
+                {optimization.packageVersions && (
+                  <section className="anx-panel">
+                    <header className="anx-panel__head">
+                      <h2>Kritik Sürüm &amp; Tedarik Zinciri</h2>
+                      <p>3D, render, diyagram ve chart motorlarının mevcut sürümleri.</p>
+                    </header>
+                    <div className="anx-kpis">
+                      {Object.entries(optimization.packageVersions).map(([name, version]) => (
+                        <article className="anx-kpi" key={name}>
+                          <div className="anx-kpi__top"><span>{name}</span></div>
+                          <strong><code>{version || "—"}</code></strong>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </>
+            ) : (
+              <p className="anx-empty">Henüz build-metrics.json bulunmadı; frontend `npm run build` çalıştırılmalı.</p>
+            )}
+          </section>
 
           {/* API Endpoint Latency Table (@tanstack/react-table + simple-statistics P95/P99) */}
           <section className="anx-panel">

@@ -1,13 +1,9 @@
-import { HelmetProvider } from "react-helmet-async";
-import { ThemeProvider } from "@core";
-import { UserRoleProvider } from "@core";
+import { ThemeProvider, UserRoleProvider } from "@core";
 
 export const AppProviders = ({ children }) => (
-  <HelmetProvider>
-    <ThemeProvider>
-      <UserRoleProvider>{children}</UserRoleProvider>
-    </ThemeProvider>
-  </HelmetProvider>
+  <ThemeProvider>
+    <UserRoleProvider>{children}</UserRoleProvider>
+  </ThemeProvider>
 );
 
 export default AppProviders;

@@ -3,6 +3,36 @@ import * as Sentry from "@sentry/react";
 let initialized = false;
 let enabled = false;
 
+const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const BEARER_RE = /Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
+
+const scrubString = (v) =>
+  typeof v === "string"
+    ? v.replace(EMAIL_RE, "[redacted-email]").replace(BEARER_RE, "Bearer [redacted]")
+    : v;
+
+const scrubEventPii = (event) => {
+  if (!event) return event;
+  if (event.user) {
+    delete event.user.email;
+    delete event.user.ip_address;
+  }
+  if (event.request?.headers) {
+    delete event.request.headers.Authorization;
+    delete event.request.headers.authorization;
+    delete event.request.headers.Cookie;
+    delete event.request.headers.cookie;
+  }
+  if (event.message) event.message = scrubString(event.message);
+  if (Array.isArray(event.breadcrumbs)) {
+    event.breadcrumbs = event.breadcrumbs.map((b) => ({
+      ...b,
+      message: scrubString(b.message),
+    }));
+  }
+  return event;
+};
+
 export const initClientSentry = () => {
   if (initialized) return enabled;
   initialized = true;
@@ -17,6 +47,7 @@ export const initClientSentry = () => {
       integrations: [Sentry.browserTracingIntegration()],
       tracesSampleRate: Number(import.meta.env.VITE_SENTRY_TRACES_RATE ?? 0.2),
       sendDefaultPii: false,
+      beforeSend: scrubEventPii,
     });
     enabled = true;
   } catch {

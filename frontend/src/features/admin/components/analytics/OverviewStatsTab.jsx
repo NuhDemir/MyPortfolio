@@ -37,10 +37,12 @@ import {
 } from "./analyticsFormatters.jsx";
 
 const TOOLTIP_STYLE = {
-  background: "var(--ds-surface)",
-  border: "1px solid var(--ds-border-soft)",
-  borderRadius: 10,
+  background: "var(--adm-surface, #f7f5f1)",
+  border: "1px solid var(--adm-line, rgba(18,17,16,0.12))",
+  borderRadius: 12,
   fontSize: 12.5,
+  color: "var(--adm-ink)",
+  boxShadow: "0 14px 30px rgba(0, 0, 0, 0.12)",
 };
 
 const TREND_LABEL = {
@@ -177,25 +179,25 @@ const OverviewStatsTab = ({ data }) => {
             >
               <defs>
                 <linearGradient id="anxViews" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#2563eb" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#ff7a45" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#ff7a45" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="anxVisitors" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#16a34a" stopOpacity={0.24} />
-                  <stop offset="95%" stopColor="#16a34a" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#2f6f5e" stopOpacity={0.28} />
+                  <stop offset="95%" stopColor="#2f6f5e" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.16)" />
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--adm-line, rgba(128,128,128,0.16))" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--adm-ink-2)" }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--adm-ink-2)" }} />
               <Tooltip contentStyle={TOOLTIP_STYLE} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Area
                 type="monotone"
                 dataKey="views"
                 name="Görüntüleme"
-                stroke="#2563eb"
-                strokeWidth={2}
+                stroke="#ff7a45"
+                strokeWidth={2.2}
                 fillOpacity={1}
                 fill="url(#anxViews)"
               />
@@ -203,7 +205,7 @@ const OverviewStatsTab = ({ data }) => {
                 type="monotone"
                 dataKey="visitors"
                 name="Tekil Ziyaretçi"
-                stroke="#16a34a"
+                stroke="#2f6f5e"
                 strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#anxVisitors)"
@@ -212,7 +214,7 @@ const OverviewStatsTab = ({ data }) => {
                 type="linear"
                 dataKey="trendViews"
                 name="Regresyon Trendi"
-                stroke="#f59e0b"
+                stroke="#c98a2e"
                 strokeWidth={2}
                 strokeDasharray="6 4"
                 dot={false}
@@ -296,8 +298,8 @@ const OverviewStatsTab = ({ data }) => {
                 <Bar
                   dataKey="views"
                   name="Görüntüleme"
-                  fill="#2563eb"
-                  radius={[4, 4, 0, 0]}
+                  fill="#ff7a45"
+                  radius={[6, 6, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -325,7 +327,7 @@ const OverviewStatsTab = ({ data }) => {
               <div key={row.dayLabel} className="anx-heatmap__row">
                 <span className="anx-heatmap__day">{row.dayLabel}</span>
                 {row.hours.map((count, hour) => {
-                  const intensity = count > 0 ? Math.max(0.18, count / heatmapMax) : 0;
+                  const intensity = count > 0 ? Math.max(0.2, count / heatmapMax) : 0;
                   return (
                     <span
                       key={hour}
@@ -333,8 +335,8 @@ const OverviewStatsTab = ({ data }) => {
                       style={{
                         background:
                           count > 0
-                            ? `rgba(37, 99, 235, ${intensity.toFixed(2)})`
-                            : "var(--ds-surface-2)",
+                            ? `rgba(255, 122, 69, ${intensity.toFixed(2)})`
+                            : "var(--adm-paper, var(--ds-surface-2))",
                       }}
                       title={`${row.dayLabel} ${String(hour).padStart(2, "0")}:00 — ${count} görüntüleme`}
                     />

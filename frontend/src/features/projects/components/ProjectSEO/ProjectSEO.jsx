@@ -1,4 +1,3 @@
-import { Helmet } from "react-helmet-async";
 import { getProjectTitle, getProjectTagline } from "../../utils/projectFormatters.js";
 
 const ProjectSEO = ({ project }) => {
@@ -27,7 +26,7 @@ const ProjectSEO = ({ project }) => {
   };
 
   return (
-    <Helmet>
+    <>
       <title>{title}</title>
       <meta name="description" content={description} />
       <meta property="og:title" content={title} />
@@ -36,10 +35,8 @@ const ProjectSEO = ({ project }) => {
       {image && <meta property="og:image" content={image} />}
       <meta property="og:url" content={url} />
       <meta name="twitter:card" content="summary_large_image" />
-      <script type="application/ld+json">
-        {JSON.stringify(schema)}
-      </script>
-    </Helmet>
+      <script type="application/ld+json">{JSON.stringify(schema)}</script>
+    </>
   );
 };
 

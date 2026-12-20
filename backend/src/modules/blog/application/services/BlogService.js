@@ -30,7 +30,11 @@ export class BlogService {
     const filter = isAdmin ? {} : { status: "published" };
     const blogs = await this.blogRepository.findAll(filter);
 
-    return blogs;
+    if (isAdmin) return blogs;
+    return blogs.map((blog) => ({
+      ...blog,
+      content: convertMarkdownToHtml(blog.content),
+    }));
   }
 
   async exportBlogsForJson() {
@@ -70,7 +74,11 @@ export class BlogService {
 
     await this.blogRepository.incrementViews(blog.id);
 
-    return blog;
+    if (isAdmin) return blog;
+    return {
+      ...blog,
+      content: convertMarkdownToHtml(blog.content),
+    };
   }
 
   async createBlog(data) {
@@ -95,7 +103,11 @@ export class BlogService {
     payload.slug = await this.ensureUniqueSlug(data.slug ?? data.title);
 
     const created = await this.blogRepository.create(payload);
-    return created;
+    if (!created) return created;
+    return {
+      ...created,
+      content: convertMarkdownToHtml(created.content),
+    };
   }
 
   async updateBlog(id, data) {
@@ -128,7 +140,10 @@ export class BlogService {
       throw new Error("Blog yazısı bulunamadı.");
     }
 
-    return updated;
+    return {
+      ...updated,
+      content: convertMarkdownToHtml(updated.content),
+    };
   }
 
   async deleteBlog(id) {

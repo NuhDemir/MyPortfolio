@@ -1,4 +1,5 @@
 import { useRef, useCallback, useMemo } from "react";
+import DOMPurify from "dompurify";
 import { highlightJson, formatJson, isValidJson } from "../../utils/jsonHighlighter.js";
 import "./JsonEditor.css";
 
@@ -68,7 +69,7 @@ const JsonEditor = ({ value, onChange, placeholder, rows = 15, validator }) => {
 
       <div className="json-editor__container">
         <pre ref={highlightRef} className="json-editor__highlight" aria-hidden="true"
-          dangerouslySetInnerHTML={{ __html: highlighted + "\n" }} />
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(highlighted + "\n", { USE_PROFILES: { html: true } }) }} />
         <textarea ref={textareaRef} value={value} onChange={handleChange}
           onScroll={syncScroll} onKeyDown={handleKeyDown} placeholder={placeholder}
           rows={rows} className="json-editor__textarea"

@@ -1,223 +1,541 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useReducedMotion } from "framer-motion";
 import { useTheme } from "@core";
 import { usePalette } from "@shared/editorial/usePalette.js";
-import { useLenis } from "@shared/editorial/useLenis.js";
 import { useEditorialBody } from "@shared/editorial/useEditorialBody.js";
-import { EASE_OUT } from "@shared/editorial/motionTokens.js";
+import { prefetchArtwork } from "@shared/editorial/imageStore.js";
 import EditorialNav from "@shared/editorial/EditorialNav.jsx";
-import { SplitTitle } from "@features/blog/editorial/parts.jsx";
+import { hasWebGL } from "@features/main/v3/hooks.js";
 import "@shared/editorial/editorial.css";
 import { useProjects } from "../editorial/useProjects.js";
-import { facetsOf, filterProjects, totalsOf } from "../editorial/project.js";
-import { Marquee, ProjectAmbience } from "../editorial/parts.jsx";
-import { CursorScreen, GridCard, IndexRow, Reel } from "../editorial/listParts.jsx";
-import { useFinePointer, useOpenProject } from "../editorial/hooks.js";
-import { releaseCurtain } from "../editorial/curtain.js";
-import "../editorial/projects-editorial.css";
+import { facetsOf, filterProjects } from "../editorial/project.js";
+import { openCurtain, releaseCurtain } from "../editorial/curtain.js";
+import { useFinePointer } from "../editorial/hooks.js";
+import { useGalleryScroll } from "../gallery3d/application/useGalleryScroll.js";
+import { useGalleryKeyboard } from "../gallery3d/application/useGalleryKeyboard.js";
+import { disposeAllProjectTextures } from "../gallery3d/scene/projectTextures.js";
+import GalleryAmbience from "../gallery3d/ui/GalleryAmbience.jsx";
+import GalleryHud from "../gallery3d/ui/GalleryHud.jsx";
+import GalleryIndexDrawer from "../gallery3d/ui/GalleryIndexDrawer.jsx";
+import {
+  GalleryCursor,
+  GalleryFallback2D,
+  GalleryOnboardHint,
+  GalleryShortcutsModal,
+  GalleryStageSkeleton,
+} from "../gallery3d/ui/GalleryExtras.jsx";
+import "../gallery3d/ProjectGallery.css";
 
-const VIEW_KEY = "px-view";
+const ProjectGalleryScene = lazy(() => import("../gallery3d/scene/ProjectGalleryScene.jsx"));
 
-const useWide = () => {
-  const q = "(min-width: 900px) and (hover: hover)";
-  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia(q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(q);
-    const on = () => setWide(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return wide;
-};
+const MODE_KEY = "nd_proj_3d_mode_v1";
+const ONBOARD_KEY = "nd_proj_3d_onboard_v1";
 
 /**
- * ProjectsListPage — "İşler": an exhibition in the site's editorial language.
- *   Masthead (giant serif, live totals, velocity ticker)
- *   → Reel: featured work pinned and scrolled sideways, centred one tints the page
- *   → Index: filterable list (cursor screen preview) or tilting grid
- *   → Contact call.
- * Opening a project grows its cover to full screen and hands over to the detail page.
+ * ProjectsListPage — 3D Diasec Architectural Glass Monolith Exhibition.
+ *
+ *   • Curved Gallery Arc (default) ↔ 3D Isometric Exhibition Table (`V`)
+ *   • Focus Inspect + 180° Laser-Engraved Technical Dossier Flip (`Space`)
+ *   • Live 3D Filtering (excluded monoliths glide into depth, matches morph)
+ *   • Portal Zoom-In → Curtain handoff into `ProjectDetailPage` (`Enter`)
+ *   • Dynamic cover-sampled ambient palette & blueprint grid scroll parallax
  */
 const ProjectsListPage = () => {
-  useLenis();
+  const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
+  const night = theme === "dark";
   const reduced = !!useReducedMotion();
   const fine = useFinePointer();
-  const wide = useWide();
   const { projects, status } = useProjects();
-  const open = useOpenProject(reduced);
+
+  const [webgl] = useState(() => typeof window !== "undefined" && hasWebGL());
+  const [webglLost, setWebglLost] = useState(false);
 
   const [kind, setKind] = useState("all");
   const [tech, setTech] = useState("");
   const [term, setTerm] = useState("");
-  const [view, setView] = useState(() => {
-    try { return localStorage.getItem(VIEW_KEY) || "list"; } catch { return "list"; }
+  const [mode, setMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(MODE_KEY);
+      return saved === "table" ? "table" : "arc";
+    } catch { return "arc"; }
   });
-  const [reelActive, setReelActive] = useState(null);
+
+  const [focusedId, setFocusedId] = useState(null);
+  const [flipped, setFlipped] = useState(false);
+  const [portalId, setPortalId] = useState(null);
   const [hovered, setHovered] = useState(null);
+  const [indexOpen, setIndexOpen] = useState(false);
+  const [focusSearch, setFocusSearch] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [showOnboard, setShowOnboard] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try { return !window.localStorage.getItem(ONBOARD_KEY); } catch { return false; }
+  });
 
-  // Leaving a row clears only after a beat, so gliding row → row never blinks.
-  const release = useRef(0);
-  const hover = useCallback((p) => {
-    clearTimeout(release.current);
-    if (p) { setHovered(p); return; }
-    release.current = setTimeout(() => setHovered(null), 160);
+  const rootRef = useRef(null);
+  const portalTimerRef = useRef(0);
+
+  const dismissOnboard = useCallback(() => {
+    setShowOnboard(false);
+    try { window.localStorage.setItem(ONBOARD_KEY, "1"); } catch { /* ignore */ }
   }, []);
-  useEffect(() => () => clearTimeout(release.current), []);
 
-  useEffect(() => { document.title = "İşler — Nuh Demir"; releaseCurtain(); }, []);
-  useEffect(() => { try { localStorage.setItem(VIEW_KEY, view); } catch { /* ignore */ } }, [view]);
+  useEffect(() => {
+    document.title = "İşler — Nuh Demir";
+    releaseCurtain();
+    return () => {
+      clearTimeout(portalTimerRef.current);
+      disposeAllProjectTextures();
+    };
+  }, []);
 
-  const featured = useMemo(() => {
-    const f = projects.filter((p) => p.featured);
-    return (f.length >= 3 ? f : projects).slice(0, 6);
-  }, [projects]);
+  useEffect(() => {
+    try { localStorage.setItem(MODE_KEY, mode); } catch { /* ignore */ }
+  }, [mode]);
+
   const facets = useMemo(() => facetsOf(projects), [projects]);
-  const totals = useMemo(() => totalsOf(projects), [projects]);
-  const visible = useMemo(() => filterProjects(projects, { kind, tech, term }), [projects, kind, tech, term]);
+  const visible = useMemo(
+    () => filterProjects(projects, { kind, tech, term }),
+    [projects, kind, tech, term],
+  );
+  const visibleIds = useMemo(() => visible.map((p) => p.id), [visible]);
+  const kinds = useMemo(
+    () => [{ id: "all", label: "Tümü", count: projects.length }, ...facets.kinds],
+    [projects.length, facets.kinds],
+  );
 
-  const focus = hovered || reelActive || projects[0];
-  const palette = usePalette(focus?.thumb);
-  useEditorialBody({ ...palette, dark: theme === "dark" });
-  const vars = { "--px-accent": palette.accent, "--px-deep": palette.deep, "--px-soft": palette.soft };
+  const unfocus = useCallback(() => {
+    setFlipped(false);
+    setFocusedId(null);
+  }, []);
 
-  const kinds = [{ id: "all", label: "Tümü", count: projects.length }, ...facets.kinds];
+  const focusedIdRef = useRef(null);
+  focusedIdRef.current = focusedId;
+
+  const scroll = useGalleryScroll({
+    count: visible.length,
+    reduced,
+    mode,
+    onIntent: () => {
+      dismissOnboard();
+      if (focusedIdRef.current != null && !portalId) unfocus();
+    },
+  });
+  const { goTo, setLocked, position, velocity, centered } = scroll;
+
+  useEffect(() => {
+    setLocked(focusedId != null || indexOpen || shortcutsOpen || mode === "table" || portalId != null);
+  }, [focusedId, indexOpen, shortcutsOpen, mode, portalId, setLocked]);
+
+  useEffect(() => {
+    if (focusedId && !visibleIds.includes(focusedId)) {
+      setFocusedId(null);
+      setFlipped(false);
+    }
+  }, [focusedId, visibleIds]);
+
+  const activeIndex = Math.min(Math.max(0, centered), Math.max(0, visible.length - 1));
+  const focusedProject = useMemo(
+    () => (focusedId ? visible.find((p) => p.id === focusedId) || null : null),
+    [focusedId, visible],
+  );
+  const activeProject = focusedProject || hovered || visible[activeIndex] || visible[0] || null;
+  const focusedVisibleIndex = focusedId ? visibleIds.indexOf(focusedId) : activeIndex;
+
+  const palette = usePalette(activeProject?.thumb || activeProject?.cover);
+  useEditorialBody({ ...palette, dark: night });
+  const vars = {
+    "--pg-accent": palette.accent,
+    "--pg-deep": palette.deep,
+    "--pg-soft": palette.soft,
+  };
+
+  useEffect(() => {
+    if (!visible.length) return;
+    const urls = [];
+    for (let o = -2; o <= 2; o += 1) {
+      const p = visible[((activeIndex + o) % visible.length + visible.length) % visible.length];
+      if (p?.cover || p?.thumb) urls.push(p.cover || p.thumb);
+    }
+    prefetchArtwork(urls);
+  }, [activeIndex, visible]);
+
+  const stageRef = useRef({
+    k: 1,
+    position,
+    velocity,
+    pointer: { x: 0, y: 0 },
+    inspectDrag: { x: 0, y: 0 },
+    justDragged: false,
+    tableScroll: 0,
+    mode: "arc",
+    centeredIndex: 0,
+    focusedId: null,
+    focusedVisibleIndex: 0,
+    flipped: false,
+    portalId: null,
+    reduced: false,
+  });
+  stageRef.current.position = position;
+  stageRef.current.velocity = velocity;
+  stageRef.current.mode = mode;
+  stageRef.current.centeredIndex = activeIndex;
+  stageRef.current.focusedId = focusedId;
+  stageRef.current.focusedVisibleIndex = focusedVisibleIndex;
+  stageRef.current.flipped = flipped;
+  stageRef.current.portalId = portalId;
+  stageRef.current.reduced = reduced;
+
+  useEffect(() => {
+    let inspectDragging = false;
+    let startX = 0;
+    let startY = 0;
+    let movedDist = 0;
+    let dragClearTimer = 0;
+
+    const onPointerDown = (e) => {
+      if (e.button !== 0 || stageRef.current.focusedId == null || stageRef.current.portalId != null) return;
+      if (e.target?.closest?.("button, a, input, [data-lenis-prevent]")) return;
+      inspectDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      movedDist = 0;
+    };
+
+    const onPointerMove = (e) => {
+      const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const ny = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+      stageRef.current.pointer.x = nx;
+      stageRef.current.pointer.y = ny;
+
+      if (inspectDragging) {
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        movedDist = Math.max(movedDist, Math.hypot(dx, dy));
+        stageRef.current.inspectDrag.x = Math.max(-2.2, Math.min(2.2, dx * 0.0095));
+        stageRef.current.inspectDrag.y = Math.max(-0.45, Math.min(0.45, dy * 0.0045));
+      }
+    };
+
+    const onPointerUp = () => {
+      if (!inspectDragging) return;
+      inspectDragging = false;
+      const draggedX = stageRef.current.inspectDrag.x;
+      if (movedDist > 7) {
+        stageRef.current.justDragged = true;
+        clearTimeout(dragClearTimer);
+        dragClearTimer = setTimeout(() => { stageRef.current.justDragged = false; }, 120);
+      }
+      // Rotating past ~70 degrees snaps smoothly into 180° front/back flip
+      if (Math.abs(draggedX) > 1.22) {
+        setFlipped((f) => !f);
+      }
+      stageRef.current.inspectDrag.x = 0;
+      stageRef.current.inspectDrag.y = 0;
+    };
+
+    const onWheelTable = (e) => {
+      if (stageRef.current.mode !== "table" || stageRef.current.focusedId != null) return;
+      if (e.target?.closest?.("[data-lenis-prevent]")) return;
+      const rows = Math.max(1, Math.ceil(visibleIds.length / (visibleIds.length <= 6 ? 3 : 4)));
+      const maxShift = Math.max(0, (rows - 2) * 1.4);
+      const next = stageRef.current.tableScroll + e.deltaY * 0.004;
+      stageRef.current.tableScroll = Math.max(-maxShift, Math.min(maxShift, next));
+    };
+
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerup", onPointerUp, { passive: true });
+    window.addEventListener("wheel", onWheelTable, { passive: true });
+    return () => {
+      clearTimeout(dragClearTimer);
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("wheel", onWheelTable);
+    };
+  }, [visibleIds.length]);
+
+  useEffect(() => {
+    stageRef.current.tableScroll = 0;
+  }, [mode, kind, tech, term]);
+
+  useEffect(() => {
+    if (reduced) return undefined;
+    let raf = 0;
+    let lastShift = NaN;
+    const tick = () => {
+      const shift = Math.round(position.current * 140 * 10) / 10;
+      if (shift !== lastShift && rootRef.current) {
+        lastShift = shift;
+        rootRef.current.style.setProperty("--pg-shift", `${shift}px`);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [position, reduced]);
+
+  const openPortal = useCallback((project, fallbackEl) => {
+    if (!project || portalId) return;
+    dismissOnboard();
+    const to = `/projects/${project.slug}`;
+
+    if (reduced || !webgl || webglLost) {
+      if (fallbackEl && project.cover && !reduced) {
+        openCurtain(fallbackEl.getBoundingClientRect(), project.cover, palette.deep).then(() => navigate(to));
+      } else {
+        navigate(to);
+      }
+      return;
+    }
+
+    setFocusedId(project.id);
+    setFlipped(false);
+    setPortalId(project.id);
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = Math.min(vw * 0.62, vh * 0.96);
+    const h = w / 1.58;
+    const rect = {
+      left: (vw - w) / 2,
+      top: (vh - h) / 2,
+      right: (vw + w) / 2,
+      bottom: (vh + h) / 2,
+      width: w,
+      height: h,
+    };
+
+    portalTimerRef.current = setTimeout(() => {
+      const src = project.cover || project.thumb;
+      if (src) {
+        openCurtain(rect, src, project.base || palette.deep || "#111").then(() => navigate(to));
+      } else {
+        navigate(to);
+      }
+    }, 340);
+  }, [portalId, dismissOnboard, reduced, webgl, webglLost, palette.deep, navigate]);
+
+  const handleSelectMonolith = useCallback((project, visIdx) => {
+    dismissOnboard();
+    if (portalId) return;
+
+    if (focusedId === project.id) {
+      setFlipped((f) => !f);
+      return;
+    }
+
+    if (mode === "table") {
+      setFocusedId(project.id);
+      setFlipped(false);
+      return;
+    }
+
+    if (visIdx !== activeIndex) {
+      goTo(visIdx);
+      return;
+    }
+
+    setFocusedId(project.id);
+    setFlipped(false);
+  }, [dismissOnboard, portalId, focusedId, mode, activeIndex, goTo]);
+
+  const handleFlipToggle = useCallback(() => {
+    dismissOnboard();
+    if (!activeProject) return;
+    if (focusedId !== activeProject.id) {
+      setFocusedId(activeProject.id);
+      setFlipped(true);
+    } else {
+      setFlipped((f) => !f);
+    }
+  }, [dismissOnboard, activeProject, focusedId]);
+
+  const handlePrev = useCallback(() => {
+    if (!visible.length || portalId) return;
+    dismissOnboard();
+    if (focusedId) {
+      const idx = visibleIds.indexOf(focusedId);
+      const prevIdx = (idx - 1 + visible.length) % visible.length;
+      setFocusedId(visible[prevIdx].id);
+      setFlipped(false);
+      goTo(prevIdx);
+    } else {
+      goTo(activeIndex - 1);
+    }
+  }, [visible, portalId, dismissOnboard, focusedId, visibleIds, goTo, activeIndex]);
+
+  const handleNext = useCallback(() => {
+    if (!visible.length || portalId) return;
+    dismissOnboard();
+    if (focusedId) {
+      const idx = visibleIds.indexOf(focusedId);
+      const nextIdx = (idx + 1) % visible.length;
+      setFocusedId(visible[nextIdx].id);
+      setFlipped(false);
+      goTo(nextIdx);
+    } else {
+      goTo(activeIndex + 1);
+    }
+  }, [visible, portalId, dismissOnboard, focusedId, visibleIds, goTo, activeIndex]);
+
+  const handleToggleMode = useCallback(() => {
+    dismissOnboard();
+    setFocusedId(null);
+    setFlipped(false);
+    setMode((m) => (m === "arc" ? "table" : "arc"));
+  }, [dismissOnboard]);
+
+  const handleEscape = useCallback(() => {
+    if (shortcutsOpen) { setShortcutsOpen(false); return; }
+    if (indexOpen) { setIndexOpen(false); return; }
+    if (flipped) { setFlipped(false); return; }
+    if (focusedId) { setFocusedId(null); return; }
+  }, [shortcutsOpen, indexOpen, flipped, focusedId]);
+
+  useGalleryKeyboard({
+    onPrev: handlePrev,
+    onNext: handleNext,
+    onFlipOrFocus: handleFlipToggle,
+    onOpen: () => activeProject && openPortal(activeProject),
+    onToggleMode: handleToggleMode,
+    onToggleIndex: () => { setFocusSearch(false); setIndexOpen((o) => !o); },
+    onOpenSearch: () => { setFocusSearch(true); setIndexOpen(true); },
+    onToggleShortcuts: () => setShortcutsOpen((o) => !o),
+    onEscape: handleEscape,
+  });
+
+  const handleJumpTo = useCallback((project, visIdx) => {
+    setFocusedId(null);
+    setFlipped(false);
+    if (mode === "table") {
+      setFocusedId(project.id);
+    } else {
+      goTo(visIdx);
+    }
+  }, [mode, goTo]);
+
+  const clearFilters = useCallback(() => {
+    setKind("all");
+    setTech("");
+    setTerm("");
+  }, []);
+
+  const hasActiveFilter = kind !== "all" || Boolean(tech) || Boolean(term.trim());
+
+  const cursorLabel = useMemo(() => {
+    if (!fine || indexOpen || shortcutsOpen || portalId) return "";
+    if (!hovered) return "";
+    if (focusedId === hovered.id) return flipped ? "ÖN YÜZ" : "ÇEVİR 180°";
+    if (mode === "arc" && visible[activeIndex]?.id !== hovered.id) return "ODAKLA";
+    return "İNCELE";
+  }, [fine, indexOpen, shortcutsOpen, portalId, hovered, focusedId, flipped, mode, visible, activeIndex]);
+
+  const use3D = webgl && !webglLost && status !== "loading" && projects.length > 0;
 
   return (
-    <main className="px px-list" style={vars} id="projects">
-      <ProjectAmbience artUrl={focus?.thumb} />
-      <EditorialNav night={theme === "dark"} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />
-      {fine && view === "list" && <CursorScreen project={hovered} reduced={reduced} />}
+    <main
+      ref={rootRef}
+      id="projects"
+      className={`pg ${night ? "tone-dark" : "tone-light"} ${focusedId ? "is-focus" : ""}`}
+      style={vars}
+    >
+      <GalleryAmbience
+        artUrl={activeProject?.cover || activeProject?.thumb}
+        reduced={reduced}
+        focused={Boolean(focusedId)}
+      />
 
-      {/* ── Masthead ─────────────────────────────────────────────────── */}
-      <header className="px-mast">
-        <div className="px-mast__top">
-          <span className="ed-eyebrow">Nuh Demir — Sergi</span>
-          <span className="ed-eyebrow">Web · Mobil · Backend</span>
-        </div>
-        <motion.span className="px-rule" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.3, ease: EASE_OUT }} />
-        <div className="px-mast__titlewrap">
-          <SplitTitle text="İşler" className="px-mast__title" reduced={reduced} delay={0.15} />
-          <motion.sup className="px-mast__count" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 0.8, ease: EASE_OUT }}>
-            ({String(totals.count).padStart(2, "0")})
-          </motion.sup>
-        </div>
-        <motion.span className="px-rule" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.3, ease: EASE_OUT, delay: 0.2 }} />
-        <motion.dl className="px-mast__facts" initial="hide" animate="show" transition={{ staggerChildren: 0.08, delayChildren: 0.6 }}>
-          {[
-            ["Proje", totals.count],
-            ["Yayında", totals.live],
-            ["Teknoloji", totals.tech],
-            ["Yıllar", totals.span],
-          ].map(([k, v]) => (
-            <motion.div key={k} variants={{ hide: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0 } }} transition={{ duration: 0.8, ease: EASE_OUT }}>
-              <dt className="ed-eyebrow">{k}</dt>
-              <dd>{v || "—"}</dd>
-            </motion.div>
-          ))}
-        </motion.dl>
-        <motion.p className="px-mast__lede" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1, duration: 1 }}>
-          Fikirden yayına kadar tasarlayıp geliştirdiğim işler. Her biri bir problemle başlıyor; nasıl düşündüğümü, neyi neden seçtiğimi ve sonunda ne değiştiğini anlatıyor.
-        </motion.p>
-      </header>
+      <EditorialNav night={night} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />
 
-      {projects.length > 0 && (
-        <Marquee
-          className="px-ticker"
-          items={projects.map((p) => p.title)}
-          reduced={reduced}
-          render={(t) => <>{t}<i aria-hidden="true">✳</i></>}
-        />
-      )}
+      {/* Hidden Lenis inertial scroll surface */}
+      <div ref={scroll.wrapperRef} className="pg-scroll" aria-hidden="true">
+        <div ref={scroll.contentRef} style={{ height: scroll.trackHeight }} />
+      </div>
 
-      {status === "loading" && (
-        <div className="px-loading" role="status">
-          <span className="px-loading__frames"><i /><i /><i /></span>
-          Sergi kuruluyor…
+      {/* 3D WebGL Diasec Glass Monolith Exhibition Stage */}
+      {status === "loading" && <GalleryStageSkeleton />}
+
+      {use3D && (
+        <div className={`pg-stage ${hovered ? "is-hover" : ""}`}>
+          <Suspense fallback={<GalleryStageSkeleton />}>
+            <ProjectGalleryScene
+              projects={projects}
+              visibleIds={visibleIds}
+              stage={stageRef}
+              accent={palette.accent}
+              night={night}
+              active={!indexOpen && !shortcutsOpen}
+              onSelect={handleSelectMonolith}
+              onOpenPortal={openPortal}
+              onHoverChange={setHovered}
+              onBgClick={() => { if (focusedId) unfocus(); }}
+              onContextLost={setWebglLost}
+            />
+          </Suspense>
         </div>
       )}
-      {status === "empty" && <p className="px-empty">Henüz yayınlanmış proje yok.</p>}
 
-      {/* ── Reel ──────────────────────────────────────────────────────── */}
-      {featured.length > 0 && (
-        <Reel projects={featured} onActive={setReelActive} onOpen={open} reduced={reduced} pinned={wide && !reduced} />
+      {/* Accessible 2D Editorial Fallback when WebGL unavailable/lost */}
+      {(!webgl || webglLost) && status !== "loading" && (
+        <GalleryFallback2D projects={visible} onOpen={openPortal} />
       )}
 
-      {/* ── Index ─────────────────────────────────────────────────────── */}
-      {projects.length > 0 && (
-        <section className="px-index" aria-label="Tüm projeler">
-          <div className="px-index__head">
-            <SplitTitle as="h2" text="Dizin" className="px-index__title" reduced={reduced} inView />
-            <span className="px-index__count">{String(visible.length).padStart(2, "0")} / {String(projects.length).padStart(2, "0")}</span>
-          </div>
+      {/* Swiss Editorial Exhibition HUD */}
+      <GalleryHud
+        project={activeProject}
+        visible={visible}
+        activeIndex={focusedId ? focusedVisibleIndex : activeIndex}
+        totalVisible={visible.length}
+        totalAll={projects.length}
+        kinds={kinds}
+        kind={kind}
+        onKindChange={(next) => { dismissOnboard(); setKind(next); }}
+        mode={mode}
+        onModeChange={(next) => { dismissOnboard(); setFocusedId(null); setFlipped(false); setMode(next); }}
+        focused={Boolean(focusedId)}
+        flipped={flipped}
+        onFlip={handleFlipToggle}
+        onUnfocus={unfocus}
+        onOpenPortal={openPortal}
+        onJumpTo={handleJumpTo}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        onOpenIndex={() => { setFocusSearch(false); setIndexOpen(true); }}
+        onOpenSearch={() => { setFocusSearch(true); setIndexOpen(true); }}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        hasActiveFilter={hasActiveFilter}
+        onClearFilters={clearFilters}
+        reduced={reduced}
+      />
 
-          <div className="px-filter">
-            <LayoutGroup id="px-kinds">
-              <div className="px-filter__kinds" role="tablist" aria-label="Platform">
-                {kinds.map((k) => (
-                  <button key={k.id} type="button" role="tab" aria-selected={kind === k.id} className={`px-kind ${kind === k.id ? "is-on" : ""}`} onClick={() => setKind(k.id)}>
-                    {k.label}<sup>{k.count}</sup>
-                    {kind === k.id && <motion.span layoutId="px-kind-line" className="px-kind__line" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
-                  </button>
-                ))}
-              </div>
-            </LayoutGroup>
-            <label className="px-search">
-              <span className="ed-eyebrow">Ara</span>
-              <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="proje, teknoloji, rol…" />
-            </label>
-            <div className="px-view" role="radiogroup" aria-label="Görünüm">
-              {[["list", "Liste"], ["grid", "Izgara"]].map(([id, label]) => (
-                <button key={id} type="button" role="radio" aria-checked={view === id} className={view === id ? "is-on" : ""} onClick={() => setView(id)}>{label}</button>
-              ))}
-            </div>
-          </div>
+      <GalleryOnboardHint show={showOnboard && status === "ready" && !focusedId} onDismiss={dismissOnboard} />
 
-          {facets.tech.length > 0 && (
-            <div className="px-chips" aria-label="Teknoloji">
-              {facets.tech.map((t) => (
-                <button key={t.id} type="button" className={`px-chip ${tech === t.id ? "is-on" : ""}`} aria-pressed={tech === t.id} onClick={() => setTech((cur) => (cur === t.id ? "" : t.id))}>
-                  {t.label}<sup>{t.count}</sup>
-                </button>
-              ))}
-            </div>
-          )}
+      {fine && use3D && <GalleryCursor label={cursorLabel} visible={Boolean(cursorLabel)} />}
 
-          <AnimatePresence mode="wait" initial={false}>
-            {view === "list" ? (
-              <motion.ol key="list" className={`px-rows ${hovered ? "has-hover" : ""}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-                <AnimatePresence mode="popLayout" initial={false}>
-                  {visible.map((p, i) => <IndexRow key={p.id} project={p} index={i} onHover={hover} onOpen={open} reduced={reduced} />)}
-                </AnimatePresence>
-              </motion.ol>
-            ) : (
-              <motion.ol key="grid" className="px-grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-                <AnimatePresence mode="popLayout" initial={false}>
-                  {visible.map((p, i) => <GridCard key={p.id} project={p} index={i} onHover={hover} onOpen={open} reduced={reduced} />)}
-                </AnimatePresence>
-              </motion.ol>
-            )}
-          </AnimatePresence>
+      <GalleryIndexDrawer
+        open={indexOpen}
+        focusSearch={focusSearch}
+        projects={projects}
+        visible={visible}
+        activeId={activeProject?.id}
+        kinds={kinds}
+        kind={kind}
+        onKindChange={setKind}
+        techChips={facets.tech}
+        tech={tech}
+        onTechToggle={(id) => setTech((cur) => (cur === id ? "" : id))}
+        term={term}
+        onTermChange={setTerm}
+        onJumpTo={handleJumpTo}
+        onOpenProject={openPortal}
+        onClose={() => setIndexOpen(false)}
+      />
 
-          {visible.length === 0 && (
-            <p className="px-empty">
-              Bu filtreyle proje yok.{" "}
-              <button type="button" className="px-link" onClick={() => { setKind("all"); setTech(""); setTerm(""); }}>Filtreleri temizle</button>
-            </p>
-          )}
-        </section>
-      )}
-
-      {/* ── Call ──────────────────────────────────────────────────────── */}
-      <section className="px-call" aria-label="İletişim">
-        <span className="px-rule" />
-        <span className="ed-eyebrow">Sıradaki proje seninki olabilir</span>
-        <Link to="/iletisim?konu=proje" className="px-call__link">
-          <SplitTitle as="span" text="Birlikte yapalım" className="px-call__title" reduced={reduced} inView />
-          <span className="px-call__arrow" aria-hidden="true">→</span>
-        </Link>
-      </section>
+      <GalleryShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </main>
   );
 };

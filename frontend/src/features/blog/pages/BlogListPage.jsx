@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+// eslint-disable-next-line no-unused-vars
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { Bookmark, Sparkles } from "lucide-react";
 import { usePalette } from "@shared/editorial/usePalette.js";
 import { useLenis } from "@shared/editorial/useLenis.js";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
@@ -10,13 +12,21 @@ import { useEditorialBody } from "@shared/editorial/useEditorialBody.js";
 import "../editorial/blog-portals.css";
 import { useTheme } from "@core";
 import { usePosts } from "../editorial/usePosts.js";
-import { categoriesOf, filterPosts, fmtNumber, totalReading } from "../editorial/post.js";
+import { categoriesOf, filterPosts, fmtNumber, readBookmarks, totalReading } from "../editorial/post.js";
 import { BlogAmbience, CreditsTable, ProofMarks, SplitTitle } from "../editorial/parts.jsx";
 import { CursorPolaroid, Polaroid, PolaroidStack } from "../editorial/Polaroid.jsx";
 import { NewsletterModal } from "../components/Newsletter/NewsletterModal.jsx";
 import "../editorial/blog-editorial.css";
 
 const PAGE = 8;
+
+const SORT_MODES = [
+  { id: "newest", label: "En Yeni" },
+  { id: "views", label: "En Çok Okunan" },
+  { id: "likes", label: "En Çok Beğenilen" },
+  { id: "interactive", label: "En İnteraktif" },
+  { id: "readingTime", label: "Kısa Okuma" },
+];
 
 const useFinePointer = () => {
   const [fine, setFine] = useState(() => typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
@@ -29,15 +39,15 @@ const useFinePointer = () => {
   return fine;
 };
 
-/** One line of the index: number · title · facts. Hover lends the page its cover. */
-const PostRow = ({ post, index, onHover, reduced }) => (
+/** One line of the index: number · title · interactive richness · facts. */
+const PostRow = ({ post, index, isSaved, onHover, reduced }) => (
   <motion.li
     layout={!reduced}
     className="bx-rows__item"
-    initial={{ opacity: 0, y: reduced ? 0 : 36 }}
+    initial={{ opacity: 0, y: reduced ? 0 : 32 }}
     animate={{ opacity: 1, y: 0 }}
     exit={{ opacity: 0, transition: { duration: 0.2 } }}
-    transition={{ duration: 0.8, ease: EASE_OUT, delay: reduced ? 0 : Math.min(index, 8) * 0.05 }}
+    transition={{ duration: 0.72, ease: EASE_OUT, delay: reduced ? 0 : Math.min(index, 8) * 0.045 }}
   >
     <Link
       to={`/blog/${post.slug}`}
@@ -53,11 +63,25 @@ const PostRow = ({ post, index, onHover, reduced }) => (
         initial={{ scaleX: reduced ? 1 : 0 }}
         whileInView={{ scaleX: 1 }}
         viewport={{ once: true }}
-        transition={{ duration: 1.2, ease: EASE_OUT }}
+        transition={{ duration: 1.1, ease: EASE_OUT }}
       />
       <span className="bx-row__num">{String(index + 1).padStart(2, "0")}</span>
-      <span className="bx-row__thumb" aria-hidden="true"><Polaroid src={post.cover} tilt={index % 2 ? 4 : -4} reduced={reduced} develop={false} /></span>
-      <span className="bx-row__title">{post.title}</span>
+      <span className="bx-row__thumb" aria-hidden="true">
+        <Polaroid src={post.cover} tilt={index % 2 ? 4 : -4} reduced={reduced} develop={false} />
+      </span>
+      <span className="bx-row__title">
+        {post.title}
+        {post.interactiveCount > 0 && (
+          <em className="bx-row__rich" title={post.interactiveLabels.join(" · ")}>
+            <Sparkles size={11} /> {post.interactiveCount} blok
+          </em>
+        )}
+        {isSaved && (
+          <em className="bx-row__saved" title="Yer imlerinde kayıtlı">
+            <Bookmark size={11} fill="currentColor" />
+          </em>
+        )}
+      </span>
       <span className="bx-row__facts">
         <span className="bx-row__cat">{post.category}</span>
         <span>{post.readingTime ? `${post.readingTime} dk` : ""}</span>
@@ -68,11 +92,6 @@ const PostRow = ({ post, index, onHover, reduced }) => (
   </motion.li>
 );
 
-/**
- * BlogListPage — "Yazılar": an editorial index in the homepage's language.
- * Masthead → featured post on a pile of polaroids → filterable index whose
- * hovered row lends its cover (cursor polaroid) and palette (whole page) → newsletter.
- */
 const BlogListPage = () => {
   useLenis();
   const { theme, toggleTheme } = useTheme();
@@ -81,8 +100,11 @@ const BlogListPage = () => {
   const { posts, status } = usePosts();
   const [category, setCategory] = useState("tümü");
   const [term, setTerm] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
+  const [onlySaved, setOnlySaved] = useState(false);
+  const [savedSlugs] = useState(() => readBookmarks());
   const [hovered, setHovered] = useState(null);
-  // Leaving a row only clears after a beat, so gliding row → row never blinks.
+
   const releaseRef = useRef(null);
   const hover = useCallback((post) => {
     clearTimeout(releaseRef.current);
@@ -94,15 +116,19 @@ const BlogListPage = () => {
   const [newsletter, setNewsletter] = useState(false);
 
   useEffect(() => { document.title = "Yazılar — Nuh Demir"; }, []);
-  useEffect(() => { setLimit(PAGE); }, [category, term]);
+  useEffect(() => { setLimit(PAGE); }, [category, term, onlySaved, sortBy]);
 
   const featured = posts[0] || null;
   const categories = useMemo(() => categoriesOf(posts), [posts]);
-  const filtered = useMemo(() => filterPosts(posts, { category, term }), [posts, category, term]);
+  const filtered = useMemo(
+    () => filterPosts(posts, { category, term, onlySaved, savedSlugs, sortBy }),
+    [posts, category, term, onlySaved, savedSlugs, sortBy],
+  );
   const visible = filtered.slice(0, limit);
   const palette = usePalette(hovered?.cover || featured?.cover);
   useEditorialBody({ ...palette, dark: theme === "dark" });
   const lastDate = featured?.dateLabel;
+  const totalInteractive = useMemo(() => posts.reduce((s, p) => s + (p.interactiveCount || 0), 0), [posts]);
 
   const vars = { "--bx-accent": palette.accent, "--bx-deep": palette.deep, "--bx-soft": palette.soft };
 
@@ -117,7 +143,7 @@ const BlogListPage = () => {
         <ProofMarks />
         <div className="bx-mast__top">
           <span className="ed-eyebrow">Nuh Demir — Defter</span>
-          <span className="ed-eyebrow">Yazılım · Mimari · Altyapı</span>
+          <span className="ed-eyebrow">Yazılım · Mimari · İnteraktif Rehberler</span>
         </div>
         <motion.span className="bx-hr" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.3, ease: EASE_OUT }} />
         <div className="bx-mast__titlewrap">
@@ -137,6 +163,7 @@ const BlogListPage = () => {
           {categories.slice(1).map((c) => c.id).join(", ") || "—"}
           <span className="ed-eyebrow">Toplam okuma</span>
           {totalReading(posts)} dk
+          {totalInteractive > 0 && <><span className="ed-eyebrow">İnteraktif blok</span>{totalInteractive}</>}
           {lastDate && <><span className="ed-eyebrow">Son yazı</span>{lastDate}</>}
         </motion.p>
       </header>
@@ -168,6 +195,7 @@ const BlogListPage = () => {
               rows={[
                 ["Kategori", featured.category],
                 ["Okuma", featured.readingTime ? `${featured.readingTime} dk` : ""],
+                ["İnteraktif", featured.interactiveCount > 0 ? `${featured.interactiveCount} blok` : ""],
                 ["Yayın", featured.dateLabel],
                 ["Okunma", featured.views ? fmtNumber(featured.views) : ""],
               ]}
@@ -191,32 +219,66 @@ const BlogListPage = () => {
                     key={c.id}
                     type="button"
                     role="tab"
-                    aria-selected={category === c.id}
-                    className={`bx-cat ${category === c.id ? "is-on" : ""}`}
-                    onClick={() => setCategory(c.id)}
+                    aria-selected={category === c.id && !onlySaved}
+                    className={`bx-cat ${category === c.id && !onlySaved ? "is-on" : ""}`}
+                    onClick={() => { setOnlySaved(false); setCategory(c.id); }}
                   >
                     {c.id}<sup>{c.count}</sup>
-                    {category === c.id && <motion.span layoutId="bx-cat-line" className="bx-cat__line" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
+                    {category === c.id && !onlySaved && (
+                      <motion.span layoutId="bx-cat-line" className="bx-cat__line" transition={{ type: "spring", stiffness: 380, damping: 32 }} />
+                    )}
                   </button>
                 ))}
+                {savedSlugs.length > 0 && (
+                  <button
+                    type="button"
+                    className={`bx-cat ${onlySaved ? "is-on" : ""}`}
+                    onClick={() => setOnlySaved((v) => !v)}
+                  >
+                    <Bookmark size={12} fill={onlySaved ? "currentColor" : "none"} /> Kaydedilenler<sup>{savedSlugs.length}</sup>
+                  </button>
+                )}
               </div>
             </LayoutGroup>
-            <label className="bx-search">
-              <span className="ed-eyebrow">Ara</span>
-              <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="başlık, etiket, konu…" />
-            </label>
+
+            <div className="bx-filter__right">
+              <select
+                className="bx-sort-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                aria-label="Yazıları sırala"
+              >
+                {SORT_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+
+              <label className="bx-search">
+                <span className="ed-eyebrow">Ara</span>
+                <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="başlık, etiket, blok…" />
+              </label>
+            </div>
           </div>
 
           <LayoutGroup id="bx-rows">
             <ol className={`bx-rows ${hovered ? "has-hover" : ""}`}>
               <AnimatePresence mode="popLayout" initial={false}>
                 {visible.map((p, i) => (
-                  <PostRow key={p.id} post={p} index={i} onHover={hover} reduced={reduced} />
+                  <PostRow
+                    key={p.id}
+                    post={p}
+                    index={i}
+                    isSaved={savedSlugs.includes(p.slug)}
+                    onHover={hover}
+                    reduced={reduced}
+                  />
                 ))}
               </AnimatePresence>
             </ol>
           </LayoutGroup>
-          {filtered.length === 0 && <p className="bx-empty">“{term}” için sonuç yok.</p>}
+          {filtered.length === 0 && (
+            <p className="bx-empty">
+              {onlySaved ? "Kaydedilmiş yazın bulunmuyor." : `“${term}” için sonuç yok.`}
+            </p>
+          )}
           {filtered.length > limit && (
             <button type="button" className="bx-more" onClick={() => setLimit((l) => l + PAGE)}>
               Daha fazla <span>{filtered.length - limit}</span>

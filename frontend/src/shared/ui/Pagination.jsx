@@ -1,13 +1,12 @@
-import PropTypes from "prop-types";
 import "./Pagination.css";
 
 const Pagination = ({
   currentPage,
   totalPages,
   onPageChange,
-  itemsPerPage,
-  totalItems,
-  onItemsPerPageChange,
+  itemsPerPage = 10,
+  totalItems = 0,
+  onItemsPerPageChange = null,
 }) => {
   const getPageNumbers = () => {
     const pages = [];
@@ -161,21 +160,6 @@ const Pagination = ({
       </div>
     </div>
   );
-};
-
-Pagination.propTypes = {
-  currentPage: PropTypes.number.isRequired,
-  totalPages: PropTypes.number.isRequired,
-  onPageChange: PropTypes.func.isRequired,
-  itemsPerPage: PropTypes.number,
-  totalItems: PropTypes.number,
-  onItemsPerPageChange: PropTypes.func,
-};
-
-Pagination.defaultProps = {
-  itemsPerPage: 10,
-  totalItems: 0,
-  onItemsPerPageChange: null,
 };
 
 export default Pagination;

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import JsonEditor from "../common/JsonEditor.jsx";
+import JsonMediaUploaderPanel from "../common/JsonMediaUploaderPanel.jsx";
 import { useBlogTransfer, validateBlogsJson } from "../../hooks/useBlogTransfer.js";
 import "../../styles/about-management.css";
 import "../projectManagement/ProjectJsonPanel.css";
@@ -317,6 +318,16 @@ export const BlogJsonPanel = ({ blogs = [], onApplied, transfer, onQuickCover })
               ))}
             </ol>
           </div>
+        )}
+
+        {t.plan && !t.plan.failed && t.validation.valid && (
+          <JsonMediaUploaderPanel
+            domain="blog"
+            data={t.validation.data}
+            onUploadMedia={t.uploadMedia}
+            onPatchSlot={t.patchMediaSlot}
+            onAppendMedia={t.appendMediaSlot}
+          />
         )}
 
         <div className="abt-json__footer">

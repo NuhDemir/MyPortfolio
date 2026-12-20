@@ -17,7 +17,12 @@ export const createProjectRouter = ({ middleware, ...dependencies }) => {
   const admin = [middleware.protect, middleware.authorizeAdmin];
   const mongoId = (req, res, next) => (/^[0-9a-fA-F]{24}$/.test(req.params.id) ? next() : res.status(404).json({ message: "Proje bulunamadı." }));
 
-  // ── Admin: JSON transfer, revisions, migration (before "/:id") ──────────
+  // ── Admin: stats, bulk, duplicate, CSV, media upload, JSON transfer, revisions (before "/:id")
+  router.get("/admin/stats", ...admin, adminController.stats);
+  router.get("/admin/export/csv", ...admin, adminController.exportCsv);
+  router.post("/admin/media", ...admin, upload.single("image"), adminController.uploadMedia);
+  router.post("/admin/bulk", ...admin, adminController.bulkAction);
+  router.post("/admin/:id/duplicate", ...admin, mongoId, adminController.duplicate);
   router.get("/admin/export", ...admin, adminController.exportAll);
   router.get("/admin/export/:idOrSlug", ...admin, adminController.exportOne);
   router.get("/admin/template", ...admin, adminController.template);

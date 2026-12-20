@@ -1,0 +1,154 @@
+{
+  "builtAt": "2026-12-20T11:48:54.053Z",
+  "chunkCount": 215,
+  "totalRawKb": 13215.8,
+  "totalGzipKb": 3856.9,
+  "entryRawKb": 1683.8,
+  "entryGzipKb": 506.5,
+  "topChunks": [
+    {
+      "file": "assets/render-O7CIS3YK-B9OQ7gYC.js",
+      "name": "render-O7CIS3YK",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 2099.8,
+      "gzipKb": 604.8
+    },
+    {
+      "file": "assets/index-BAxJRnDg.js",
+      "name": "index",
+      "type": "js",
+      "isEntry": true,
+      "rawKb": 940.8,
+      "gzipKb": 331.6
+    },
+    {
+      "file": "assets/three-vendor-PFEPXdpS.js",
+      "name": "three-vendor",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 902.2,
+      "gzipKb": 248
+    },
+    {
+      "file": "assets/cynefin-OW5HDTMX-GVF3BKWE-AMRCHtFB.js",
+      "name": "cynefin-OW5HDTMX-GVF3BKWE",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 710,
+      "gzipKb": 157.4
+    },
+    {
+      "file": "assets/mermaid.core-BKrBxT17.js",
+      "name": "mermaid.core",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 623.4,
+      "gzipKb": 151.7
+    },
+    {
+      "file": "assets/cynefin-OW5HDTMX-BsGs9kSo.js",
+      "name": "cynefin-OW5HDTMX",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 674.5,
+      "gzipKb": 151.5
+    },
+    {
+      "file": "assets/charts-vendor-BRqRXE4j.js",
+      "name": "charts-vendor",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 519.7,
+      "gzipKb": 147.4
+    },
+    {
+      "file": "assets/chunk-7XDTSPCN-C_vOuUEH.js",
+      "name": "chunk-7XDTSPCN",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 459.1,
+      "gzipKb": 147.1
+    },
+    {
+      "file": "assets/cytoscape.esm-OHoSUKFD.js",
+      "name": "cytoscape.esm",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 433.4,
+      "gzipKb": 139.1
+    },
+    {
+      "file": "assets/telemetry-vendor-DBMNQ9kj.js",
+      "name": "telemetry-vendor",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 378.2,
+      "gzipKb": 126.1
+    },
+    {
+      "file": "assets/markdown-vendor-D_X9apeD.js",
+      "name": "markdown-vendor",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 362.2,
+      "gzipKb": 107.2
+    },
+    {
+      "file": "assets/katex-N6JRN4PM-X4tLpC87.js",
+      "name": "katex-N6JRN4PM",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 260.2,
+      "gzipKb": 77.8
+    },
+    {
+      "file": "assets/katex-C5jXJg4s.js",
+      "name": "katex",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 255.2,
+      "gzipKb": 75.8
+    },
+    {
+      "file": "assets/react-vendor-mLgbvKU-.js",
+      "name": "react-vendor",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 217.9,
+      "gzipKb": 70.3
+    },
+    {
+      "file": "assets/architectureDiagram-5GKGNRK7-C4PU3XN7-Srxvg8bt.js",
+      "name": "architectureDiagram-5GKGNRK7-C4PU3XN7",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 151.7,
+      "gzipKb": 43.4
+    },
+    {
+      "file": "assets/swimlanes-XN3QIQJK-N6N2CCQ6-lIqvavvv.js",
+      "name": "swimlanes-XN3QIQJK-N6N2CCQ6",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 119.6,
+      "gzipKb": 42.7
+    },
+    {
+      "file": "assets/motion-vendor-CuHZgfQi.js",
+      "name": "motion-vendor",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 126.5,
+      "gzipKb": 42.4
+    },
+    {
+      "file": "assets/architectureDiagram-5GKGNRK7-CkqpRGDA.js",
+      "name": "architectureDiagram-5GKGNRK7",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 148.4,
+      "gzipKb": 42.2
+    }
+  ]
+}

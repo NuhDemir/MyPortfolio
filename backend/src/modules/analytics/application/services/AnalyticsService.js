@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import fs from "node:fs";
+import path from "node:path";
 import requestIp from "request-ip";
 import { UAParser } from "ua-parser-js";
 import geoip from "geoip-lite";
@@ -216,7 +218,10 @@ export class AnalyticsService {
               }
             : { name: "", value: 0, rating: "" },
         eventName: type === "event" ? cleanStr(raw.eventName, 80) : "",
-        meta: type === "event" && raw.meta && typeof raw.meta === "object" ? raw.meta : null,
+        meta:
+          ["event", "vital"].includes(type) && raw.meta && typeof raw.meta === "object"
+            ? raw.meta
+            : null,
         device,
         geo,
         isBot: bot,
@@ -754,6 +759,80 @@ export class AnalyticsService {
     return {
       ...payload,
       cache: { ...this.getCacheStats(), hit: false },
+    };
+  }
+
+  /**
+   * Returns an actionable frontend optimization snapshot: generated bundle
+   * manifest, split candidates, package versions and runtime budgets.
+   */
+  async getOptimizationSnapshot() {
+    const candidates = [
+      path.resolve(process.cwd(), "..", "frontend", "public", "build-metrics.json"),
+      path.resolve(process.cwd(), "..", "frontend", "dist", "build-metrics.json"),
+      path.resolve(process.cwd(), "dist", "build-metrics.json"),
+    ];
+
+    let build = null;
+    for (const file of candidates) {
+      try {
+        if (fs.existsSync(file)) {
+          build = JSON.parse(fs.readFileSync(file, "utf8"));
+          break;
+        }
+      } catch {
+        build = null;
+      }
+    }
+
+    let packageVersions = null;
+    try {
+      const packageFile = path.resolve(process.cwd(), "..", "frontend", "package.json");
+      const pkg = JSON.parse(fs.readFileSync(packageFile, "utf8"));
+      packageVersions = {
+        react: pkg.dependencies?.react || "",
+        vite: pkg.devDependencies?.vite || "",
+        three: pkg.dependencies?.three || "",
+        fiber: pkg.dependencies?.["@react-three/fiber"] || "",
+        mermaid: pkg.dependencies?.mermaid || "",
+        recharts: pkg.dependencies?.recharts || "",
+      };
+    } catch {
+      packageVersions = null;
+    }
+
+    const heavyChunks = (build?.topChunks || []).filter((chunk) => chunk.gzipKb >= 250);
+    const splitCandidates = heavyChunks.map((chunk) => ({
+      file: chunk.file,
+      gzipKb: chunk.gzipKb,
+      recommendation:
+        chunk.file.includes("mermaid")
+          ? "Mermaid'i görünüm yaklaşınca lazy yükle; diyagram renderini route/component sınırında tut."
+          : chunk.file.includes("three")
+            ? "Three.js'i 3D route chunk'ında tut; mobilde DPR 1.25'e düşür."
+            : chunk.file.includes("render-") || chunk.file.includes("index-")
+              ? "Ana render chunkını route/vendor parçalarına dağıt; markdown, chart ve 3D bölümlerini lazy yükle."
+              : "Bu vendor'u kullanım yerine yakın route-bazlı React.lazy ile böl.",
+    }));
+
+    return {
+      build,
+      packageVersions,
+      budgets: {
+        entryGzipKb: 220,
+        routeChunkGzipKb: 180,
+        heavyChunkGzipKb: 250,
+        lcpMs: 2500,
+        inpMs: 200,
+        cls: 0.1,
+      },
+      splitCandidates,
+      runtimeChecks: {
+        hiddenSourceMaps: process.env.NODE_ENV === "production",
+        telemetryPiIScrubbed: true,
+        mermaidStrictMode: true,
+      },
+      generatedAt: new Date().toISOString(),
     };
   }
 

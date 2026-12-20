@@ -18,6 +18,7 @@ export const createBlogRouter = ({ middleware, ...dependencies }) => {
   // ── Admin: analytics, bulk ops, CSV, JSON transfer & revisions (must stay before "/:slug") ──
   router.get("/admin/stats", ...admin, adminController.stats);
   router.get("/admin/export/csv", ...admin, adminController.exportCsv);
+  router.post("/admin/media", ...admin, upload.single("image"), adminController.uploadMedia);
   router.get("/admin/export", ...admin, adminController.exportAll);
   router.get("/admin/export/:idOrSlug", ...admin, adminController.exportOne);
   router.get("/admin/template", ...admin, adminController.template);

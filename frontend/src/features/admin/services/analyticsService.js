@@ -35,6 +35,15 @@ export const getSystemMetrics = async () => {
   }
 };
 
+export const getOptimizationSnapshot = async () => {
+  try {
+    const { data } = await axiosClient.get("/analytics/admin/optimization");
+    return data;
+  } catch (error) {
+    throw extractErr(error, "Optimizasyon performans verileri alınamadı.");
+  }
+};
+
 export const getPrometheusMetricsText = async () => {
   try {
     const { data } = await axiosClient.get("/analytics/admin/metrics", {
@@ -109,6 +118,7 @@ export default {
   getAnalyticsOverview,
   getAnalyticsLogs,
   getSystemMetrics,
+  getOptimizationSnapshot,
   getPrometheusMetricsText,
   getCronStatus,
   runCronJob,

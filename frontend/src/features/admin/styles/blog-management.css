@@ -620,6 +620,70 @@
 .blg-priority-row input { accent-color: var(--_accent); }
 .blg-seo-collapse { padding-top: 8px; border-top: 1px dashed var(--_line); }
 
+/* ── 48-Block Studio Inserter Palette ─────────────────────────────────── */
+.blg-snip-btn.is-palette { border-color: color-mix(in oklab, var(--_accent) 45%, var(--_line)); color: var(--_accent); }
+.blg-snip-btn.is-palette.is-on { background: var(--_accent); color: #fff; }
+.blg-block-palette {
+  margin: 10px 0 12px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in oklab, var(--_accent) 30%, var(--_line));
+  background: color-mix(in oklab, var(--_paper) 82%, var(--_surface));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.blg-block-palette__top { display: flex; flex-direction: column; gap: 10px; }
+.blg-block-palette__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--_line);
+  background: var(--_surface);
+  color: var(--_ink-2);
+}
+.blg-block-palette__search input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--_ink); font-size: 13px; }
+.blg-block-palette__cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.blg-block-palette__cats button {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--_line);
+  background: var(--_surface);
+  color: var(--_ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.blg-block-palette__cats button.is-on { background: var(--_ink); color: var(--_paper); border-color: var(--_ink); }
+.blg-block-palette__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.blg-block-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--_line);
+  background: var(--_surface);
+  color: var(--_ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s, transform 0.18s;
+}
+.blg-block-item:hover { border-color: var(--_accent); transform: translateY(-1px); }
+.blg-block-item__top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.blg-block-item__top strong { font-size: 12.5px; }
+.blg-block-item__top code { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: color-mix(in oklab, var(--_accent) 14%, transparent); color: var(--_accent); }
+.blg-block-item span { font-size: 11px; color: var(--_ink-2); line-height: 1.35; }
+
 /* ── 28-KPI Analytics & Audit Panels ───────────────────────────────────── */
 .blg-analytics, .blg-audit { display: flex; flex-direction: column; gap: 18px; }
 .blg-analytics__bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }

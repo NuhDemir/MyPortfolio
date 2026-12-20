@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   exportBlogEnvelope,
   exportBlogsEnvelope,
@@ -7,7 +7,9 @@ import {
   importBlogsJson,
   listBlogRevisions,
   restoreBlogRevision,
+  uploadBlogMedia,
 } from "../services/blogService.js";
+import { appendMediaToPayload, patchMediaSlotInPayload } from "../utils/jsonMediaSlots.js";
 import { downloadJson } from "./useAboutTransfer.js";
 
 export const BLOG_FORMAT = "nuhdemir.blogs";
@@ -112,6 +114,7 @@ export const useBlogTransfer = ({ onApplied } = {}) => {
   const [issues, setIssues] = useState([]);
   const [revisions, setRevisions] = useState([]);
   const [revisionFilter, setRevisionFilter] = useState("");
+  const skipPlanResetRef = useRef(false);
 
   const validation = useMemo(() => validateBlogsJson(json), [json]);
 
@@ -121,6 +124,10 @@ export const useBlogTransfer = ({ onApplied } = {}) => {
       else localStorage.removeItem(DRAFT_KEY);
     } catch {
       /* quota */
+    }
+    if (skipPlanResetRef.current) {
+      skipPlanResetRef.current = false;
+      return;
     }
     setPlan(null);
   }, [json, mode]);
@@ -300,6 +307,28 @@ export const useBlogTransfer = ({ onApplied } = {}) => {
     [run],
   );
 
+  const patchMediaSlot = useCallback(
+    (slot, nextUrl, options = {}) => {
+      if (!validation.data) return;
+      const updated = patchMediaSlotInPayload(validation.data, "blog", slot, nextUrl, options);
+      skipPlanResetRef.current = true;
+      setJson(JSON.stringify(updated, null, 2));
+      setMessage({ tone: "ok", text: `"${slot.label}" görseli JSON'a işlendi. Hazır olduğunda Uygula'ya tıkla.` });
+    },
+    [validation.data],
+  );
+
+  const appendMediaSlot = useCallback(
+    (itemIndex, media) => {
+      if (!validation.data) return;
+      const updated = appendMediaToPayload(validation.data, "blog", itemIndex, media);
+      skipPlanResetRef.current = true;
+      setJson(JSON.stringify(updated, null, 2));
+      setMessage({ tone: "ok", text: "Yeni görsel JSON'a eklendi. Hazır olduğunda Uygula'ya tıkla." });
+    },
+    [validation.data],
+  );
+
   return {
     json,
     setJson,
@@ -317,6 +346,9 @@ export const useBlogTransfer = ({ onApplied } = {}) => {
     revisions,
     revisionFilter,
     setRevisionFilter,
+    uploadMedia: uploadBlogMedia,
+    patchMediaSlot,
+    appendMediaSlot,
     loadAll,
     loadOne,
     exportFile,

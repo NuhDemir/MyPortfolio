@@ -1,24 +1,31 @@
 import { useEffect } from "react";
 import { useReducedMotion } from "framer-motion";
+import gsap from "gsap";
 import Lenis from "lenis";
 
 /**
- * useLenis — page-level smooth scrolling (window mode) for editorial pages.
- * Nested scrollers (code blocks, tables, dialogs) keep native scrolling.
+ * useLenis — page-level smooth scrolling synchronized onto GSAP's single
+ * unified requestAnimationFrame ticker (eliminates competing rAF loops).
  */
 export const useLenis = () => {
   const reduced = useReducedMotion();
   useEffect(() => {
     if (reduced) return undefined;
     const lenis = new Lenis({
-      autoRaf: true,
+      autoRaf: false,
       lerp: 0.1,
       smoothWheel: true,
       allowNestedScroll: true,
       anchors: { offset: -96 },
       prevent: (node) => Boolean(node?.closest?.("[data-lenis-prevent], [role='dialog'], .mermaid-modal, pre")),
     });
-    return () => lenis.destroy();
+    const onTick = (time) => lenis.raf(time * 1000);
+    gsap.ticker.add(onTick);
+    gsap.ticker.lagSmoothing(0);
+    return () => {
+      gsap.ticker.remove(onTick);
+      lenis.destroy();
+    };
   }, [reduced]);
 };
 

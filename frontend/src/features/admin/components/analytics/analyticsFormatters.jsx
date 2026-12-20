@@ -1,7 +1,8 @@
+/* eslint-disable react-refresh/only-export-components */
 import { ArrowDownRight, ArrowUpRight, Minus, Monitor, Smartphone, Tablet } from "lucide-react";
 
 export const DEVICE_LABELS = { desktop: "Masaüstü", mobile: "Mobil", tablet: "Tablet" };
-export const DEVICE_COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#8b5cf6"];
+export const DEVICE_COLORS = ["#ff7a45", "#2f6f5e", "#c98a2e", "#4c638c"];
 
 export const VITAL_INFO = {
   LCP: "En Büyük İçerik Boyama",

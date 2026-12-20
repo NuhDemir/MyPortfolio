@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useState, useId, useCallback } from "react";
+import DOMPurify from "dompurify";
 import { Maximize2, X, GitBranch } from "lucide-react";
 import { useTheme } from "../../../../core/context/ThemeContext.jsx";
 import "./BlogMermaid.css";
@@ -114,7 +115,11 @@ const BlogMermaid = memo(({ chart }) => {
         mermaid.initialize(buildConfig(theme));
         const { svg: renderedSvg } = await mermaid.render(`bm-${uid}`, chart.trim());
         if (!cancelled) {
-          setSvg(renderedSvg);
+          setSvg(DOMPurify.sanitize(renderedSvg, {
+            USE_PROFILES: { svg: true, svgFilters: true },
+            FORBID_TAGS: ["script", "foreignObject"],
+            FORBID_ATTR: ["onload", "onerror", "onclick"],
+          }));
           setError(null);
         }
       } catch (e) {

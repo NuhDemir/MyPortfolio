@@ -10,31 +10,62 @@ const ICON_MAP = {
   Timeline: History,
 };
 
-const ITEMS_PER_PAGE = 4;
+const FILTERS = [
+  { id: "all", label: "Tümü" },
+  { id: "project", label: "Proje" },
+  { id: "blog", label: "Blog" },
+  { id: "comment", label: "Yorum" },
+];
+
+const ITEMS_PER_PAGE = 5;
 
 const ActivityFeed = ({ activity }) => {
   const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState("all");
 
-  const totalPages = Math.max(1, Math.ceil(activity.length / ITEMS_PER_PAGE));
+  const filtered = useMemo(() => {
+    if (filter === "all") return activity;
+    return activity.filter((item) => String(item.type || "").toLowerCase().includes(filter));
+  }, [activity, filter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
 
   const pageItems = useMemo(() => {
     const start = (safePage - 1) * ITEMS_PER_PAGE;
-    return activity.slice(start, start + ITEMS_PER_PAGE);
-  }, [activity, safePage]);
+    return filtered.slice(start, start + ITEMS_PER_PAGE);
+  }, [filtered, safePage]);
 
   return (
-    <div className="db-section">
-      <div className="db-section__header">
-        <History size={18} />
-        <h2>Son islemler</h2>
-        {activity.length > 0 && (
-          <span className="db-section__badge">{activity.length}</span>
-        )}
+    <section className="db-section">
+      <div className="db-section__header db-section__header--split">
+        <div className="db-section__title">
+          <History size={16} />
+          <div>
+            <h2>Son İşlemler</h2>
+            <p>Stüdyo genelindeki son içerik ve moderasyon hareketleri</p>
+          </div>
+          {filtered.length > 0 && <span className="db-section__badge">{filtered.length}</span>}
+        </div>
+
+        <div className="db-filter-pills" role="tablist" aria-label="Aktivite filtresi">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === f.id}
+              className={filter === f.id ? "is-on" : ""}
+              onClick={() => { setFilter(f.id); setPage(1); }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {activity.length === 0 ? (
-        <p className="db-empty">Henuz aktivite yok.</p>
+      {filtered.length === 0 ? (
+        <p className="db-empty">Bu kategoride henüz aktivite bulunmuyor.</p>
       ) : (
         <ul className="db-activity">
           {pageItems.map((item) => {
@@ -43,13 +74,13 @@ const ActivityFeed = ({ activity }) => {
             const relative = formatRelativeTime(occurred);
             const fallback = formatDate(occurred);
             const headline = getActivityHeadline(item);
-            const meta = String(item.resourceTitle ?? item.meta ?? item.title ?? "-");
+            const meta = String(item.resourceTitle ?? item.meta ?? item.title ?? "—");
             const route = getActivityRoute(item);
 
             const content = (
               <>
                 <span className="db-activity__icon">
-                  <Icon size={16} />
+                  <Icon size={15} />
                 </span>
                 <div className="db-activity__body">
                   <p className="db-activity__title">{headline}</p>
@@ -85,7 +116,7 @@ const ActivityFeed = ({ activity }) => {
             className="db-pagination__btn"
             disabled={safePage === 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            aria-label="Onceki sayfa"
+            aria-label="Önceki sayfa"
           >
             <ChevronLeft size={16} />
           </button>
@@ -101,7 +132,7 @@ const ActivityFeed = ({ activity }) => {
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 };
 

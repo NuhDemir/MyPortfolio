@@ -101,68 +101,76 @@ body.ed-body .cb-btn { color: var(--edc-fg-2); border-radius: 999px; }
 body.ed-body .cb-btn:hover { color: var(--edc-fg); background: var(--edc-hover); }
 body.ed-body .cb-btn--active { color: var(--edp-accent); }
 body.ed-body .cb-content { scrollbar-color: var(--edc-line) transparent; }
-body.ed-body .cb-line--highlighted { border-left-color: var(--edp-accent); background: color-mix(in oklab, var(--edp-accent) 14%, transparent); }
+body.ed-body .cb-line--highlighted { border-left: 0; background: color-mix(in oklab, var(--edp-accent) 14%, transparent); }
 body.ed-body .cb-content pre { padding: 20px 22px !important; color: var(--edc-fg); }
 
-/* Inline snippet (click to open the viewer) */
+/* Inline snippet & live code specimen — crisp architectural print rules, zero card box */
 body.ed-body .cb-text-snippet-wrapper,
 body.ed-body .bcp-text-snippet-wrapper {
   position: relative;
-  margin: 1.8em 0;
-  padding: 0 18px 16px;
-  border: 1px solid var(--edc-line);
-  border-radius: 10px;
-  background: var(--edc-bg);
+  margin: 2.8em 0;
+  padding: 0 0 18px;
+  border: 0;
+  border-top: 1px solid var(--edp-ink);
+  border-bottom: 1px solid var(--edc-line);
+  border-radius: 0;
+  background: color-mix(in oklab, var(--edp-ink) 2%, transparent);
   color: var(--edc-fg);
-  box-shadow: inset 3px 0 0 var(--edp-accent), var(--edc-shadow);
-  font-size: 14.5px;
-  line-height: 1.7;
+  box-shadow: none;
+  font-size: 14px;
+  line-height: 1.72;
   overflow: hidden;
-  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s;
+  transition: background-color 0.25s, border-color 0.25s;
 }
 body.ed-body .cb-text-snippet-wrapper:hover,
 body.ed-body .bcp-text-snippet-wrapper:hover,
 body.ed-body .cb-text-snippet-wrapper:focus-visible,
 body.ed-body .bcp-text-snippet-wrapper:focus-visible {
-  background: var(--edc-bg);
-  transform: translateY(-2px);
-  box-shadow: inset 5px 0 0 var(--edp-accent), 0 30px 60px -34px rgba(0, 0, 0, 0.5);
+  background: color-mix(in oklab, var(--edp-ink) 3.5%, transparent);
+  transform: none;
+  box-shadow: none;
 }
 body.ed-body .cb-snippet-meta {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 0 -18px 14px;
-  padding: 9px 12px 9px 18px;
+  margin: 0 0 14px;
+  padding: 11px 2px;
   border-bottom: 1px solid var(--edc-line);
-  background: var(--edc-head);
-  font: 600 10px/1 var(--ed-sans, "Inter", sans-serif);
-  letter-spacing: 0.2em;
+  background: transparent;
+  font: 600 10px/1 var(--ed-sans, "Figtree", sans-serif);
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--edc-fg-2);
 }
-body.ed-body .cb-snippet-lang { color: var(--edp-accent); }
+body.ed-body .cb-snippet-lang { color: var(--edp-ink); }
 body.ed-body .cb-snippet-lines { margin-right: auto; }
 body.ed-body .cb-snippet-copy,
 body.ed-body .cb-snippet-run {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--edc-line);
-  border-radius: 999px;
+  min-height: 24px;
+  padding: 3px 0;
+  border: 0;
+  border-bottom: 1px solid var(--edc-line);
+  border-radius: 0;
   background: transparent;
   color: var(--edc-fg);
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
+  transition: color 0.2s, border-color 0.2s;
 }
+body.ed-body .cb-snippet-run { color: var(--edp-accent); border-bottom-color: var(--edp-accent); }
 body.ed-body .cb-snippet-copy:hover,
-body.ed-body .cb-snippet-run,
-body.ed-body .bcp-text-snippet-wrapper:hover .cb-snippet-run { background: var(--edp-accent); border-color: transparent; color: #111; }
+body.ed-body .cb-snippet-run:hover,
+body.ed-body .bcp-text-snippet-wrapper:hover .cb-snippet-run {
+  background: transparent;
+  color: var(--edp-accent);
+  border-bottom-color: var(--edp-accent);
+}
 
 /* The overlay label is redundant now that the meta row is always visible. */
 body.ed-body .cb-snippet-hover-overlay,

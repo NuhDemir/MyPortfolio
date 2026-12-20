@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+// eslint-disable-next-line no-unused-vars
+import { motion } from "framer-motion";
 import {
   Activity,
   BarChart3,
@@ -11,6 +13,7 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { ErrorMessage, LoadingSpinner } from "@shared";
 import { getPosthogStatus } from "../../../core/analytics/analyticsClient.js";
@@ -35,11 +38,11 @@ const PERIODS = [
 ];
 
 const TABS = [
-  { id: "overview", label: "Genel Bakış & İstatistik", Icon: BarChart3 },
-  { id: "content", label: "İçerik & Sayfalar", Icon: FileSpreadsheet },
-  { id: "logs", label: "Ziyaretçi Logları", Icon: ListFilter },
-  { id: "system", label: "Sunucu & Teknik", Icon: Server },
-  { id: "ops", label: "Otomasyon & Raporlar", Icon: Clock },
+  { id: "overview", label: "Genel Bakış", Icon: BarChart3, key: "1" },
+  { id: "content", label: "İçerik & Sayfalar", Icon: FileSpreadsheet, key: "2" },
+  { id: "logs", label: "Ziyaretçi Logları", Icon: ListFilter, key: "3" },
+  { id: "system", label: "Sunucu & Teknik", Icon: Server, key: "4" },
+  { id: "ops", label: "Otomasyon & Raporlar", Icon: Clock, key: "5" },
 ];
 
 const VALID_TABS = new Set(TABS.map((t) => t.id));
@@ -60,7 +63,7 @@ const AdminAnalyticsPage = () => {
   const phFront = getPosthogStatus();
   const sentryFront = getSentryClientStatus();
 
-  const selectTab = (tabId) => {
+  const selectTab = useCallback((tabId) => {
     setActiveTab(tabId);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -68,7 +71,7 @@ const AdminAnalyticsPage = () => {
       else next.set("tab", tabId);
       return next;
     }, { replace: true });
-  };
+  }, [setSearchParams]);
 
   const load = useCallback(
     async (span = days, { nocache = false } = {}) => {
@@ -90,6 +93,24 @@ const AdminAnalyticsPage = () => {
     load(days);
   }, [days, load]);
 
+  // Zero-friction keyboard shortcuts: 1-5 tabs, R live refresh
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable) return;
+      const tabMatch = TABS.find((t) => t.key === e.key);
+      if (tabMatch) {
+        e.preventDefault();
+        selectTab(tabMatch.id);
+      } else if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        load(days, { nocache: true });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [days, load, selectTab]);
+
   const handleExportCsv = async (dataset) => {
     setExportingDataset(dataset);
     setError("");
@@ -106,49 +127,62 @@ const AdminAnalyticsPage = () => {
   const sentryActive = sentryFront.configured || data?.sentry?.configured;
 
   return (
-    <div className="admin-management-page anx">
+    <div className="anx">
+      {/* Editorial Masthead */}
       <header className="anx-head">
         <div>
-          <h1>Analitik, İstatistik &amp; Sistem Kontrolü</h1>
+          <span className="anx-eyebrow">
+            <Sparkles size={11} /> GÖZLEM &amp; TELEMETRİ STÜDYOSU · {days} GÜNLÜK PENCERE
+          </span>
+          <h1>Analitik &amp; <em>İstatistik</em></h1>
           <p className="anx-sub">
             <code>simple-statistics</code> medyan/P95/regresyon motoru, <code>dayjs</code> dönem
-            karşılaştırması, <code>prom-client</code> sunucu metrikleri, <code>node-cron</code>{" "}
-            otomasyonu ve <code>@tanstack/react-table</code> veri gezgini.
+            karşılaştırması, <code>prom-client</code> sunucu metrikleri ve <code>node-cron</code> otomasyonu.
           </p>
         </div>
 
         <div className="anx-controls">
           <div className="anx-periods" role="tablist" aria-label="Zaman aralığı">
-            {PERIODS.map((p) => (
-              <button
-                key={p.days}
-                type="button"
-                role="tab"
-                aria-selected={days === p.days}
-                className={days === p.days ? "is-on" : ""}
-                onClick={() => setDays(p.days)}
-              >
-                {p.label}
-              </button>
-            ))}
+            {PERIODS.map((p) => {
+              const active = days === p.days;
+              return (
+                <button
+                  key={p.days}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={active ? "is-on" : ""}
+                  onClick={() => setDays(p.days)}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="anx-period-pill"
+                      className="anx-period-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    />
+                  )}
+                  <span>{p.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
-            className="admin-btn admin-btn--secondary"
+            className="anx-soft-btn"
             onClick={() => handleExportCsv("daily")}
             disabled={exportingDataset === "daily"}
             title="Günlük zaman serisi CSV indir"
           >
-            <Download size={14} /> {exportingDataset === "daily" ? "İndiriliyor..." : "CSV"}
+            <Download size={14} /> {exportingDataset === "daily" ? "İndiriliyor…" : "CSV"}
           </button>
 
           <button
             type="button"
-            className="admin-btn admin-btn--secondary"
+            className="anx-primary-btn"
             onClick={() => load(days, { nocache: true })}
             disabled={loading}
-            title="Önbelleği atlayarak canlı yenile"
+            title="Önbelleği atlayarak canlı yenile (R)"
           >
             <RefreshCw size={14} className={loading ? "anx-spin" : ""} /> Canlı Yenile
           </button>
@@ -198,21 +232,33 @@ const AdminAnalyticsPage = () => {
         </div>
       </div>
 
-      {/* 5-Tab Workspace Navigation */}
+      {/* Silk Capsule 5-Tab Workspace Rail */}
       <nav className="anx-tabs" role="tablist" aria-label="Analitik sekmeleri">
-        {TABS.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === id}
-            className={`anx-tab ${activeTab === id ? "is-on" : ""}`}
-            onClick={() => selectTab(id)}
-          >
-            <Icon size={15} />
-            <span>{label}</span>
-          </button>
-        ))}
+        {TABS.map(({ id, label, Icon, key }) => {
+          const TabIcon = Icon;
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`anx-tab ${active ? "is-on" : ""}`}
+              onClick={() => selectTab(id)}
+            >
+              {active && (
+                <motion.span
+                  layoutId="anx-tab-pill"
+                  className="anx-tab__pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                />
+              )}
+              <TabIcon size={14.5} />
+              <span>{label}</span>
+              <kbd className="anx-tab__kbd">{key}</kbd>
+            </button>
+          );
+        })}
       </nav>
 
       {error && <ErrorMessage message={error} />}

@@ -60,6 +60,10 @@ export const createAnalyticsController = ({ analyticsService, analyticsScheduler
     });
   });
 
+  const optimization = asyncHandler(async (_req, res) => {
+    res.json(await analyticsService.getOptimizationSnapshot());
+  });
+
   const prometheusMetrics = asyncHandler(async (_req, res) => {
     const { contentType, body } = await getPrometheusMetricsText();
     res.set("Content-Type", contentType);
@@ -113,6 +117,7 @@ export const createAnalyticsController = ({ analyticsService, analyticsScheduler
     overview,
     logs,
     systemMetrics,
+    optimization,
     prometheusMetrics,
     cronStatus,
     runCronJob,

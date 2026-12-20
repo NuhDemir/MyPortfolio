@@ -10,6 +10,7 @@ import {
 } from "../services/blogService";
 import { resolveBlogId, resolveThumbnailUrl } from "../utils/blogManagement";
 import { showAdminToast } from "../utils/adminToast";
+import { extractContentBlocks } from "../../blog/components/Interactive/blocks/blockRegistry.js";
 
 export const countBlogWords = (md = "") => {
   const clean = String(md || "")
@@ -21,15 +22,8 @@ export const countBlogWords = (md = "") => {
 };
 
 export const detectBlogWidgets = (md = "") => {
-  const src = String(md || "");
-  const items = [];
-  if (/```mermaid\b/i.test(src)) items.push("Mermaid");
-  if (/```chart\b/i.test(src)) items.push("Chart");
-  if (/```quiz\b/i.test(src)) items.push("Quiz");
-  if (/```tabs\b/i.test(src)) items.push("Tabs");
-  if (/```(?:[\w-]+:live|live)\b/i.test(src)) items.push("Live JS");
-  if (/!\[[^\]]*before-after[^\]]*\]\([^)]*\|[^)]*\)/i.test(src)) items.push("Before/After");
-  return items;
+  const { blocks } = extractContentBlocks(md);
+  return [...new Set(blocks.map((b) => b.label))];
 };
 
 export const computeLocalBlogSeoScore = (b) => {

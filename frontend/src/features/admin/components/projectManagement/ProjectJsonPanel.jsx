@@ -4,6 +4,7 @@ import {
   PlusCircle, RefreshCw, RotateCcw, Trash2, Upload, Wand2, X,
 } from "lucide-react";
 import JsonEditor from "../common/JsonEditor.jsx";
+import JsonMediaUploaderPanel from "../common/JsonMediaUploaderPanel.jsx";
 import { useProjectTransfer, validateProjectsJson } from "../../hooks/useProjectTransfer";
 import "../../styles/about-management.css";
 import "./ProjectJsonPanel.css";
@@ -143,6 +144,16 @@ export const ProjectJsonPanel = ({ projects = [], onApplied, transfer }) => {
             )}
             <ol>{t.plan.items.map((item) => <PlanItem key={`${item.index}-${item.slug}`} item={item} />)}</ol>
           </div>
+        )}
+
+        {t.plan && !t.plan.failed && t.validation.valid && (
+          <JsonMediaUploaderPanel
+            domain="project"
+            data={t.validation.data}
+            onUploadMedia={t.uploadMedia}
+            onPatchSlot={t.patchMediaSlot}
+            onAppendMedia={t.appendMediaSlot}
+          />
         )}
 
         <div className="abt-json__footer">

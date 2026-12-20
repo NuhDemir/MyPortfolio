@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+// eslint-disable-next-line no-unused-vars
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   ArrowRight,
@@ -11,6 +13,7 @@ import {
   Server,
   Users,
 } from "lucide-react";
+import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { ErrorMessage, LoadingSpinner } from "@shared";
 import { adminPath } from "../../../core/routing/adminPaths.js";
 import { useDashboardData } from "../hooks/useDashboardData.js";
@@ -19,35 +22,41 @@ import {
   getAnalyticsOverview,
   getSystemMetrics,
 } from "../services/analyticsService.js";
-import { DeltaBadge, fmtDur, fmtNum } from "../components/analytics/analyticsFormatters.jsx";
+import { DeltaBadge, fmtDur, fmtNum, fmtUptime } from "../components/analytics/analyticsFormatters.jsx";
 import DashboardHero from "../components/dashboard/DashboardHero.jsx";
 import StatCards from "../components/dashboard/StatCards.jsx";
 import ActivityFeed from "../components/dashboard/ActivityFeed.jsx";
 import ContentChart from "../components/dashboard/ContentChart.jsx";
 import QuickSummary from "../components/dashboard/QuickSummary.jsx";
+import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 import "../styles/dashboard.css";
 import "../styles/analytics.css";
 
 const AdminDashboardPage = () => {
+  const reduced = Boolean(useReducedMotion());
   const { stats, activity, loading, error, distribution, summaryLines } = useDashboardData();
   const [telemetry, setTelemetry] = useState(null);
   const [sysHealth, setSysHealth] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    Promise.all([
-      getAnalyticsOverview(7).catch(() => null),
-      getSystemMetrics().catch(() => null),
-    ]).then(([ov, sys]) => {
-      if (!alive) return;
+  const loadPulse = useCallback(async ({ nocache = false } = {}) => {
+    setRefreshing(true);
+    try {
+      const [ov, sys] = await Promise.all([
+        getAnalyticsOverview(7, { nocache }).catch(() => null),
+        getSystemMetrics().catch(() => null),
+      ]);
       if (ov) setTelemetry(ov);
       if (sys) setSysHealth(sys);
-    });
-    return () => {
-      alive = false;
-    };
+    } finally {
+      setRefreshing(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadPulse();
+  }, [loadPulse]);
 
   const handleQuickCsv = async () => {
     setExporting(true);
@@ -63,7 +72,7 @@ const AdminDashboardPage = () => {
   if (loading) {
     return (
       <div className="db-page">
-        <LoadingSpinner message="İstatistikler yükleniyor..." />
+        <LoadingSpinner message="Stüdyo verileri hazırlanıyor..." />
       </div>
     );
   }
@@ -78,73 +87,102 @@ const AdminDashboardPage = () => {
 
   const kpis = telemetry?.kpis;
   const cmp = telemetry?.comparisons;
+  const daily = telemetry?.dailySeries || [];
 
   return (
     <div className="db-page">
-      <DashboardHero stats={stats} />
+      <DashboardHero stats={stats} onRefresh={() => loadPulse({ nocache: true })} refreshing={refreshing} />
       <StatCards stats={stats} />
 
-      <section
-        className="anx-panel"
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 16,
-        }}
+      {/* Editorial 7-Day Telemetry & Server Pulse Ribbon */}
+      <motion.section
+        className="db-pulse"
+        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: 0.14, ease: EASE_OUT }}
       >
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 18 }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 650 }}>
-            <Activity size={17} /> Son 7 Gün Telemetri
+        <div className="db-pulse__main">
+          <div className="db-pulse__head">
+            <div>
+              <span className="db-eyebrow"><Activity size={11} /> SON 7 GÜN CANLI TELEMETRİ</span>
+              <h2>Ziyaretçi Nabzı &amp; Sunucu Sağlığı</h2>
+            </div>
+            <div className="db-pulse__actions">
+              <button type="button" className="db-soft-btn" onClick={handleQuickCsv} disabled={exporting}>
+                <Download size={13.5} /> {exporting ? "Hazırlanıyor…" : "30g CSV"}
+              </button>
+              <Link to={`${adminPath("analytics")}?tab=system`} className="db-soft-btn">
+                <Server size={13.5} /> Sunucu
+              </Link>
+              <Link to={adminPath("analytics")} className="db-primary-btn">
+                Analitik <ArrowRight size={13.5} />
+              </Link>
+            </div>
           </div>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13.5 }}>
-            <Radio size={14} style={{ color: "#16a34a" }} />{" "}
-            <strong>{fmtNum(kpis?.liveVisitors)}</strong> canlı
-          </span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13.5 }}>
-            <Eye size={14} /> <strong>{fmtNum(kpis?.pageviews)}</strong> görüntüleme
-            <DeltaBadge comparison={cmp?.pageviews} />
-          </span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13.5 }}>
-            <Users size={14} /> <strong>{fmtNum(kpis?.uniqueVisitors)}</strong> tekil
-          </span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13.5 }}>
-            <Clock size={14} /> Medyan: <strong>{fmtDur(kpis?.medianDurationSec)}</strong>
-          </span>
-          {sysHealth?.process && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-              <HardDrive size={14} /> RAM: <strong>{sysHealth.process.rssMb} MB</strong> · Hata:{" "}
-              <strong>%{sysHealth.http?.errorRate ?? 0}</strong>
-            </span>
-          )}
+
+          <div className="db-pulse__metrics">
+            <div className="db-pulse__stat is-live">
+              <span><Radio size={13} /> Canlı (5 dk)</span>
+              <strong>{fmtNum(kpis?.liveVisitors)}</strong>
+            </div>
+            <div className="db-pulse__stat">
+              <span><Eye size={13} /> Görüntüleme</span>
+              <div className="db-pulse__val-row">
+                <strong>{fmtNum(kpis?.pageviews)}</strong>
+                <DeltaBadge comparison={cmp?.pageviews} />
+              </div>
+            </div>
+            <div className="db-pulse__stat">
+              <span><Users size={13} /> Tekil Ziyaretçi</span>
+              <div className="db-pulse__val-row">
+                <strong>{fmtNum(kpis?.uniqueVisitors)}</strong>
+                <DeltaBadge comparison={cmp?.uniqueVisitors} />
+              </div>
+            </div>
+            <div className="db-pulse__stat">
+              <span><Clock size={13} /> Medyan Kalış</span>
+              <strong>{fmtDur(kpis?.medianDurationSec)}</strong>
+            </div>
+            {sysHealth?.process && (
+              <div className="db-pulse__stat">
+                <span><HardDrive size={13} /> RAM · Hata</span>
+                <strong>
+                  {sysHealth.process.rssMb} MB <em>· %{sysHealth.http?.errorRate ?? 0}</em>
+                </strong>
+                {sysHealth.process.uptimeSec != null && (
+                  <small>Uptime: {fmtUptime(sysHealth.process.uptimeSec)}</small>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          <button
-            type="button"
-            className="admin-btn admin-btn--secondary"
-            onClick={handleQuickCsv}
-            disabled={exporting}
-          >
-            <Download size={14} /> {exporting ? "Hazırlanıyor..." : "30g CSV"}
-          </button>
-          <Link
-            to={`${adminPath("analytics")}?tab=system`}
-            className="admin-btn admin-btn--secondary"
-            style={{ textDecoration: "none" }}
-          >
-            <Server size={14} /> Sunucu Sağlığı
-          </Link>
-          <Link
-            to={adminPath("analytics")}
-            className="admin-btn admin-btn--secondary"
-            style={{ textDecoration: "none" }}
-          >
-            Analitik &amp; İstatistik <ArrowRight size={14} />
-          </Link>
+        <div className="db-pulse__spark">
+          <span className="db-eyebrow">7 Günlük Akış</span>
+          <div className="db-pulse__spark-box">
+            <ResponsiveContainer width="100%" height={116}>
+              <AreaChart data={daily} margin={{ top: 8, right: 6, left: 6, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="dbSparkGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#ff7a45" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#ff7a45" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "var(--adm-ink-2)" }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    background: "var(--adm-surface, #f7f5f1)",
+                    border: "1px solid var(--adm-line)",
+                    borderRadius: 10,
+                    fontSize: 12,
+                  }}
+                />
+                <Area type="monotone" dataKey="views" name="Görüntüleme" stroke="#ff7a45" strokeWidth={2.2} fill="url(#dbSparkGrad)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         </div>
-      </section>
+      </motion.section>
 
       <div className="db-grid">
         <ActivityFeed activity={activity} />

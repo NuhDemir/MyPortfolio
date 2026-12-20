@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
 import { useReducedMotion } from "framer-motion";
 import { useTheme } from "@core";
 import { usePalette } from "@shared/editorial/usePalette.js";
@@ -61,7 +60,7 @@ const ResourceMeta = ({ resource }) => {
   };
 
   return (
-    <Helmet>
+    <>
       <title>{title}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={url} />
@@ -72,7 +71,7 @@ const ResourceMeta = ({ resource }) => {
       {resource.cover && <meta property="og:image" content={resource.cover} />}
       <meta name="twitter:card" content="summary_large_image" />
       <script type="application/ld+json">{JSON.stringify(schema)}</script>
-    </Helmet>
+    </>
   );
 };
 

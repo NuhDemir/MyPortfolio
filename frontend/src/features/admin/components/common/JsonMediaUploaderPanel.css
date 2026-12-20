@@ -1,0 +1,214 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   JSON PREVIEW MEDIA UPLOADER — Post-DryRun Cover & In-Content Image Manager
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.jmu-panel {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in oklab, var(--adm-accent, #ff7a45) 36%, var(--adm-line, var(--ds-border-soft)));
+  background: var(--adm-surface, var(--ds-surface));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.jmu-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--adm-line, var(--ds-border-soft));
+}
+.jmu-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--adm-accent, #ff7a45);
+}
+.jmu-head h4 {
+  margin: 5px 0 4px;
+  font: 400 22px/1.12 var(--adm-serif, "Instrument Serif", Georgia, serif);
+  color: var(--adm-ink, var(--ds-fg));
+}
+.jmu-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--adm-ink-2, var(--ds-muted));
+  max-width: 68ch;
+  line-height: 1.5;
+}
+
+.jmu-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.jmu-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.jmu-stat.is-warn { background: rgba(255, 122, 69, 0.15); color: var(--adm-accent, #ff7a45); }
+.jmu-stat.is-ok { background: rgba(47, 111, 94, 0.16); color: #2f6f5e; }
+
+.jmu-filter {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--adm-line, var(--ds-border-soft));
+  background: var(--adm-paper, var(--ds-bg));
+}
+.jmu-filter button {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--adm-ink-2, var(--ds-muted));
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.jmu-filter button.is-on {
+  background: var(--adm-ink, var(--ds-fg));
+  color: var(--adm-paper, var(--ds-bg));
+}
+
+.jmu-groups { display: flex; flex-direction: column; gap: 16px; }
+.jmu-group {
+  border-radius: 14px;
+  border: 1px solid var(--adm-line, var(--ds-border-soft));
+  background: var(--adm-paper, var(--ds-bg));
+  overflow: hidden;
+}
+.jmu-group__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--adm-line, var(--ds-border-soft));
+  background: var(--adm-surface, var(--ds-surface));
+  font-size: 12.5px;
+}
+.jmu-group__head > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jmu-group__head strong { font-size: 14px; color: var(--adm-ink, var(--ds-fg)); }
+.jmu-group__head span { color: var(--adm-ink-2, var(--ds-muted)); font-size: 11.5px; }
+
+.jmu-slots { list-style: none; margin: 0; padding: 0; }
+.jmu-slot {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--adm-line, var(--ds-border-soft));
+}
+.jmu-slot:last-child { border-bottom: 0; }
+
+.jmu-slot__thumb {
+  width: 74px;
+  height: 52px;
+  border-radius: 9px;
+  border: 1px solid var(--adm-line, var(--ds-border-soft));
+  background: var(--adm-surface, var(--ds-surface));
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--adm-ink-2, var(--ds-muted));
+}
+.jmu-slot__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.jmu-slot__info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.jmu-slot__head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.jmu-slot__group {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--adm-ink-2, var(--ds-muted));
+}
+.jmu-slot__head strong { font-size: 13px; color: var(--adm-ink, var(--ds-fg)); }
+.jmu-slot__hint { margin: 0; font-size: 11.5px; color: var(--adm-ink-2, var(--ds-muted)); }
+.jmu-slot__url {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px !important;
+  color: var(--adm-ink-2, var(--ds-muted));
+}
+
+.jmu-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.jmu-badge.is-missing { background: rgba(220, 38, 38, 0.14); color: #dc2626; }
+.jmu-badge.is-placeholder { background: rgba(201, 138, 46, 0.18); color: #b5742c; }
+.jmu-badge.is-ready { background: rgba(47, 111, 94, 0.16); color: #2f6f5e; }
+
+.jmu-sync-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--adm-ink-2, var(--ds-muted));
+  cursor: pointer;
+}
+.jmu-sync-check input { accent-color: var(--adm-accent, #ff7a45); }
+
+.jmu-url-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.jmu-url-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--adm-line, var(--ds-border-soft));
+  background: var(--adm-surface, var(--ds-surface));
+  color: var(--adm-ink, var(--ds-fg));
+  font-size: 12px;
+}
+
+.jmu-slot__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.jmu-upload-btn { cursor: pointer; }
+.jmu-upload-btn.is-busy { opacity: 0.7; pointer-events: none; }
+.jmu-spin { animation: jmu-rot 0.9s linear infinite; }
+@keyframes jmu-rot { to { transform: rotate(360deg); } }
+
+.jmu-append {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-top: 1px dashed var(--adm-line, var(--ds-border-soft));
+  background: var(--adm-surface, var(--ds-surface));
+}
+.jmu-append input { flex: 1 1 200px; font-size: 12.5px; padding: 7px 11px; }
+.jmu-append__sel { font-size: 12px; padding: 7px 10px; }
+.jmu-empty { padding: 14px; margin: 0; font-size: 12.5px; color: var(--adm-ink-2, var(--ds-muted)); }
+
+@media (max-width: 760px) {
+  .jmu-slot { grid-template-columns: 56px minmax(0, 1fr); }
+  .jmu-slot__thumb { width: 56px; height: 42px; }
+  .jmu-slot__actions { grid-column: 1 / -1; justify-content: flex-end; }
+}

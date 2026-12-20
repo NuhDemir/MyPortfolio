@@ -102,6 +102,20 @@ export const createBlogAdminController = ({ blogTransferService, blogAnalyticsSe
     res.status(200).send(csv);
   });
 
+  const uploadMedia = handle(async (req, res) => {
+    if (!req.file?.path) {
+      res.status(400).json({ message: "Yüklenecek görsel dosyası bulunamadı." });
+      return;
+    }
+    res.status(201).json({
+      url: req.file.path,
+      publicId: req.file.filename || "",
+      originalName: req.file.originalname || "",
+      mimeType: req.file.mimetype || "",
+      size: req.file.size || 0,
+    });
+  });
+
   return {
     exportAll,
     exportOne,
@@ -114,6 +128,7 @@ export const createBlogAdminController = ({ blogTransferService, blogAnalyticsSe
     bulkAction,
     duplicate,
     exportCsv,
+    uploadMedia,
   };
 };
 

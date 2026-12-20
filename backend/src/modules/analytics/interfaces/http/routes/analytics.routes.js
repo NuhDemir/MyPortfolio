@@ -42,6 +42,7 @@ export const createAnalyticsRouter = ({ analyticsService, analyticsScheduler, mi
 
   // Technical observability (prom-client + express-status-monitor)
   router.get("/admin/system", ...admin, controller.systemMetrics);
+  router.get("/admin/optimization", ...admin, controller.optimization);
   router.get("/admin/metrics", ...admin, controller.prometheusMetrics);
   router.get(
     "/admin/status-page",

@@ -207,6 +207,18 @@ export const duplicateBlogAdmin = (id) =>
     "Blog yazısı kopyalanamadı.",
   );
 
+export const uploadBlogMedia = (file) => {
+  const fd = new FormData();
+  fd.append("image", file);
+  return call(
+    () =>
+      axiosClient.post("/blog/admin/media", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      }),
+    "Blog görseli yüklenemedi.",
+  );
+};
+
 export const downloadBlogsCsv = async () => {
   try {
     const response = await axiosClient.get("/blog/admin/export/csv", {

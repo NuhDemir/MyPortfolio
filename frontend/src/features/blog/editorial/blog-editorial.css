@@ -439,10 +439,11 @@
 .bx-article .blog-detail__content a { color: var(--bx-ink); text-decoration-color: var(--bx-accent); text-decoration-thickness: 2px; }
 .bx-article .blog-detail__content a:hover { color: var(--bx-accent); }
 .bx-article .blog-detail__content blockquote {
-  margin: 2em 0;
-  padding: 0.2em 0 0.2em 1em;
-  border-left: 3px solid var(--bx-accent);
-  font: italic 400 clamp(24px, 2.2vw, 32px)/1.2 var(--ed-serif);
+  margin: 2.6em 0;
+  padding: 0.4em 0 0.4em 1.4em;
+  border-left: 0;
+  font: italic 400 clamp(24px, 2.3vw, 34px)/1.22 var(--ed-serif);
+  letter-spacing: -0.012em;
 }
 .bx-article .blog-detail__content blockquote p { margin: 0; }
 .bx-article .blog-detail__content ul li::marker, .bx-article .blog-detail__content ol li::marker { color: var(--bx-accent); }

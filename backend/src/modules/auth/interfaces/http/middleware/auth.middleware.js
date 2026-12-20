@@ -1,6 +1,27 @@
 import asyncHandler from "express-async-handler";
+import NodeCache from "node-cache";
 
 export const createAuthMiddleware = ({ tokenService, userRepository }) => {
+  // Short-TTL in-memory user cache removes ~80-120ms MongoDB Atlas RTT on every admin API call
+  const userCache = new NodeCache({ stdTTL: 120, checkperiod: 60, maxKeys: 100, useClones: false });
+
+  const resolveUser = async (userId) => {
+    const key = String(userId || "");
+    if (!key) return null;
+    const cached = userCache.get(key);
+    if (cached) return cached;
+    const user = await userRepository.findById(key, { includePassword: false });
+    if (!user) return null;
+    const safeUser = {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      role: user.role,
+    };
+    userCache.set(key, safeUser);
+    return safeUser;
+  };
+
   const protect = asyncHandler(async (req, res, next) => {
     const authHeader = req.headers.authorization ?? "";
     const token = authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
@@ -12,22 +33,16 @@ export const createAuthMiddleware = ({ tokenService, userRepository }) => {
 
     try {
       const decoded = tokenService.verify(token);
-      const user = await userRepository.findById(decoded.id, { includePassword: false });
+      const user = await resolveUser(decoded.id);
 
       if (!user) {
         res.status(401);
         throw new Error("Kullanıcı bulunamadı.");
       }
 
-      req.user = {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        role: user.role,
-      };
-
+      req.user = user;
       next();
-    } catch (error) {
+    } catch {
       res.status(401);
       throw new Error("Yetkisiz, token geçersiz.");
     }
@@ -52,17 +67,12 @@ export const createAuthMiddleware = ({ tokenService, userRepository }) => {
 
     try {
       const decoded = tokenService.verify(token);
-      const user = await userRepository.findById(decoded.id, { includePassword: false });
+      const user = await resolveUser(decoded.id);
 
       if (user) {
-        req.user = {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          role: user.role,
-        };
+        req.user = user;
       }
-    } catch (error) {
+    } catch {
       // Ignore token errors for optional auth
     }
     next();

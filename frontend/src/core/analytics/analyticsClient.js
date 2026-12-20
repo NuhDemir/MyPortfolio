@@ -1,5 +1,50 @@
 import posthog from "posthog-js";
-import { onCLS, onFCP, onINP, onLCP, onTTFB } from "web-vitals";
+import { z } from "zod";
+import { onCLS, onFCP, onINP, onLCP, onTTFB } from "web-vitals/attribution";
+
+const TelemetryEventSchema = z.object({
+  type: z.enum(["pageview", "duration", "vital", "event"]),
+  sessionId: z.string().max(64).optional(),
+  path: z.string().max(240).optional(),
+  title: z.string().max(160).optional(),
+  referrer: z.string().max(320).optional(),
+  durationMs: z.number().finite().min(0).max(3_600_000).optional(),
+  scrollDepth: z.number().finite().min(0).max(100).optional(),
+  eventName: z.string().max(80).optional(),
+  meta: z.record(z.string(), z.unknown()).optional(),
+}).passthrough();
+
+const getResourceTimingSummary = () => {
+  if (typeof performance === "undefined" || typeof performance.getEntriesByType !== "function") return null;
+  const entries = performance.getEntriesByType("resource").slice(-100);
+  const js = entries.filter((entry) => entry.name.includes(".js") || entry.name.includes("javascript"));
+  const css = entries.filter((entry) => entry.name.includes(".css"));
+  const slow = entries
+    .filter((entry) => entry.duration > 600)
+    .sort((a, b) => b.duration - a.duration)
+    .slice(0, 5)
+    .map((entry) => ({
+      name: entry.name.split("/").pop()?.slice(0, 100) || "resource",
+      durationMs: Math.round(entry.duration),
+      transferSize: entry.transferSize || 0,
+    }));
+  return {
+    jsCount: js.length,
+    cssCount: css.length,
+    slowResources: slow,
+  };
+};
+
+const getVitalAttribution = (metric) => {
+  const attribution = metric?.attribution || {};
+  return {
+    element: attribution.element?.tagName
+      ? `${attribution.element.tagName.toLowerCase()}${attribution.element.id ? `#${attribution.element.id}` : ""}`
+      : attribution.element?.nodeName?.toLowerCase() || "",
+    url: attribution.url ? String(attribution.url).slice(0, 180) : "",
+    loadState: attribution.loadState || "",
+  };
+};
 
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL?.trim() ||
@@ -86,9 +131,11 @@ const deviceMeta = () => {
  */
 export const sendTelemetry = (events, { beacon = false } = {}) => {
   if (typeof window === "undefined") return;
-  const list = (Array.isArray(events) ? events : [events]).filter(
-    (e) => e && !isAdminPath(e.path),
-  );
+  const list = (Array.isArray(events) ? events : [events])
+    .filter((e) => e && !isAdminPath(e.path))
+    .map((e) => TelemetryEventSchema.safeParse(e))
+    .filter((r) => r.success)
+    .map((r) => r.data);
   if (!list.length) return;
 
   const payload = JSON.stringify({ events: list });
@@ -184,6 +231,10 @@ export const startWebVitals = () => {
           name: metric.name,
           value: Number(metric.value.toFixed(metric.name === "CLS" ? 4 : 1)),
           rating: metric.rating || "",
+        },
+        meta: {
+          attribution: getVitalAttribution(metric),
+          resources: getResourceTimingSummary(),
         },
         ...deviceMeta(),
       },
