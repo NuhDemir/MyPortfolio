@@ -1,9 +1,19 @@
 import asyncHandler from "express-async-handler";
 import NodeCache from "node-cache";
+import { ACCESS_COOKIE } from "../authCookies.js";
 
-export const createAuthMiddleware = ({ tokenService, userRepository }) => {
+export const createAuthMiddleware = ({ tokenService, userRepository, sessionRepository = null }) => {
   // Short-TTL in-memory user cache removes ~80-120ms MongoDB Atlas RTT on every admin API call
   const userCache = new NodeCache({ stdTTL: 120, checkperiod: 60, maxKeys: 100, useClones: false });
+
+  // Opsiyonel admin IP allowlist (env ile açılır; boşsa tüm IP'lere açık)
+  const adminIpAllowlist = (process.env.ADMIN_IP_ALLOWLIST || "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+  const isIpAllowed = (req) =>
+    adminIpAllowlist.length === 0 || adminIpAllowlist.includes(req.ip);
 
   const resolveUser = async (userId) => {
     const key = String(userId || "");
@@ -20,6 +30,8 @@ export const createAuthMiddleware = ({ tokenService, userRepository }) => {
       email: user.email,
       role: user.role,
       isActive: user.isActive !== false,
+      tokenVersion: user.tokenVersion ?? 0,
+      twoFactorEnabled: Boolean(user.twoFactor?.enabled),
     };
     userCache.set(key, safeUser);
     return safeUser;
@@ -35,25 +47,67 @@ export const createAuthMiddleware = ({ tokenService, userRepository }) => {
     else userCache.flushAll();
   };
 
-  const protect = asyncHandler(async (req, res, next) => {
-    const authHeader = req.headers.authorization ?? "";
-    const token = authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+  const extractToken = (req) => {
+    // 1) HttpOnly cookie (yeni mimari)  2) Bearer header (geçiş dönemi uyumluluğu)
+    const cookieToken = req.cookies?.[ACCESS_COOKIE];
+    if (cookieToken) return cookieToken;
 
+    const authHeader = req.headers.authorization ?? "";
+    return authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+  };
+
+  /**
+   * Token doğrulama + iptal kontrolleri:
+   *  - typ "access" olmalı (refresh/pre2fa token'ları API çağrısında kullanılamaz)
+   *  - v ≠ user.tokenVersion → logout-all sonrası eski token → 401
+   *  - sid kayıtlı oturumla eşleşmeli → tek cihaz logout/revoke anında etkili
+   */
+  const verifyAccessToken = async (token) => {
+    const decoded = tokenService.verify(token);
+
+    if (decoded.typ && decoded.typ !== "access") {
+      return null;
+    }
+
+    const user = await resolveUser(decoded.id);
+    if (!user) return null;
+
+    // Yeni token'larda v vardır; eski (v'siz) token'lar geçiş döneminde kabul edilir
+    if (decoded.v !== undefined && decoded.v !== user.tokenVersion) {
+      return null;
+    }
+
+    // Oturum tabanlı iptal (jti/sid taşımayan eski Bearer token'larda atlanır)
+    if (sessionRepository && decoded.sid) {
+      const alive = await sessionRepository.exists(decoded.sid);
+      if (!alive) return null;
+    }
+
+    return { decoded, user };
+  };
+
+  const protect = asyncHandler(async (req, res, next) => {
+    if (!isIpAllowed(req)) {
+      res.status(403);
+      throw new Error("Bu IP adresinden yönetim paneline erişim izinli değil.");
+    }
+
+    const token = extractToken(req);
     if (!token) {
       res.status(401);
       throw new Error("Yetkisiz, token bulunamadı.");
     }
 
     try {
-      const decoded = tokenService.verify(token);
-      const user = await resolveUser(decoded.id);
+      const result = await verifyAccessToken(token);
 
-      if (!user) {
+      if (!result) {
         res.status(401);
-        throw new Error("Kullanıcı bulunamadı.");
+        throw new Error("Oturum geçersiz veya kapatılmış.");
       }
 
-      req.user = user;
+      req.user = result.user;
+      req.tokenDecoded = result.decoded;
       next();
     } catch {
       res.status(401);
@@ -73,17 +127,15 @@ export const createAuthMiddleware = ({ tokenService, userRepository }) => {
   const authorizeAdmin = authorize("admin");
 
   const optionalAuth = asyncHandler(async (req, res, next) => {
-    const authHeader = req.headers.authorization ?? "";
-    const token = authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+    const token = extractToken(req);
 
     if (!token) return next();
 
     try {
-      const decoded = tokenService.verify(token);
-      const user = await resolveUser(decoded.id);
-
-      if (user) {
-        req.user = user;
+      const result = await verifyAccessToken(token);
+      if (result) {
+        req.user = result.user;
+        req.tokenDecoded = result.decoded;
       }
     } catch {
       // Ignore token errors for optional auth

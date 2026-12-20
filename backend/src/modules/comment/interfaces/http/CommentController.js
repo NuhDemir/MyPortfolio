@@ -1,5 +1,9 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
+import {
+  isTurnstileEnabled,
+  verifyTurnstileToken,
+} from "../../infrastructure/security/turnstile.js";
 
 // Yorum oluşturma için IP başına dar limit (global 1000/15dk'nın üzerinde)
 const commentLimiter = rateLimit({
@@ -175,6 +179,18 @@ class CommentController {
       // Başarılı görünümüyle sessizce reddet (botlara ipucu vermemek için).
       if (req.body?.company) {
         return res.status(201).json({ success: true });
+      }
+
+      // Cloudflare Turnstile (TURNSTILE_SECRET_KEY tanımlıysa zorunlu)
+      if (isTurnstileEnabled()) {
+        const turnstileToken = req.body?.cfTurnstileResponse;
+        const verified = await verifyTurnstileToken(turnstileToken, req.ip);
+        if (!verified) {
+          return res.status(400).json({
+            success: false,
+            message: "Bot olmadığınızı doğrulayamadık. Sayfayı yenileyip tekrar deneyin.",
+          });
+        }
       }
 
       const { author = {}, content, resourceType, resourceId, blogId, parentId } = req.body ?? {};

@@ -111,6 +111,33 @@ const userSchema = new mongoose.Schema({
   lockUntil: {
     type: Date,
   },
+  // Tüm eski JWT'leri tek hamlede geçersiz kılmak için ("tüm cihazlardan çık",
+  // şifre/rol değişimi). Token payload'ındaki `v` ile karşılaştırılır.
+  tokenVersion: {
+    type: Number,
+    default: 0,
+  },
+  twoFactor: {
+    enabled: {
+      type: Boolean,
+      default: false,
+    },
+    // AES-256-GCM ile şifrelenmiş base32 TOTP secret (SecretBox)
+    secret: {
+      type: String,
+      default: null,
+    },
+    // enable adımını doğrulamak bekleyen secret (şifreli)
+    pendingSecret: {
+      type: String,
+      default: null,
+    },
+    // Kullanım anında tüketilen yedek kodlar (bcrypt hash)
+    recoveryCodes: {
+      type: [String],
+      default: [],
+    },
+  },
   createdAt: {
     type: Date,
     default: Date.now,

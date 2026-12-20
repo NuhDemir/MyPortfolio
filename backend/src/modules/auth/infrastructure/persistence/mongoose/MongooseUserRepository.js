@@ -33,6 +33,30 @@ export class MongooseUserRepository extends UserRepository {
     const document = await UserModel.create(userData);
     return User.fromPersistence(document);
   }
+
+  /** tokenVersion +1 → tüm eski tokenlar anında geçersiz. */
+  async bumpTokenVersion(id) {
+    const document = await UserModel.findByIdAndUpdate(
+      id,
+      { $inc: { tokenVersion: 1 } },
+      { new: true }
+    );
+    return document ? User.fromPersistence(document) : null;
+  }
+
+  /** 2FA durumunu (secret/pending/recovery) güncelle. */
+  async updateTwoFactor(id, patch) {
+    const document = await UserModel.findByIdAndUpdate(
+      id,
+      { $set: { twoFactor: patch } },
+      { new: true }
+    );
+    return document ? User.fromPersistence(document) : null;
+  }
+
+  async updateLastLogin(id) {
+    await UserModel.updateOne({ _id: id }, { $set: { lastLogin: new Date() } });
+  }
 }
 
 export default MongooseUserRepository;

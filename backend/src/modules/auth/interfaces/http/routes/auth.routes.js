@@ -2,11 +2,12 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
 import createAuthController from "../controllers/auth.controller.js";
-import { loginSchema, registerSchema } from "../validators/auth.schemas.js";
+import { loginSchema, registerSchema, twoFactorSchema } from "../validators/auth.schemas.js";
 
 export const createAuthRouter = (dependencies) => {
   const router = express.Router();
   const controller = createAuthController(dependencies);
+  const protect = dependencies.middleware.protect;
 
   const loginLimiter = rateLimit({
     windowMs: 60 * 60 * 1000, // 1 saat
@@ -15,8 +16,23 @@ export const createAuthRouter = (dependencies) => {
       success: false,
       message: "Çok fazla başarısız giriş denemesi. Lütfen 1 saat sonra tekrar deneyin.",
     },
-    standardHeaders: true, // `RateLimit-*` başlıklarını döner
-    legacyHeaders: false, // `X-RateLimit-*` başlıklarını devreden çıkarır
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  const twoFactorLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 10, // kod denemeleri
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Çok fazla kod denemesi. Lütfen 10 dakika sonra tekrar deneyin." },
+  });
+
+  const refreshLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
   });
 
   // Admin kaydı varsayılan olarak KAPALIdır.
@@ -37,13 +53,28 @@ export const createAuthRouter = (dependencies) => {
     });
   };
 
+  // ── Public ────────────────────────────────────────────────────────────────
   router.post("/login", loginLimiter, validateRequest(loginSchema), controller.login);
+  router.post("/login/2fa", twoFactorLimiter, validateRequest(twoFactorSchema), controller.loginTwoFactor);
+  router.post("/refresh", refreshLimiter, controller.refresh);
   router.post(
     "/register",
     registerGate,
     validateRequest(registerSchema),
     controller.register
   );
+
+  // ── Oturum (🔒) ───────────────────────────────────────────────────────────
+  router.post("/logout", protect, controller.logout);
+  router.post("/logout-all", protect, controller.logoutAll);
+  router.get("/me", protect, controller.me);
+  router.get("/sessions", protect, controller.sessions);
+  router.delete("/sessions/:jti", protect, controller.revokeSession);
+
+  // ── 2FA (🔒) ─────────────────────────────────────────────────────────────
+  router.post("/2fa/setup", protect, controller.setupTwoFactor);
+  router.post("/2fa/enable", twoFactorLimiter, protect, controller.enableTwoFactor);
+  router.post("/2fa/disable", twoFactorLimiter, protect, controller.disableTwoFactor);
 
   return router;
 };

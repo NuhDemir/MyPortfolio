@@ -10,6 +10,8 @@ export class User {
     lastLogin,
     isActive = true,
     lockUntil,
+    tokenVersion = 0,
+    twoFactor = { enabled: false, secret: null, pendingSecret: null, recoveryCodes: [] },
   }) {
     this.id = id;
     this.username = username;
@@ -21,6 +23,8 @@ export class User {
     this.lastLogin = lastLogin;
     this.isActive = isActive;
     this.lockUntil = lockUntil;
+    this.tokenVersion = tokenVersion;
+    this.twoFactor = twoFactor;
   }
 
   static fromPersistence(model) {
@@ -35,6 +39,8 @@ export class User {
       lastLogin: model.lastLogin,
       isActive: model.isActive,
       lockUntil: model.lockUntil,
+      tokenVersion: model.tokenVersion ?? 0,
+      twoFactor: model.twoFactor ?? { enabled: false, secret: null, pendingSecret: null, recoveryCodes: [] },
     });
   }
 }

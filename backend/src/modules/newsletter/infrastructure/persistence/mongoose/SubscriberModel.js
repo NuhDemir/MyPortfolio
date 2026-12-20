@@ -25,6 +25,22 @@ const subscriberSchema = new mongoose.Schema(
     ipAddress: {
       type: String,
     },
+    // Double opt-in: onaylanana kadar status "pending" kalır
+    confirmationToken: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    confirmationExpires: {
+      type: Date,
+      default: null,
+    },
+    // E-posta alt bilgisindeki çıkış bağlantısı için
+    unsubscribeToken: {
+      type: String,
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true }
 );

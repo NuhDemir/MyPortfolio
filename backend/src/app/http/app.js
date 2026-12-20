@@ -7,6 +7,7 @@ import {
   notFoundMiddleware,
 } from "../../shared/interfaces/http/middleware/error.middleware.js";
 import { cacheMiddleware } from "../../shared/interfaces/http/middleware/cache.middleware.js";
+import { parseCookies } from "../../shared/interfaces/http/cookies.js";
 import { initSentry } from "../../shared/infrastructure/observability/sentry.js";
 import { httpMetricsMiddleware } from "../../shared/infrastructure/observability/metrics.js";
 import { getStatusMonitor } from "../../shared/infrastructure/observability/statusMonitor.js";
@@ -38,6 +39,10 @@ export const createHttpApp = ({
   initSentry();
   const app = express();
   const statusMonitor = getStatusMonitor();
+
+  // Render/Netlify arkasında gerçek istemci IP'si req.ip'ye insin
+  // (rate limit'ler, yorum IP kaydı ve ADMIN_IP_ALLOWLIST bunu kullanır)
+  app.set("trust proxy", 1);
 
   app.use(httpMetricsMiddleware);
   app.use(statusMonitor.middleware);
@@ -80,6 +85,26 @@ export const createHttpApp = ({
 
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: false }));
+
+  // Auth çerezlerini ayrıştır (cookie-parser bağımlılığı yerine minimal yardımcı)
+  app.use((req, _res, next) => {
+    req.cookies = parseCookies(req.headers.cookie);
+    next();
+  });
+
+  // CSRF savunması: HttpOnly + SameSite=None çerezler cross-site form POST'larıyla
+  // gönderilebilir; tarayıcı kaynaklı güvensiz metotlarda Origin allowlist dışındaysa reddet.
+  // (Origin başlığı olmayan istemciler — curl, sunucu-sunucu — etkilenmez.)
+  const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+  app.use((req, res, next) => {
+    if (UNSAFE_METHODS.has(req.method) && req.headers.origin && !allowedOrigins.includes(req.headers.origin)) {
+      return res.status(403).json({
+        success: false,
+        message: "Origin not allowed.",
+      });
+    }
+    return next();
+  });
 
   // Cache removed to ensure always fresh data
   // app.use(cacheMiddleware(300));

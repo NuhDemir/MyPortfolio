@@ -21,6 +21,11 @@ export const registerSchema = z.object({
   inviteToken: z.string().optional(),
 });
 
+export const twoFactorSchema = z.object({
+  preToken: z.string().min(1, "Doğrulama token'ı gereklidir."),
+  code: z.string().min(4, "Doğrulama kodu gereklidir."),
+});
+
 export default {
   loginSchema,
   registerSchema,
