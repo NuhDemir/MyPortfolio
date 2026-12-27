@@ -1,9 +1,11 @@
-import React from "react";
 import { motion } from "motion/react";
 import { Mail, Linkedin, Send } from "lucide-react";
+import TurnstileWidget from "@shared/ui/TurnstileWidget.jsx";
+import { useQuickContact } from "@features/contact/hooks/useQuickContact.js";
 import "./style/RecruiterContact.css";
 
 const RecruiterContact = () => {
+  const contact = useQuickContact("recruiter");
   return (
     <motion.div
       className="recruiter-contact-container"
@@ -30,9 +32,7 @@ const RecruiterContact = () => {
           </a>
         </div>
       </div>
-      <form
-        action="https://formspree.io/f/xblojjrn" // Formspree endpoint'i
-        method="POST"
+      <form onSubmit={contact.onSubmit}
         className="contact-form-recruiter"
       >
         <div className="form-group">
@@ -52,7 +52,9 @@ const RecruiterContact = () => {
             required
           ></textarea>
         </div>
-        <button type="submit" className="submit-btn">
+        <TurnstileWidget onVerify={() => {}} />
+        <p role="status">{contact.message}</p>
+        <button type="submit" className="submit-btn" disabled={contact.status === "sending"}>
           <Send size={16} /> Gönder
         </button>
       </form>

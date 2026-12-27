@@ -28,7 +28,7 @@ const Disc = ({ track, index, stage, accent, deep, compact, onSelect, onHoverCha
   const rim = useRef(null);
   const progressMesh = useRef(null);
   const shadow = useRef(null);
-  const anim = useRef({ hover: 0, hoverTarget: 0, press: 1, spinVel: 0, enter: 0, velTilt: 0, spread: 0, clock: 0 });
+  const anim = useRef({ hover: 0, hoverTarget: 0, press: 1, spinVel: 0, enter: stage.current.warm ? 0 : 1, velTilt: 0, spread: 0, clock: 0 });
   const targetColors = useRef({ accent: new THREE.Color(accent), deep: new THREE.Color(deep) });
 
   useEffect(() => {

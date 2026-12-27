@@ -19,7 +19,7 @@ if (envPath) {
   dotenv.config();
 }
 
-const [{ createHttpApp }, { getModules }, { connectDatabase }, loggerModule] =
+const [{ createHttpApp }, { getModules }, { connectDatabase, disconnectDatabase }, loggerModule] =
   await Promise.all([
     import("./src/app/http/app.js"),
     import("./src/app/http/routes.js"),
@@ -37,7 +37,8 @@ const startServer = async () => {
     const app = createHttpApp();
     const port = process.env.PORT || 5000;
 
-    app.listen(port, () => {
+    await getModules().ops.start();
+    const server = app.listen(port, () => {
       logger.info("Server started", {
         port,
         environment: process.env.NODE_ENV ?? "development",
@@ -49,11 +50,18 @@ const startServer = async () => {
       // Keep-Alive Cron (Every 14 minutes)
       const renderUrl = process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`;
       cron.schedule("*/14 * * * *", () => {
-        logger.info(`Sending keep-alive ping to ${renderUrl}/api/health`);
         fetch(`${renderUrl}/api/health`).catch((err) =>
           logger.error("Keep-alive ping failed", { error: err.message })
         );
       });
+    });
+
+    // Render yeni sürüme geçerken SIGTERM yollar: açık istekler bitsin, bağlantı temiz kapansın
+    process.once("SIGTERM", () => {
+      getModules().analytics?.services?.analyticsScheduler?.stop();
+      server.close(() => disconnectDatabase().finally(() => process.exit(0)));
+      server.closeIdleConnections();
+      setTimeout(() => process.exit(0), 10_000).unref();
     });
   } catch (error) {
     logger.error("Failed to start server", { message: error.message });

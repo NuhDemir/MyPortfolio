@@ -30,7 +30,7 @@ import {
 } from "../editorial/dossierParts.jsx";
 import "../editorial/resources-editorial.css";
 
-const SITE = "https://nuhdemir.dev";
+const SITE = "https://nuhdemir.me";
 
 const SCHEMA_TYPE = {
   kitap: "Book",

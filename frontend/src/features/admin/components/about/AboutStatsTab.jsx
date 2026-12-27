@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowDown, ArrowUp, BarChart3, Github, Hash, Plus, Trash2 } from "lucide-react";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";

@@ -1,30 +1,10 @@
-import React, { useState, useCallback, memo } from "react";
+import { useState, useCallback, memo } from "react";
 import Modal from "../../../../shared/ui/Modal.jsx";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { PrismAsyncLight as SyntaxHighlighter } from "react-syntax-highlighter";
 import { useCodeStyle } from "../../../../shared/editorial/useCodeStyle.js";
 import { Play } from "lucide-react";
+import { runInSandbox } from "./runInSandbox.js";
 import "./BlogCodePlayground.css";
-
-const SAFE_CONSOLE_EXEC = (code) => {
-  const logs = [];
-  const mockConsole = {
-    log: (...args) => logs.push({ type: "log", msg: args.map(a => {
-      try { return typeof a === "object" ? JSON.stringify(a, null, 2) : String(a); } catch { return String(a); }
-    }).join(" ") }),
-    error: (...args) => logs.push({ type: "error", msg: args.map(a => String(a)).join(" ") }),
-    warn: (...args) => logs.push({ type: "warn", msg: args.map(a => String(a)).join(" ") }),
-    info: (...args) => logs.push({ type: "info", msg: args.map(a => String(a)).join(" ") }),
-  };
-
-  try {
-    // eslint-disable-next-line no-new-func
-    const fn = new Function("console", code);
-    fn(mockConsole);
-    return { logs, error: null };
-  } catch (err) {
-    return { logs, error: err.message };
-  }
-};
 
 const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", title }) => {
   const [editorCode, setEditorCode] = useState(initialCode || "");
@@ -34,8 +14,8 @@ const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", t
   const codeStyle = useCodeStyle();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleRun = useCallback(() => {
-    const { logs, error } = SAFE_CONSOLE_EXEC(editorCode);
+  const handleRun = useCallback(async () => {
+    const { logs, error } = await runInSandbox(editorCode);
     setOutput(logs);
     setRunError(error);
     setHasRun(true);
@@ -112,14 +92,14 @@ const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", t
               {title && <span className="bcp-title">{title}</span>}
             </div>
             <div className="bcp-header__actions">
-              <button className="bcp-btn bcp-btn--ghost" onClick={handleReset} title="Baslangica don">
-                Reset
+              <button className="bcp-btn bcp-btn--ghost" onClick={handleReset} title="Başlangıca dön">
+                Sıfırla
               </button>
               <button className="bcp-btn bcp-btn--ghost" onClick={handleClear} title="Temizle">
                 Temizle
               </button>
               <button className="bcp-btn bcp-btn--run" onClick={handleRun} title="Ctrl+Enter">
-                ▶ Calistir
+                ▶ Çalıştır
               </button>
             </div>
           </div>
@@ -138,7 +118,7 @@ const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", t
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="off"
-              aria-label="Kod editoru"
+              aria-label="Kod editörü"
               rows={Math.max(5, editorCode.split("\n").length + 1)}
             />
           </div>
@@ -146,9 +126,9 @@ const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", t
           {hasRun && (
             <div className="bcp-output">
               <div className="bcp-output__header">
-                <span>Konsol Ciktisi</span>
+                <span>Konsol Çıktısı</span>
                 <span className="bcp-output__count">
-                  {output.length} satir
+                  {output.length} satır
                 </span>
               </div>
               <div className="bcp-output__body">
@@ -160,7 +140,7 @@ const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", t
                 )}
                 {output.length === 0 && !runError && (
                   <div className="bcp-output__line bcp-output__line--empty">
-                    Cikti yok.
+                    Çıktı yok.
                   </div>
                 )}
                 {output.map((log, i) => (
@@ -176,7 +156,7 @@ const BlogCodePlayground = memo(({ code: initialCode, language = "javascript", t
           )}
 
           <div className="bcp-footer">
-            <span>Ctrl+Enter ile calistir</span>
+            <span>Ctrl+Enter ile çalıştır</span>
           </div>
         </div>
       </Modal>

@@ -3,13 +3,12 @@ import { fetchProjects } from "../services/projectService.js";
 import { POLL_INTERVAL_MS, TAG_CLOUD_MAX } from "../constants";
 import { sortProjects, filterProjects, collectFilterOptions, collectAllTags } from "../utils/projectFormatters.js";
 
-export const useProjectData = ({ filters = {} } = {}) => {
+export const useProjectData = ({ filters: input = {} } = {}) => {
   const [projects, setProjects] = useState([]);
 
-  const filterKey = useMemo(
-    () => JSON.stringify(filters),
-    [filters?.query, filters?.status, filters?.platform, filters?.difficulty, filters?.sortKey, filters?.featuredOnly, filters?.caseStudyOnly, JSON.stringify(filters?.selectedTags)],
-  );
+  // Çağıran her çizimde yeni nesne verse de yalnız içerik değişince yenilenir
+  const filterKey = JSON.stringify(input);
+  const filters = useMemo(() => JSON.parse(filterKey), [filterKey]);
 
   useEffect(() => {
     let isMounted = true;
@@ -39,11 +38,11 @@ export const useProjectData = ({ filters = {} } = {}) => {
       controller.abort();
       window.clearInterval(intervalId);
     };
-  }, [filterKey]);
+  }, [filters]);
 
   const processed = useMemo(
     () => sortProjects(filterProjects(projects, filters), filters.sortKey || "featured"),
-    [projects, filterKey],
+    [projects, filters],
   );
 
   const filterOptions = useMemo(() => collectFilterOptions(projects), [projects]);

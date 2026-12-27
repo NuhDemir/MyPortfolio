@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Activity,
@@ -24,6 +24,7 @@ import ProjectChartsStudio from "../components/projectManagement/ProjectChartsSt
 import ProjectStream from "../components/projectManagement/ProjectStream.jsx";
 import ProjectInspector from "../components/projectManagement/ProjectInspector.jsx";
 import ProjectAuditTab from "../components/projectManagement/ProjectAuditTab.jsx";
+import { useEscapeToClose } from "../hooks/useEscapeToClose.js";
 import QuickCoverModal from "../components/common/QuickCoverModal.jsx";
 import { computeLocalProjectReadiness, resolveProjectTechList, useAdminProjects } from "../hooks/useAdminProjects";
 import { useProjectEditor } from "../hooks/useProjectEditor";
@@ -32,6 +33,9 @@ import { updateProject } from "../services/projectService";
 import { getDisplayThumbnail, getDisplayTitle, resolveProjectId } from "../utils/projectManagement";
 import { showAdminToast } from "../utils/adminToast";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
+import { useUrlState } from "../hooks/useUrlState.js";
+import SavedViews from "../components/common/SavedViews.jsx";
+import { isShiftHeld, toggleInRange } from "../utils/selection.js";
 import "../styles/admin-shared.css";
 import "../styles/project-management.css";
 
@@ -75,15 +79,16 @@ const AdminProjectManagementPage = () => {
   } = useAdminProjects();
 
   const editor = useProjectEditor({ fetchProjects, setError, setLoading });
+  useEscapeToClose(editor.isFormVisible, editor.cancelForm);
   const transfer = useProjectTransfer({ onApplied: fetchProjects });
 
-  const [tab, setTab] = useState("stream");
-  const [viewMode, setViewMode] = useState("cards"); // cards | gallery | table
-  const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [onlyFeatured, setOnlyFeatured] = useState(false);
-  const [sortBy, setSortBy] = useState("newest");
+  const [tab, setTab] = useUrlState("tab", "stream");
+  const [viewMode, setViewMode] = useUrlState("view", "cards"); // cards | gallery | table
+  const [search, setSearch] = useUrlState("q", "");
+  const [categoryFilter, setCategoryFilter] = useUrlState("category", "all");
+  const [statusFilter, setStatusFilter] = useUrlState("status", "all");
+  const [onlyFeatured, setOnlyFeatured] = useUrlState("featured", false);
+  const [sortBy, setSortBy] = useUrlState("sort", "newest");
   const [selectedId, setSelectedId] = useState(null);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [checkedIds, setCheckedIds] = useState([]);
@@ -142,20 +147,24 @@ const AdminProjectManagementPage = () => {
   const openJson = useCallback((project) => {
     setTab("json");
     if (project) transfer.loadOne(project.slug || resolveProjectId(project));
-  }, [transfer]);
+  }, [transfer, setTab]);
 
   const startEditProject = useCallback((project) => {
     setTab("stream");
     editor.startEdit(project);
     setMobileInspectorOpen(false);
-  }, [editor]);
+  }, [editor, setTab]);
 
+  const selectionAnchor = useRef(null);
   const toggleCheck = useCallback((id) => {
-    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }, []);
+    const anchor = selectionAnchor.current;
+    const shift = isShiftHeld();
+    selectionAnchor.current = id;
+    setCheckedIds((prev) => [...toggleInRange(prev, id, filtered.map(resolveProjectId), anchor, shift)]);
+  }, [filtered]);
 
   const runBulk = useCallback(async (action, value) => {
-    if (action === "delete" && !window.confirm(`Seçili ${checkedIds.length} projeyi kalıcı olarak silmek istiyor musunuz?`)) return;
+    if (action === "delete" && !window.confirm(`Seçili ${checkedIds.length} projeyi çöp kutusuna taşımak istiyor musunuz?`)) return;
     const ok = await handleBulkAction({ ids: checkedIds, action, value });
     if (ok) setCheckedIds([]);
   }, [checkedIds, handleBulkAction]);
@@ -316,11 +325,13 @@ const AdminProjectManagementPage = () => {
             onCoverModeChange={editor.handleCoverModeChange}
             onClearCover={editor.handleClearCover}
             onSubmit={editor.handleSubmit}
-            onCancel={editor.resetForm}
+            onCancel={editor.cancelForm}
+            autosave={editor.autosave}
           />
         </div>
       ) : (
         <>
+          <SavedViews page="projects" />
           {/* Filter & View Toolbar */}
           <div className="prj-toolbar">
             <label className="prj-search">

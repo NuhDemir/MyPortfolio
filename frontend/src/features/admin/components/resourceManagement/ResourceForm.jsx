@@ -1,4 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { trackVersion, untrackVersion } from "@core";
+import DraftRecovery from "../common/DraftRecovery.jsx";
+import { useDraftAutosave } from "../../hooks/useDraftAutosave.js";
+import { describeError, showFieldErrors } from "../../utils/formErrors.js";
+import { optimizeImage } from "../../utils/imageTools.js";
 import {
   ArrowLeft,
   Award,
@@ -146,6 +151,22 @@ const ResourceForm = ({ editData, initialPrefill = null, onSuccess, onCancel }) 
   const [submitting, setSubmitting] = useState(false);
   const [fetchingMeta, setFetchingMeta] = useState(false);
 
+  const recordId = editData?._id || editData?.id;
+  const autosave = useDraftAutosave({
+    key: `resource:${recordId ?? "yeni"}`,
+    active: true,
+    data: { form, quotes, links },
+    onRestore: (draft) => {
+      setForm(draft.form);
+      setQuotes(draft.quotes);
+      setLinks(draft.links);
+    },
+  });
+  useEffect(() => {
+    trackVersion(recordId, editData?.updatedAt);
+    return () => untrackVersion(recordId);
+  }, [recordId, editData?.updatedAt]);
+
   const handleAutoFetchMeta = async () => {
     if (!form.url?.trim()) {
       showAdminToast("Önce geçerli bir URL yapıştır.", { type: "info" });
@@ -161,13 +182,15 @@ const ResourceForm = ({ editData, initialPrefill = null, onSuccess, onCancel }) 
         author: prev.author || meta.author || "",
         type: prev.type === "diger" && meta.type ? meta.type : prev.type,
         language: meta.language || prev.language,
+        estimatedTime: prev.estimatedTime || (meta.readingTimeMinutes ? `${meta.readingTimeMinutes} dk` : ""),
       }));
       if (meta.coverImage && !coverPreview) {
         setCoverMode("url");
         setCoverUrl(meta.coverImage);
         setCoverPreview(meta.coverImage);
       }
-      showAdminToast("URL meta bilgileri otomatik dolduruldu.", { type: "success" });
+      const duplicate = meta.duplicate && String(meta.duplicate.id ?? meta.duplicate._id) !== String(recordId) ? meta.duplicate : null;
+      showAdminToast(duplicate ? `Bu bağlantı zaten kayıtlı: "${duplicate.title}"` : "URL bilgileri dolduruldu.", { type: duplicate ? "error" : "success", durationMs: 5000 });
     } catch (err) {
       showAdminToast(err.message, { type: "error" });
     } finally {
@@ -190,9 +213,10 @@ const ResourceForm = ({ editData, initialPrefill = null, onSuccess, onCancel }) 
     setLinks((prev) => prev.map((l, idx) => (idx === i ? { ...l, [key]: val } : l)));
   const removeLink = (i) => setLinks((prev) => prev.filter((_, idx) => idx !== i));
 
-  const handleCoverFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
+  const handleCoverFileChange = async (e) => {
+    const picked = e.target.files?.[0];
+    if (picked) {
+      const file = await optimizeImage(picked);
       setCoverFile(file);
       setCoverPreview(URL.createObjectURL(file));
     }
@@ -294,9 +318,11 @@ const ResourceForm = ({ editData, initialPrefill = null, onSuccess, onCancel }) 
         showAdminToast("Kaynak oluşturuldu.", { type: "success" });
       }
 
+      autosave.clear();
       onSuccess();
     } catch (err) {
-      showAdminToast(err.message, { type: "error" });
+      showAdminToast(describeError(err, "Kaynak kaydedilemedi."), { type: "error", durationMs: 6000 });
+      showFieldErrors(err.issues);
     } finally {
       setSubmitting(false);
     }
@@ -311,19 +337,20 @@ const ResourceForm = ({ editData, initialPrefill = null, onSuccess, onCancel }) 
         <h2>{editData ? "Kaynağı Düzenle" : "Yeni Kaynak Ekle"}</h2>
       </div>
 
-      <form className="admin-form" onSubmit={handleSubmit}>
+      <DraftRecovery autosave={autosave} />
+      <form data-editor className="admin-form" onSubmit={handleSubmit}>
         {/* 1. Temel Kimlik */}
         <fieldset className="res-form__section">
           <legend>1 · Temel Bilgiler</legend>
           <div className="form-grid">
             <div className="form-group">
               <label>Başlık *</label>
-              <input type="text" value={form.title} onChange={handleChange("title")} required />
+              <input type="text" name="title" value={form.title} onChange={handleChange("title")} required />
             </div>
             <div className="form-group">
               <label>URL *</label>
               <div className="rsx-url-fetch">
-                <input type="url" value={form.url} onChange={handleChange("url")} required placeholder="https://" />
+                <input type="url" name="url" value={form.url} onChange={handleChange("url")} required placeholder="https://" />
                 <button
                   type="button"
                   className="rsx-soft-btn"

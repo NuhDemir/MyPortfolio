@@ -6,7 +6,8 @@ import { BlogModel } from "./BlogModel.js";
 const authorPopulate = {
   path: "author",
   select:
-    "username email role profile.firstName profile.lastName profile.avatar preferences.theme",
+    // Public yanıtlara da girer: e-posta/rol gibi alanlar eklenmemeli
+    "username profile.firstName profile.lastName profile.avatar",
 };
 
 export class MongooseBlogRepository extends BlogRepository {
@@ -116,15 +117,15 @@ export class MongooseBlogRepository extends BlogRepository {
       return null;
     }
 
-    await BlogModel.deleteOne({ _id: normalizedId });
-    return { message: "Blog yazısı başarıyla silindi." };
+    await BlogModel.moveToTrash({ _id: normalizedId });
+    return { message: "Blog yazısı çöp kutusuna taşındı (30 gün saklanır)." };
   }
 
   async incrementViews(id) {
     const document = await BlogModel.findByIdAndUpdate(
       id,
       { $inc: { views: 1 } },
-      { new: true }
+      { returnDocument: "after" }
     )
       .populate(authorPopulate)
       .lean();
@@ -136,7 +137,7 @@ export class MongooseBlogRepository extends BlogRepository {
     const document = await BlogModel.findByIdAndUpdate(
       id,
       { $inc: { likes: 1 } },
-      { new: true }
+      { returnDocument: "after" }
     )
       .populate(authorPopulate)
       .lean();

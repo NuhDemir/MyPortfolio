@@ -1,4 +1,4 @@
-import { axiosClient } from "@core";
+import { axiosClient, toApiError } from "@core";
 
 const resolveErrorMessage = (error, fallback) => {
   if (error?.response?.data?.message) return error.response.data.message;
@@ -33,7 +33,7 @@ export const createResource = async (resourceData) => {
     const response = await axiosClient.post("/resources", resourceData);
     return response.data;
   } catch (error) {
-    throw new Error(resolveErrorMessage(error, "Kaynak oluşturulurken hata oluştu."));
+    throw toApiError(error, "Kaynak oluşturulurken hata oluştu.");
   }
 };
 
@@ -42,7 +42,7 @@ export const updateResource = async (id, resourceData) => {
     const response = await axiosClient.put(`/resources/${id}`, resourceData);
     return response.data;
   } catch (error) {
-    throw new Error(resolveErrorMessage(error, "Kaynak güncellenirken hata oluştu."));
+    throw toApiError(error, "Kaynak güncellenirken hata oluştu.");
   }
 };
 
@@ -147,7 +147,7 @@ export const checkResourceLinks = (ids = []) =>
 
 export const fetchResourceUrlMetadata = (url) =>
   call(
-    () => axiosClient.post("/resources/admin/fetch-metadata", { url }),
+    () => axiosClient.post("/resources/admin/fetch-metadata", { url, rehostCover: true }),
     "URL meta bilgileri çekilemedi.",
   );
 

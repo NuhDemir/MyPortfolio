@@ -5,6 +5,7 @@ import { useTheme } from "@core";
 import { usePalette } from "@shared/editorial/usePalette.js";
 import { useLenis } from "@shared/editorial/useLenis.js";
 import { useEditorialBody } from "@shared/editorial/useEditorialBody.js";
+import { useMissingPage } from "@shared/hooks/useMissingPage.js";
 import EditorialNav from "@shared/editorial/EditorialNav.jsx";
 import "@shared/editorial/editorial.css";
 import { useProjectEngagement, useProjects } from "../editorial/useProjects.js";
@@ -17,7 +18,7 @@ import {
 } from "../editorial/detailParts.jsx";
 import "../editorial/projects-editorial.css";
 
-const SITE = "https://nuhdemir.dev";
+const SITE = "https://nuhdemir.me";
 
 /** JSON-LD + Open Graph for one project. */
 const ProjectMeta = ({ project }) => {
@@ -74,6 +75,7 @@ const ProjectDetailPage = () => {
   const [copied, setCopied] = useState(false);
 
   const project = useMemo(() => projects.find((p) => p.slug === slugOrId || p.id === slugOrId) || null, [projects, slugOrId]);
+  useMissingPage(status !== "loading" && !project);
   const { prev, next } = useMemo(() => neighboursOf(projects, project?.slug), [projects, project]);
   const engagement = useProjectEngagement(project);
 

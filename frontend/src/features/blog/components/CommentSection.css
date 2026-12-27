@@ -513,3 +513,7 @@
     padding-left: var(--ds-space-2);
   }
 }
+
+.comment-entry__admin { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 999px; background: var(--ds-fg); color: var(--ds-surface); font-size: 11px; line-height: 1.2; }
+.comment-entry__reply { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--ds-muted); font: inherit; font-size: var(--ds-text-xs); cursor: pointer; }
+.comment-entry__reply:hover { color: var(--ds-fg); }

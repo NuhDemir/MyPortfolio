@@ -15,7 +15,7 @@ const userSchema = new mongoose.Schema({
     trim: true,
     lowercase: true,
     match: [
-      /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/,
+      /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/,
       "Geçerli bir email adresi giriniz",
     ],
   },
@@ -83,6 +83,8 @@ const userSchema = new mongoose.Schema({
       type: String,
       default: "Europe/Istanbul",
     },
+    // Panel görünümü: yoğunluk, sütunlar, kayıtlı filtreler
+    admin: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
   },
   lastLogin: {
     type: Date,
@@ -137,6 +139,11 @@ const userSchema = new mongoose.Schema({
       type: [String],
       default: [],
     },
+    // Son kabul edilen TOTP zaman adımı (replay koruması)
+    lastUsedStep: {
+      type: Number,
+      default: 0,
+    },
   },
   // WebAuthn passkey'leri: credentialId (base64url) + JWK + sayaç
   webAuthnCredentials: {
@@ -182,42 +189,9 @@ userSchema.index({ role: 1 });
 userSchema.index({ isActive: 1 });
 userSchema.index({ createdAt: -1 });
 
-userSchema.pre("save", function (next) {
+userSchema.pre("save", function () {
   this.updatedAt = Date.now();
-  next();
 });
-
-userSchema.methods.incLoginAttempts = function () {
-  if (this.lockUntil && this.lockUntil < Date.now()) {
-    return this.updateOne({
-      $unset: {
-        lockUntil: 1,
-      },
-      $set: {
-        loginAttempts: 1,
-      },
-    });
-  }
-
-  const updates = { $inc: { loginAttempts: 1 } };
-
-  if (this.loginAttempts + 1 >= 5 && !this.isLocked) {
-    updates.$set = {
-      lockUntil: Date.now() + 2 * 60 * 60 * 1000,
-    };
-  }
-
-  return this.updateOne(updates);
-};
-
-userSchema.methods.resetLoginAttempts = function () {
-  return this.updateOne({
-    $unset: {
-      loginAttempts: 1,
-      lockUntil: 1,
-    },
-  });
-};
 
 export const UserModel =
   mongoose.models.User || mongoose.model("User", userSchema);

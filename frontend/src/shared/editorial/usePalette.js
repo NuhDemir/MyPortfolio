@@ -1,14 +1,21 @@
 import { useEffect, useState } from "react";
-import { loadArtwork } from "./imageStore.js";
+import { loadPalette, knownPalette } from "./imageStore.js";
 import { FALLBACK_PALETTE } from "./palette.js";
 
-/** Palette of a cover URL; keeps the previous palette until the new one is ready (no flash). */
+/** Kapağın paleti. Bilinen kapakta ilk çizimde hazırdır; yenisinde hesaplanana dek önceki palet kalır. */
 export const usePalette = (url) => {
-  const [palette, setPalette] = useState(FALLBACK_PALETTE);
+  const [computed, setComputed] = useState(FALLBACK_PALETTE);
+  const known = knownPalette(url);
   useEffect(() => {
+    if (known) {
+      setComputed(known); // sonraki bilinmeyen kapak hesaplanırken bu renkte kalsın
+      return undefined;
+    }
     let alive = true;
-    loadArtwork(url).then(({ palette: p }) => { if (alive) setPalette(p); });
-    return () => { alive = false; };
-  }, [url]);
-  return palette;
+    loadPalette(url).then((palette) => alive && setComputed(palette));
+    return () => {
+      alive = false;
+    };
+  }, [known, url]);
+  return known ?? computed;
 };

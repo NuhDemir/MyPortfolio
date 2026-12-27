@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 
 /**
  * Bağımlılıksız WebAuthn (passkey) doğrulaması — @simplewebauthn paketi
@@ -41,7 +42,7 @@ export const generateWebAuthnChallenge = () =>
 // ── Minimal CBOR çözümleyici (definite uzunluklar; tipler 0-5) ────────────
 export const cborDecode = (data, offset = 0) => {
   if (offset >= data.length) {
-    throw new Error("CBOR: veri bitti");
+    throw new HttpError(400, "CBOR: veri bitti");
   }
 
   const initial = data[offset];
@@ -62,20 +63,12 @@ export const cborDecode = (data, offset = 0) => {
     length = data.readUInt32BE(offset);
     offset += 4;
   } else {
-    throw new Error("CBOR: desteklenmeyen uzunluk kodlaması");
+    throw new HttpError(400, "CBOR: desteklenmeyen uzunluk kodlaması");
   }
 
-  if (major === 0) {
-    let value = 0;
-    for (let i = 0; i < length; i++) value = value * 256 + data[offset + i];
-    return { value, offset: offset + length };
-  }
-
-  if (major === 1) {
-    let value = 0;
-    for (let i = 0; i < length; i++) value = value * 256 + data[offset + i];
-    return { value: -1 - value, offset: offset + length };
-  }
+  // Tam sayılarda değer, uzunluk alanının kendisidir (RFC 8949 §3.1)
+  if (major === 0) return { value: length, offset };
+  if (major === 1) return { value: -1 - length, offset };
 
   if (major === 2 || major === 3) {
     const slice = data.subarray(offset, offset + length);
@@ -85,27 +78,34 @@ export const cborDecode = (data, offset = 0) => {
     };
   }
 
-  if (major === 4 || major === 5) {
-    const isMap = major === 5;
-    const result = isMap ? new Map() : [];
-    for (let i = 0; i < length; i++) {
-      const key = cborDecode(data, offset);
-      offset = key.offset;
-      const val = cborDecode(data, offset);
-      offset = val.offset;
-      if (isMap) result.set(key.value, val.value);
-      else result.push(val.value);
+  if (major === 4) {
+    const items = [];
+    for (let i = 0; i < length; i += 1) {
+      const item = cborDecode(data, offset);
+      items.push(item.value);
+      offset = item.offset;
     }
-    return { value: result, offset };
+    return { value: items, offset };
   }
 
-  throw new Error("CBOR: desteklenmeyen tip");
+  if (major === 5) {
+    const map = new Map();
+    for (let i = 0; i < length; i += 1) {
+      const key = cborDecode(data, offset);
+      const item = cborDecode(data, key.offset);
+      map.set(key.value, item.value);
+      offset = item.offset;
+    }
+    return { value: map, offset };
+  }
+
+  throw new HttpError(400, "CBOR: desteklenmeyen tip");
 };
 
 // ── authenticatorData çözümleme ─────────────────────────────────────────────
 export const parseAuthenticatorData = (authData) => {
   if (authData.length < 37) {
-    throw new Error("authenticatorData çok kısa");
+    throw new HttpError(400, "authenticatorData çok kısa");
   }
 
   const rpIdHash = authData.subarray(0, 32);
@@ -124,11 +124,11 @@ export const parseAuthenticatorData = (authData) => {
 
   if (parsed.flags.at) {
     if (authData.length < 55) {
-      throw new Error("attested credential data eksik");
+      throw new HttpError(400, "attested credential data eksik");
     }
     const credIdLength = authData.readUInt16BE(53);
     if (authData.length < 55 + credIdLength) {
-      throw new Error("credentialId alanı eksik");
+      throw new HttpError(400, "credentialId alanı eksik");
     }
     parsed.credentialId = authData.subarray(55, 55 + credIdLength);
     const cose = cborDecode(authData, 55 + credIdLength);
@@ -141,7 +141,7 @@ export const parseAuthenticatorData = (authData) => {
 /** COSE key → JWK (Node crypto JWK import'u ile doğrulama için). */
 export const coseKeyToJwk = (coseKey) => {
   if (!(coseKey instanceof Map)) {
-    throw new Error("COSE anahtarı bir map olmalı");
+    throw new HttpError(400, "COSE anahtarı bir map olmalı");
   }
 
   const kty = coseKey.get(1);
@@ -150,7 +150,7 @@ export const coseKeyToJwk = (coseKey) => {
   if (kty === 2 && alg === -7) {
     // EC2 / ES256 (P-256)
     const crv = coseKey.get(-1);
-    if (crv !== 1) throw new Error("Yalnız P-256 eğrisi desteklenir");
+    if (crv !== 1) throw new HttpError(400, "Yalnız P-256 eğrisi desteklenir");
     return {
       kty: "EC",
       crv: "P-256",
@@ -170,20 +170,20 @@ export const coseKeyToJwk = (coseKey) => {
     };
   }
 
-  throw new Error(`Desteklenmeyen COSE algoritması (kty=${kty}, alg=${alg})`);
+  throw new HttpError(400, `Desteklenmeyen COSE algoritması (kty=${kty}, alg=${alg})`);
 };
 
 const checkClientData = (clientDataJSON, { expectedType, expectedChallenge, origins }) => {
   const clientData = JSON.parse(clientDataJSON.toString("utf8"));
 
   if (clientData.type !== expectedType) {
-    throw new Error(`clientData.type beklendiği gibi değil (${expectedType}).`);
+    throw new HttpError(400, `clientData.type beklendiği gibi değil (${expectedType}).`);
   }
   if (!origins.includes(clientData.origin)) {
-    throw new Error("clientData.origin izinli kaynak listesinde değil.");
+    throw new HttpError(400, "clientData.origin izinli kaynak listesinde değil.");
   }
   if (clientData.challenge !== expectedChallenge) {
-    throw new Error("Challenge eşleşmiyor — istek yeniden oynatılmış olabilir.");
+    throw new HttpError(400, "Challenge eşleşmiyor — istek yeniden oynatılmış olabilir.");
   }
 
   return clientData;
@@ -192,7 +192,7 @@ const checkClientData = (clientDataJSON, { expectedType, expectedChallenge, orig
 const checkRpIdHash = (authData, rpId) => {
   const expected = crypto.createHash("sha256").update(rpId).digest();
   if (Buffer.compare(authData.rpIdHash, expected) !== 0) {
-    throw new Error("rpIdHash eşleşmiyor.");
+    throw new HttpError(400, "rpIdHash eşleşmiyor.");
   }
 };
 
@@ -217,16 +217,16 @@ export const verifyRegistration = ({
   });
 
   const { value: attestation } = cborDecode(attestationObject);
-  const authData = parseAuthenticatorData(attestation.authData);
+  const authData = parseAuthenticatorData(attestation.get("authData"));
 
   checkRpIdHash(authData, rpId);
 
   if (!authData.flags.up || !authData.flags.at || !authData.credentialId) {
-    throw new Error("authenticatorData kayıt bilgisi içermiyor (UP/AT).");
+    throw new HttpError(400, "authenticatorData kayıt bilgisi içermiyor (UP/AT).");
   }
 
   if (credential.id !== base64url.encode(authData.credentialId)) {
-    throw new Error("credentialId alanları eşleşmiyor.");
+    throw new HttpError(400, "credentialId alanları eşleşmiyor.");
   }
 
   return {
@@ -262,14 +262,14 @@ export const verifyAssertion = ({
   checkRpIdHash(authData, rpId);
 
   if (!authData.flags.up) {
-    throw new Error("Kullanıcı mevcut değil (UP flag).");
+    throw new HttpError(400, "Kullanıcı mevcut değil (UP flag).");
   }
 
   const stored = storedCredentials.find(
     (item) => item.credentialId === credential.id
   );
   if (!stored) {
-    throw new Error("Bu cihaz kayıtlı passkey'ler arasında değil.");
+    throw new HttpError(400, "Bu cihaz kayıtlı passkey'ler arasında değil.");
   }
 
   const publicKey = crypto.createPublicKey({
@@ -289,12 +289,12 @@ export const verifyAssertion = ({
     signature
   );
   if (!valid) {
-    throw new Error("Passkey imzası geçersiz.");
+    throw new HttpError(400, "Passkey imzası geçersiz.");
   }
 
   // Klon tespiti: sayaç geri gitti mi? (0 sayaçlı authenticator'lar muaf)
   if (stored.counter > 0 && authData.counter !== 0 && authData.counter <= stored.counter) {
-    throw new Error(
+    throw new HttpError(400,
       "Passkey sayacı geri gitti — olası klonlanmış authenticator. Passkey'i kaldırıp yeniden ekleyin."
     );
   }

@@ -1,4 +1,3 @@
-import React from "react";
 import { Code, Briefcase } from "lucide-react";
 import { useUserRole } from "@core";
 import "@shared/design-system/components/RoleSelectionModal.css";

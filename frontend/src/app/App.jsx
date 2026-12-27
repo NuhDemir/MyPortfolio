@@ -7,18 +7,11 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import { NavbarV2 } from "@features/navbar/v2/NavbarV2.jsx";
-import { FooterV2 } from "@features/footer/v2/FooterV2.jsx";
 import { ScrollToTop, AppBackground } from "@shared";
-import { DeveloperExperience } from "@features/developer";
-import { RecruiterExperience } from "@features/recruiter";
 import { useTheme } from "@core";
 import { useUserRole } from "@core";
-import { useBackendKeepAlive, PageSkeleton, SoundCloudProvider, FloatingPlayer } from "@shared";
+import { useBackendKeepAlive, PageSkeleton, SoundCloudProvider } from "@shared";
 import { PageTransitionWrapper } from "@core";
-import HomePage from "../pages/HomePage.jsx";
-import AboutPage from "../pages/AboutPage.jsx";
-import ContactPage from "../pages/ContactPage.jsx";
 import "../shared/design-system/tokens.css";
 import "../shared/design-system/reset.css";
 import "../shared/design-system/typography.css";
@@ -26,6 +19,18 @@ import "../shared/design-system/components/Button.css";
 import { adminPath, ADMIN_BASE, LEGACY_ADMIN_BASES } from "../core/routing/adminPaths.js";
 import { AnalyticsTracker } from "../core/analytics/useAnalyticsTracker.js";
 
+// Ana sayfa parçası, yönlendirici kurulmadan istenir: ek gidiş-dönüş beklenmez
+const homeModule = window.location.pathname === "/" ? import("../pages/HomePage.jsx") : null;
+const HomePage = lazy(() => homeModule ?? import("../pages/HomePage.jsx"));
+const AboutPage = lazy(() => import("../pages/AboutPage.jsx"));
+const ContactPage = lazy(() => import("../pages/ContactPage.jsx"));
+const PreviewPage = lazy(() => import("../pages/PreviewPage.jsx"));
+const NotFoundPage = lazy(() => import("../pages/NotFoundPage.jsx"));
+const NavbarV2 = lazy(() => import("@features/navbar/v2/NavbarV2.jsx").then((m) => ({ default: m.NavbarV2 })));
+const FooterV2 = lazy(() => import("@features/footer/v2/FooterV2.jsx").then((m) => ({ default: m.FooterV2 })));
+const FloatingPlayer = lazy(() => import("../shared/ui/FloatingPlayer/FloatingPlayer.jsx"));
+const DeveloperExperience = lazy(() => import("@features/developer/pages/DeveloperExperience.jsx"));
+const RecruiterExperience = lazy(() => import("@features/recruiter/pages/RecruiterExperience.jsx"));
 const AdminRoutes = lazy(() => import("@features/admin").then((m) => ({ default: m.AdminRoutes })));
 const BlogListPage = lazy(() => import("@features/blog").then((m) => ({ default: m.BlogListPage })));
 const BlogDetailPage = lazy(() => import("@features/blog").then((m) => ({ default: m.BlogDetailPage })));
@@ -51,6 +56,13 @@ const LegacyAdminRedirect = ({ from }) => {
   return <Navigate to={`${ADMIN_BASE}${pathname.slice(from.length)}${search}`} replace />;
 };
 
+/** Proje ve kaynak ayrıntıları kendi canonical etiketini yazar. */
+const PageCanonical = () => {
+  const { pathname } = useLocation();
+  if (/^\/(projects|kaynaklar)\/./.test(pathname)) return null;
+  return <link rel="canonical" href={`https://nuhdemir.me${pathname}`} />;
+};
+
 const AppLayout = () => {
   const { role } = useUserRole();
   const { theme } = useTheme();
@@ -72,14 +84,16 @@ const AppLayout = () => {
 
   return (
     <div className={`app-container show theme-${theme}`}>
-      {!isRoleHome && !isEditorial && <NavbarV2 />}
+      <PageCanonical />
+      <Suspense fallback={null}>{!isRoleHome && !isEditorial && <NavbarV2 />}</Suspense>
       <PageTransitionWrapper>
-        {isRoleHome ? <AppContent /> : <Outlet />}
+        <Suspense fallback={isHome ? null : <PageSkeleton />}>{isRoleHome ? <AppContent /> : <Outlet />}</Suspense>
       </PageTransitionWrapper>
-      {!isRoleHome && !isHome && <FooterV2 />}
+      <Suspense fallback={null}>
+        {!isRoleHome && !isHome && <FooterV2 />}
+        {!isHome && <FloatingPlayer />}
+      </Suspense>
       {!isRoleHome && <ScrollToTop />}
-      {/* Floating music player — visible on all non-home pages */}
-      {!isHome && <FloatingPlayer />}
     </div>
   );
 };
@@ -171,72 +185,41 @@ const App = () => {
             <Route path="hakkimda" element={<AboutPage />} />
             <Route
               path="projects"
-              element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <ProjectsPage />
-                </Suspense>
-              }
+              element={<ProjectsPage />}
             />
             <Route
               path="projects/:slugOrId"
-              element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <ProjectDetailsPage />
-                </Suspense>
-              }
+              element={<ProjectDetailsPage />}
             />
             <Route
               path="blog"
-              element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <BlogListPage />
-                </Suspense>
-              }
+              element={<BlogListPage />}
             />
             <Route
               path="blog/:slug"
-              element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <BlogDetailPage />
-                </Suspense>
-              }
+              element={<BlogDetailPage />}
             />
             <Route
               path="kaynaklar"
-              element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <ResourcesPage />
-                </Suspense>
-              }
+              element={<ResourcesPage />}
             />
             <Route
               path="kaynaklar/:slug"
-              element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <ResourceDetailPage />
-                </Suspense>
-              }
+              element={<ResourceDetailPage />}
             />
             <Route path="iletisim" element={<ContactPage />} />
             {/* Bülten double opt-in onay / çıkış (e-posta bağlantı hedefi) */}
             <Route
               path="bulten-onay"
-              element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <NewsletterConfirmPage mode="confirm" />
-                </Suspense>
-              }
+              element={<NewsletterConfirmPage mode="confirm" />}
             />
             <Route
               path="bulten-cikis"
-              element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <NewsletterConfirmPage mode="unsubscribe" />
-                </Suspense>
-              }
+              element={<NewsletterConfirmPage mode="unsubscribe" />}
             />
+            <Route path="onizleme/:token" element={<PreviewPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </SoundCloudProvider>
     </Router>

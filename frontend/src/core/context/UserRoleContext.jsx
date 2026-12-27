@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { trackEvent } from "../analytics/analyticsClient.js";
 import { readStoredUser } from "../auth/authStorage.js";
 
 const UserRoleContext = createContext({
@@ -52,7 +53,10 @@ export const UserRoleProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       role,
-      selectRole: setRole,
+      selectRole: (next) => {
+        if (next) trackEvent(`role_${next}`);
+        setRole(next);
+      },
       resetRole: () => setRole(null),
       hasSelectedRole: role != null,
     }),

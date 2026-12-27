@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-// eslint-disable-next-line no-unused-vars
+ 
 import { motion } from "motion/react";
 import {
   Activity,
@@ -17,11 +17,12 @@ import {
 } from "lucide-react";
 import { ErrorMessage, LoadingSpinner } from "@shared";
 import { getPosthogStatus } from "../../../core/analytics/analyticsClient.js";
-import { getSentryClientStatus } from "../../../core/observability/sentry.jsx";
+import { getSentryClientStatus } from "../../../core/observability/sentry.js";
 import {
   downloadAnalyticsCsv,
   getAnalyticsOverview,
 } from "../services/analyticsService.js";
+import PanelBoundary from "../components/common/PanelBoundary.jsx";
 import OverviewStatsTab from "../components/analytics/OverviewStatsTab.jsx";
 import ContentPerformanceTab from "../components/analytics/ContentPerformanceTab.jsx";
 import VisitorLogsTab from "../components/analytics/VisitorLogsTab.jsx";
@@ -263,6 +264,7 @@ const AdminAnalyticsPage = () => {
 
       {error && <ErrorMessage message={error} />}
 
+      <PanelBoundary label="Bu sekme" resetKey={activeTab}>
       {activeTab === "overview" &&
         (loading && !data ? (
           <LoadingSpinner message="İstatistiksel analitik verileri hesaplanıyor..." />
@@ -298,6 +300,7 @@ const AdminAnalyticsPage = () => {
           onCacheFlushed={() => load(days, { nocache: true })}
         />
       )}
+      </PanelBoundary>
     </div>
   );
 };

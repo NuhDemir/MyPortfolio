@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Github, Linkedin, Youtube, Instagram, MessageCircle } from "lucide-react";
+import { Github, Linkedin, Youtube, Instagram } from "lucide-react";
 import "./FooterV2.css";
 
 const socialLinks = [

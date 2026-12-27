@@ -29,7 +29,7 @@ export const Section = ({ id, index, title, kicker, reduced, className = "", chi
 
 /* ── Manifesto: words ink in as you scroll ──────────────────────────────── */
 const Word = ({ children, progress, range }) => {
-  const opacity = useTransform(progress, range, [0.14, 1]);
+  const opacity = useTransform(progress, range, [0.62, 1]);
   return <motion.span style={{ opacity }} className="ax-word">{children} </motion.span>;
 };
 
@@ -40,8 +40,8 @@ export const Manifesto = ({ view, reduced, index }) => {
   return (
     <Section id="manifesto" index={index} reduced={reduced}>
       {words.length > 0 && (
-        <p ref={ref} className="ax-manifesto" aria-label={view.bio.manifesto}>
-          <span aria-hidden="true">
+        <p ref={ref} className="ax-manifesto">
+          <span>
             {reduced
               ? view.bio.manifesto
               : words.map((w, i) => <Word key={i} progress={scrollYProgress} range={[i / words.length, (i + 1) / words.length]}>{w}</Word>)}
@@ -157,7 +157,8 @@ export const Tracklist = ({ view, reduced, index }) => {
   const total = items.reduce((s, e) => s + e.months, 0);
   return (
     <Section id="experience" index={index} title="Parça listesi" reduced={reduced}>
-      <div className="ax-tabs" role="tablist" aria-label="Deneyim türü">
+      <div className="ax-tabs">
+        <div className="ax-tabs__list" role="tablist" aria-label="Deneyim türü">
         <LayoutGroup id="ax-kinds">
           {["all", ...view.kinds].map((k) => (
             <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? "is-on" : ""} onClick={() => setKind(k)}>
@@ -166,6 +167,7 @@ export const Tracklist = ({ view, reduced, index }) => {
             </button>
           ))}
         </LayoutGroup>
+        </div>
         <span className="ax-tabs__total">Toplam ≈ {formatDuration(total)}</span>
       </div>
       <motion.ol layout className="ax-tracks">
@@ -205,7 +207,8 @@ export const Credits = ({ view, reduced, index }) => {
         </motion.div>
       )}
 
-      <div className="ax-tabs" role="tablist" aria-label="Yetenek kategorisi">
+      <div className="ax-tabs">
+        <div className="ax-tabs__list" role="tablist" aria-label="Yetenek kategorisi">
         <LayoutGroup id="ax-cats">
           {["all", ...view.categories].map((c) => (
             <button key={c} type="button" role="tab" aria-selected={cat === c} className={cat === c ? "is-on" : ""} onClick={() => setCat(c)}>
@@ -214,6 +217,7 @@ export const Credits = ({ view, reduced, index }) => {
             </button>
           ))}
         </LayoutGroup>
+        </div>
         <label className="ax-sort">
           <span className="sr-only">Sırala</span>
           <select value={sort} onChange={(e) => setSort(e.target.value)}>

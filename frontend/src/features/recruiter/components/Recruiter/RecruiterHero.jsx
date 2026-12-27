@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "motion/react";
 import { Mail, Linkedin } from "lucide-react";
 import "./style/RecruiterHero.css";

@@ -1,3 +1,4 @@
+import { formBoolean } from "../../../../shared/validation/zodHelpers.js";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { generateSlug } from "../../../../shared/utils/slug.js";
@@ -125,12 +126,12 @@ const baseBlogTransferFields = {
   contentType: z.enum(["markdown", "html", "rich-text"]).optional(),
   language: z.enum(["tr", "en", "de", "fr", "es"]).optional(),
   status: z.enum(["draft", "published", "archived", "scheduled"]).optional(),
-  isPublished: z.coerce.boolean().optional(),
+  isPublished: formBoolean().optional(),
   publishedAt: optionalIsoDateSchema,
   scheduledFor: optionalIsoDateSchema,
-  featured: z.coerce.boolean().optional(),
+  featured: formBoolean().optional(),
   priority: z.coerce.number().int().min(1).max(10).optional(),
-  allowComments: z.coerce.boolean().optional(),
+  allowComments: formBoolean().optional(),
   readingTime: z.coerce.number().min(0).optional(),
   thumbnail: z.string().trim().optional(),
   galleryImages: z.array(galleryItemSchema).optional(),
@@ -144,6 +145,29 @@ const updateBlogTransferSchema = z.object({
   title: baseBlogTransferFields.title.optional(),
   content: baseBlogTransferFields.content.optional(),
 });
+
+/** Sınırı aşan kısa metinler dosyayı reddettirmez; kelime sınırında kırpılır ve bildirilir. */
+const clip = (text, max) => {
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+};
+const normalizeRaw = (raw) => {
+  const warnings = [];
+  // null, "bu alan yok" demektir; tarihlerde ise temizleme anlamı taşır
+  const withoutNulls = (object, keep = []) => Object.fromEntries(Object.entries(object).filter(([key, value]) => value !== null || keep.includes(key)));
+  const item = withoutNulls(raw, ["publishedAt", "scheduledFor"]);
+  if (item.seo && typeof item.seo === "object") item.seo = withoutNulls(item.seo);
+  const limit = (target, key, max, label) => {
+    if (typeof target?.[key] !== "string" || target[key].trim().length <= max) return;
+    warnings.push(`${label} ${target[key].trim().length} karakterdi; ${max} karaktere kırpılacak.`);
+    target[key] = clip(target[key].trim(), max);
+  };
+  limit(item, "excerpt", 300, "Özet");
+  limit(item.seo, "title", 60, "SEO başlığı");
+  limit(item.seo, "description", 160, "SEO açıklaması");
+  return { item, warnings };
+};
 
 const estimateReadingTime = (md = "") => {
   const words = String(md).trim().split(/\s+/).filter(Boolean).length;
@@ -348,7 +372,7 @@ export const BLOG_TEMPLATE = {
       content: [
         "## Giriş ve Problem Tanımı",
         "",
-        "Bu şablon, blog motorunun desteklediği **tüm veri alanlarını** ve *interaktif Markdown bileşenlerini* eksiksiz gösterir. Satır içi `code`, [bağlantılar](https://nuhdemir.netlify.app), alıntılar ve listeler doğrudan desteklenir.",
+        "Bu şablon, blog motorunun desteklediği **tüm veri alanlarını** ve *interaktif Markdown bileşenlerini* eksiksiz gösterir. Satır içi `code`, [bağlantılar](https://nuhdemir.me), alıntılar ve listeler doğrudan desteklenir.",
         "",
         "> **Editoryal Not:** İçe aktardıktan sonra `thumbnail` boş bırakıldıysa veya yeni kapak yüklemek istiyorsan kart üzerindeki hızlı kapak butonuyla Cloudinary'ye tek tıkla görsel yükleyebilirsin.",
         "",
@@ -443,7 +467,7 @@ export const BLOG_TEMPLATE = {
           "Arama motorları için en fazla 160 karakterlik, anahtar kelime odaklı özet açıklama.",
         keywords: ["react", "node.js", "web mimarisi", "performans", "core web vitals"],
         ogImage: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
-        canonicalUrl: "https://nuhdemir.netlify.app/blog/ornek-kapsamli-teknik-yazi",
+        canonicalUrl: "https://nuhdemir.me/blog/ornek-kapsamli-teknik-yazi",
         focusKeyword: "modern web mimarisi",
         metaRobots: "index,follow",
       },
@@ -576,7 +600,8 @@ export class BlogTransferService {
 
       const existing = candidateSlug ? bySlug.get(candidateSlug) : null;
       const schema = existing && mode === "merge" ? updateBlogTransferSchema : createBlogTransferSchema;
-      const parsed = schema.safeParse(raw);
+      const { item: normalized, warnings } = normalizeRaw(raw);
+      const parsed = schema.safeParse(normalized);
 
       if (!parsed.success) {
         summary.invalid += 1;
@@ -616,6 +641,7 @@ export class BlogTransferService {
           title: nextDoc.title,
           hasCover: Boolean(nextDoc.thumbnail),
           action: "create",
+          warnings,
           payload: nextDoc,
           changes: diffBlog(EMPTY_DEFAULTS, toPortableBlog(nextDoc)),
         });
@@ -644,6 +670,7 @@ export class BlogTransferService {
           title: nextPortable.title || existing.title,
           hasCover: Boolean(nextPortable.thumbnail),
           action: "update",
+          warnings,
           existing,
           payload: nextPortable,
           changes,

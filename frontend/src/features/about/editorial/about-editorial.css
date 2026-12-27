@@ -241,6 +241,7 @@ html[data-ed-nav="hidden"] .ax-rail { top: 24px; }
 
 /* Tabs (experience kinds, skill categories) */
 .ax-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 18px; }
+.ax-tabs__list { display: contents; }
 .ax-tabs button {
   position: relative;
   min-height: 38px;

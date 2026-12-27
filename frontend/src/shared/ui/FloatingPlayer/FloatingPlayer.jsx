@@ -54,8 +54,9 @@ const ExpandedBar = ({ onCollapse }) => {
     currentTime, duration, volume, muted,
     ready, progRef,
     toggle, next, prev, skip, seek,
-    setVolume, setMuted,
+    setVolume, setMuted, requestLoad,
   } = useSoundCloud();
+  useEffect(() => requestLoad(), [requestLoad]);
 
   const [showPlaylist, setShowPlaylist] = useState(false);
 
@@ -216,8 +217,8 @@ const CollapsedBubble = ({ onExpand }) => {
   const dragStart = useRef({ x: 0, y: 0 });
 
   const logoSrc = theme === "light"
-    ? "/logo/logo-portfolio.png"
-    : "/logo/logo-portfolio-dark.png";
+    ? "/logo/logo-portfolio-96.webp"
+    : "/logo/logo-portfolio-dark-96.webp";
 
   const handlePointerDown = (e) => {
     dragStart.current = { x: e.clientX, y: e.clientY };
@@ -275,7 +276,7 @@ const CollapsedBubble = ({ onExpand }) => {
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onExpand(); }}
         aria-label="Müzik çaları aç"
       >
-        <img
+        <img width="96" height="96"
           src={logoSrc}
           alt="Müzik Çalar"
           className="fp__bubble-logo"

@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion } from "motion/react";
 import EditorialNav, { EDITORIAL_LINKS } from "@shared/editorial/EditorialNav.jsx";
 import { ChevronDown, CloseIcon, MenuIcon } from "./icons.jsx";

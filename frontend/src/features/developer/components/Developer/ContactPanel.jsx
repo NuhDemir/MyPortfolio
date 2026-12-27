@@ -1,9 +1,11 @@
-import React from "react";
 import { motion } from "motion/react";
 import { Mail, Linkedin, Github, Send } from "lucide-react";
+import TurnstileWidget from "@shared/ui/TurnstileWidget.jsx";
+import { useQuickContact } from "@features/contact/hooks/useQuickContact.js";
 import "./style/ContactPanel.css";
 
 const ContactPanel = () => {
+  const contact = useQuickContact("developer");
   return (
     <motion.div
       className="contact-panel"
@@ -44,9 +46,7 @@ const ContactPanel = () => {
 
       <div className="contact-form-section">
         <h4>Hızlı Mesaj</h4>
-        <form
-          action="https://formspree.io/f/xblojjrn" // Formspree endpoint'inizi buraya koyun
-          method="POST"
+        <form onSubmit={contact.onSubmit}
           className="contact-form"
         >
           <div className="form-group">
@@ -69,7 +69,9 @@ const ContactPanel = () => {
               placeholder="Proje fikrinizi veya sorunuzu buraya yazın..."
             ></textarea>
           </div>
-          <button type="submit" className="submit-btn">
+          <TurnstileWidget onVerify={() => {}} />
+          <p role="status">{contact.message}</p>
+          <button type="submit" className="submit-btn" disabled={contact.status === "sending"}>
             <span>Gönder</span>
             <Send size={16} />
           </button>

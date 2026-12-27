@@ -1,3 +1,5 @@
+import RevisionCompare from "../common/RevisionCompare.jsx";
+import { exportBlogEnvelope, getBlogRevision, getBlogTemplate } from "../../services/blogService.js";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -90,6 +92,7 @@ const PlanItem = ({ item }) => {
       </button>
       {open && (
         <div className="pjx-plan__detail">
+          {(item.warnings || []).map((text) => <p key={text} role="note">{text}</p>)}
           {(item.issues || []).map((i, n) => (
             <p key={`i${n}`} className="pjx-plan__issue">
               <code>{i.path || "(kök)"}</code> {i.message}
@@ -118,16 +121,10 @@ const PlanItem = ({ item }) => {
 /**
  * BlogJsonPanel — Export → Edit → Dry-Run Diff → Import + Revisions + Post-Import Quick Cover Upload.
  */
-export const BlogJsonPanel = ({ blogs = [], onApplied, transfer, onQuickCover }) => {
+export const BlogJsonPanel = ({ blogs = [], onApplied, transfer, onQuickCover, onEditMedia }) => {
   const own = useBlogTransfer({ onApplied });
   const t = transfer ?? own;
   const isBusy = (key) => t.busy === key;
-  const canApply =
-    t.plan &&
-    !t.plan.failed &&
-    t.plan.summary &&
-    t.plan.summary.create + t.plan.summary.update > 0 &&
-    !t.plan.summary.invalid;
 
   return (
     <div className="abt-json pjx">
@@ -188,8 +185,9 @@ export const BlogJsonPanel = ({ blogs = [], onApplied, transfer, onQuickCover })
             <h3>Düzenle, ekle ve içe aktar</h3>
             <p>
               Yazılar <code>slug</code> ile eşleşir: varsa güncellenir, yoksa yeni yazı olarak
-              eklenir. Önce <strong>Önizle</strong> ile değişecek alanları gör; içe aktardıktan sonra
-              eksik kapak görsellerini tek tıkla yükleyebilirsin.
+              eklenir. <strong>Kontrol et ve uygula</strong> hata yoksa doğrudan kaydeder.
+              Değişecek alanları önce görmek için <strong>Önizle</strong>. Kaydettikten sonra görselleri
+              adım adım yükleyebilirsin.
             </p>
           </div>
           <div className="abt-json__actions">
@@ -218,7 +216,7 @@ export const BlogJsonPanel = ({ blogs = [], onApplied, transfer, onQuickCover })
           </div>
         </header>
 
-        <JsonEditor
+        <JsonEditor loadTemplate={getBlogTemplate}
           value={t.json}
           onChange={t.setJson}
           rows={24}
@@ -282,7 +280,10 @@ export const BlogJsonPanel = ({ blogs = [], onApplied, transfer, onQuickCover })
                     style={{ padding: "5px 12px", fontSize: 12 }}
                     onClick={() => onQuickCover(item)}
                   >
-                    <ImagePlus size={13} /> {item.hasCover ? "Görseli Değiştir" : "Görsel Yükle"}
+                    <ImagePlus size={13} /> {item.hasCover ? "Kapağı değiştir" : "Kapak yükle"}
+                  </button>
+                  <button type="button" className="admin-btn admin-btn--primary" style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => onEditMedia?.(item)}>
+                    Tüm görselleri adım adım güncelle
                   </button>
                 </li>
               ))}
@@ -346,9 +347,9 @@ export const BlogJsonPanel = ({ blogs = [], onApplied, transfer, onQuickCover })
             type="button"
             className={`admin-btn ${t.mode === "replace" ? "admin-btn--danger" : "admin-btn--primary"}`}
             onClick={t.apply}
-            disabled={!canApply || !!t.busy}
+            disabled={!t.validation.valid || !!t.busy}
           >
-            <Upload size={14} /> {isBusy("apply") ? "Uygulanıyor…" : "Uygula"}
+            <Upload size={14} /> {isBusy("apply") ? "Uygulanıyor…" : "Kontrol et ve uygula"}
           </button>
         </div>
       </section>
@@ -390,6 +391,7 @@ export const BlogJsonPanel = ({ blogs = [], onApplied, transfer, onQuickCover })
                 </span>
                 <time dateTime={r.createdAt}>{fmtDate(r.createdAt)}</time>
                 <span className="abt-json__row-actions">
+                  <RevisionCompare label={`${r.title} v${r.version}`} loadRevision={async () => (await getBlogRevision(r.id)).snapshot} loadCurrent={async (snapshot) => (await exportBlogEnvelope(snapshot.slug)).items[0]} />
                   <button
                     type="button"
                     className="admin-btn admin-btn--secondary"

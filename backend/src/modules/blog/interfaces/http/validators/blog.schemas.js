@@ -1,3 +1,4 @@
+import { formBoolean } from "../../../../../shared/validation/zodHelpers.js";
 import { z } from "zod";
 
 const galleryItemSchema = z.object({
@@ -51,14 +52,15 @@ const baseBlogSchema = {
   thumbnailUrl: z.string().trim().optional(),
   galleryImages: z.array(galleryItemSchema).optional(),
   tableOfContents: z.array(tocItemSchema).optional(),
-  isPublished: z.coerce.boolean().optional(),
+  isPublished: formBoolean().optional(),
   publishedAt: z.union([z.string(), z.date(), z.null()]).optional(),
   scheduledFor: z.union([z.string(), z.date(), z.null()]).optional(),
-  featured: z.coerce.boolean().optional(),
-  allowComments: z.coerce.boolean().optional(),
+  featured: formBoolean().optional(),
+  allowComments: formBoolean().optional(),
   readingTime: z.coerce.number().min(0).optional(),
   status: z.enum(["draft", "published", "archived", "scheduled"]).optional(),
   seo: seoSchema.optional(),
+  translationGroupId: z.string().uuid().nullable().optional(),
 };
 
 export const createBlogSchema = z.object({

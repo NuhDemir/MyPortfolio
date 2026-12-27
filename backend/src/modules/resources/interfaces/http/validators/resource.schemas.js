@@ -1,3 +1,4 @@
+import { formBoolean } from "../../../../../shared/validation/zodHelpers.js";
 import { z } from "zod";
 
 const parseMaybeJson = (fallback) => (value) => {
@@ -85,7 +86,7 @@ const curationSchema = z.preprocess(
         z.number().int().min(1).max(10).optional().default(5),
       ),
       verdict: z.string().trim().max(220).optional().default(""),
-      isEssential: z.coerce.boolean().optional().default(false),
+      isEssential: formBoolean().optional().default(false),
       lastReviewedAt: z.preprocess(
         (v) => {
           if (v === "" || v === undefined || v === null) return null;
@@ -158,8 +159,8 @@ const baseResourceSchema = {
   links: linksSchema.optional().default([]),
   coverImage: z.string().optional().default(""),
   coverImageFit: z.enum(["cover", "contain", "auto"]).optional().default("cover"),
-  isActive: z.coerce.boolean().optional().default(true),
-  isFeatured: z.coerce.boolean().optional().default(false),
+  isActive: formBoolean().optional().default(true),
+  isFeatured: formBoolean().optional().default(false),
 };
 
 export const createResourceSchema = z.object({

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { vibrate } from "@core/utils/whenIdle.js";
 import Lenis from "lenis";
 import Snap from "lenis/snap";
 
@@ -8,11 +9,6 @@ const mod = (x, n) => ((x % n) + n) % n;
 // 8 full playlist wraps in each direction — endless feel with half the snap points.
 const halfStepsFor = (count) => 8 * Math.max(1, count);
 
-const vibrateTick = () => {
-  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-    try { navigator.vibrate(6); } catch { /* ignore unsupported */ }
-  }
-};
 
 /**
  * useDiscScroll — an endless carousel with Lenis smoothing, horizontal touch
@@ -77,7 +73,7 @@ export const useDiscScroll = ({ count, reduced, onIntent }) => {
       const r = mod(Math.round(position.current), Math.max(1, countRef.current));
       if (r !== lastCenteredRef.current) {
         lastCenteredRef.current = r;
-        vibrateTick();
+        vibrate(6);
         setCentered(r);
       }
     };

@@ -1,16 +1,41 @@
 import asyncHandler from "express-async-handler";
 import loginAdminUseCase from "../../../application/use-cases/loginAdmin.use-case.js";
 import registerAdminUseCase from "../../../application/use-cases/registerAdmin.use-case.js";
+import { HttpError } from "../../../../../shared/errors/HttpError.js";
+import { emitEvent } from "../../../../../shared/infrastructure/events/eventBus.js";
+import { getSetting } from "../../../../ops/services/settings.service.js";
+import { recordAudit } from "../../../../ops/services/audit.service.js";
 import logger from "../../../../../shared/infrastructure/logging/logger.js";
 import {
-  ACCESS_COOKIE,
   REFRESH_COOKIE,
   setAuthCookies,
   clearAuthCookies,
 } from "../authCookies.js";
 
+/** Giriş denemesini (başarılı/başarısız) denetim izine yazar. */
+const audited = (action, handler) =>
+  asyncHandler(async (req, res) => {
+    const base = {
+      action,
+      method: req.method,
+      path: req.originalUrl,
+      ip: req.ip,
+      userAgent: (req.get("user-agent") ?? "").slice(0, 240),
+      requestId: req.id,
+    };
+    try {
+      const user = await handler(req, res);
+      recordAudit({ ...base, success: true, statusCode: 200, actorId: String(user?._id ?? ""), actorName: user?.username ?? "", actorRole: user?.role ?? "" });
+    } catch (error) {
+      const statusCode = error.statusCode ?? 401;
+      recordAudit({ ...base, success: false, statusCode, meta: { reason: error.code ?? "" } });
+      if (statusCode === 423) emitEvent("auth.locked");
+      throw error;
+    }
+  });
+
 export const createAuthController = (dependencies) => {
-  const login = asyncHandler(async (req, res) => {
+  const login = audited("auth.login", async (req, res) => {
     const { username, email, identity, password } = req.body;
     const loginIdentity = identity ?? username ?? email;
 
@@ -26,7 +51,8 @@ export const createAuthController = (dependencies) => {
 
     // 2FA/passkey açıksa oturum henüz kurulmaz; pre-token gövdede döner (5 dk ömürlü)
     if (result.twoFactorRequired) {
-      return res.status(200).json(result);
+      res.status(200).json(result);
+      return null;
     }
 
     setAuthCookies(res, {
@@ -35,9 +61,10 @@ export const createAuthController = (dependencies) => {
     });
     logger.info("Admin logged in", { username: result.user.username, id: result.user._id });
     res.json({ user: result.user });
+    return result.user;
   });
 
-  const loginTwoFactor = asyncHandler(async (req, res) => {
+  const loginTwoFactor = audited("auth.login.2fa", async (req, res) => {
     const { preToken, code } = req.body;
 
     const result = await dependencies.authService.verifyTwoFactor({
@@ -51,11 +78,18 @@ export const createAuthController = (dependencies) => {
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
     });
-    logger.info("Admin logged in (2FA)", { id: result.user._id });
-    res.json({ user: result.user });
+    logger.info("Admin logged in (2FA)", { id: result.user._id, method: result.method });
+    if (result.method === "recovery") emitEvent("auth.recovery_used", { left: result.recoveryCodesLeft });
+    res.json({
+      user: result.user,
+      method: result.method,
+      recoveryCodesLeft: result.recoveryCodesLeft,
+      twoFactorNeedsReset: result.twoFactorNeedsReset,
+    });
+    return result.user;
   });
 
-  const loginWebAuthn = asyncHandler(async (req, res) => {
+  const loginWebAuthn = audited("auth.login.passkey", async (req, res) => {
     const { preToken, credential } = req.body;
 
     if (!preToken || !credential?.id || !credential?.response?.authenticatorData) {
@@ -76,6 +110,7 @@ export const createAuthController = (dependencies) => {
     });
     logger.info("Admin logged in (passkey)", { id: result.user._id });
     res.json({ user: result.user });
+    return result.user;
   });
 
   const refresh = asyncHandler(async (req, res) => {
@@ -157,6 +192,7 @@ export const createAuthController = (dependencies) => {
       req.user.id,
       req.body?.code
     );
+    dependencies.flushUserCache?.(req.user.id);
     logger.info("2FA enabled", { id: req.user.id });
     res.json(result);
   });
@@ -166,6 +202,32 @@ export const createAuthController = (dependencies) => {
     dependencies.flushUserCache?.(req.user.id);
     logger.info("2FA disabled", { id: req.user.id });
     res.json({ success: true });
+  });
+
+  const regenerateRecoveryCodes = asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "no-store").json(await dependencies.authService.regenerateRecoveryCodes(req.user.id, req.body.code));
+  });
+
+  const securityStatus = asyncHandler(async (req, res) => {
+    res.json(await dependencies.authService.securityStatus(req.user.id));
+  });
+
+  const changePassword = asyncHandler(async (req, res) => {
+    await dependencies.authService.changePassword(req.user.id, req.body);
+    dependencies.flushUserCache?.(req.user.id);
+    clearAuthCookies(res);
+    res.json({ success: true });
+  });
+
+  const sudo = asyncHandler(async (req, res) => {
+    res.json(await dependencies.authService.elevateSession(req.user.id, req.tokenDecoded?.sid, req.body));
+  });
+
+  /** Salt okunur demo oturumu: yenileme token'ı ve kullanıcı kaydı yoktur. */
+  const demo = asyncHandler(async (_req, res) => {
+    if (!getSetting("demoAdminEnabled")) throw new HttpError(404, "Demo paneli kapalı.");
+    setAuthCookies(res, { accessToken: dependencies.tokenService.signAccessToken({ id: "demo", tokenVersion: 0, sessionId: null }) });
+    res.json({ user: { _id: "demo", username: "demo", email: "", role: "viewer", twoFactorEnabled: false } });
   });
 
   // ── WebAuthn (passkey) ────────────────────────────────────────────────────
@@ -233,6 +295,11 @@ export const createAuthController = (dependencies) => {
     setupTwoFactor,
     enableTwoFactor,
     disableTwoFactor,
+    regenerateRecoveryCodes,
+    securityStatus,
+    changePassword,
+    sudo,
+    demo,
     webauthnRegisterOptions,
     webauthnRegisterVerify,
     webauthnList,

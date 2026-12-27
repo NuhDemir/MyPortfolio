@@ -8,7 +8,7 @@ const analyticsCronLogSchema = new mongoose.Schema(
   {
     jobName: {
       type: String,
-      enum: ["daily-rollup", "retention-cleanup", "weekly-digest"],
+      enum: ["daily-rollup", "retention-cleanup", "weekly-digest", "scheduled-publish", "trash-purge", "cloud-backup"],
       required: true,
       index: true,
     },

@@ -1,4 +1,8 @@
 import Comment from "../../domain/Comment.js";
+import BlogModel from "../../../blog/infrastructure/persistence/mongoose/BlogModel.js";
+import { ProjectModel } from "../../../project/infrastructure/persistence/mongoose/ProjectModel.js";
+
+const TARGETS = { Blog: BlogModel, Project: ProjectModel };
 
 class CommentRepository {
   async findAll(filters = {}, options = {}) {
@@ -21,64 +25,61 @@ class CommentRepository {
     if (resourceId) query.resourceId = resourceId;
     if (parentId !== undefined) query.parentId = parentId;
 
-    const skip = (page - 1) * limit;
-
-    // Fetch all comments first to check which ones have ObjectId resourceIds
+    const size = Math.min(200, Math.max(1, Number(limit) || 20));
+    const current = Math.max(1, Number(page) || 1);
     const [comments, total] = await Promise.all([
-      Comment.find(query)
-        .populate("blogId", "title slug") // Backward compatibility
-        .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .lean(),
+      Comment.find(query).populate("blogId", "title slug").sort(sort).skip((current - 1) * size).limit(size).lean(),
       Comment.countDocuments(query),
     ]);
 
-    // Manually populate resourceId for each comment that has a valid ObjectId
-    const populatedComments = await Promise.all(
-      comments.map(async (comment) => {
-        if (comment.resourceId && this.isObjectId(comment.resourceId)) {
-          try {
-            // Determine which model to populate from
-            const Model =
-              comment.resourceType === "Blog"
-                ? (await import("../../../blog/domain/entities/Blog.js"))
-                    .default
-                : (await import("../../../project/domain/entities/Project.js"))
-                    .default;
-
-            const populatedResource = await Model.findById(comment.resourceId)
-              .select("title slug")
-              .lean();
-
-            return {
-              ...comment,
-              resourceId: populatedResource || comment.resourceId,
-            };
-          } catch (error) {
-            console.error(
-              `Failed to populate resourceId for comment ${comment._id}:`,
-              error
-            );
-            return comment;
-          }
-        }
-        return comment;
-      })
+    // İçerik başlıkları tek sorguda alınır (yorum başına sorgu yok)
+    const titles = new Map();
+    await Promise.all(
+      Object.entries(TARGETS).map(async ([type, Model]) => {
+        const ids = [...new Set(comments.filter((item) => item.resourceType === type && this.isObjectId(item.resourceId)).map((item) => String(item.resourceId)))];
+        if (!ids.length) return;
+        for (const doc of await Model.find({ _id: { $in: ids } }).select("title slug").lean()) titles.set(String(doc._id), doc);
+      }),
     );
 
     return {
-      data: populatedComments,
+      data: comments.map((comment) => ({ ...comment, resourceId: titles.get(String(comment.resourceId)) ?? comment.resourceId })),
       total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
+      page: current,
+      limit: size,
+      totalPages: Math.ceil(total / size),
     };
+  }
+
+  /** Yorum yapılacak içerik gerçekten yayında mı? */
+  async findTarget(resourceType, resourceId) {
+    const Model = Object.hasOwn(TARGETS, resourceType ?? "") ? TARGETS[resourceType] : null;
+    if (!Model || !this.isObjectId(resourceId)) return null;
+    const visible = resourceType === "Blog" ? { status: "published" } : { status: { $ne: "draft" } };
+    return Model.findOne({ _id: String(resourceId), ...visible }).select("allowComments").lean();
+  }
+
+  findReplies({ resourceType, resourceId }) {
+    return Comment.find({ resourceType, resourceId, parentId: { $ne: null }, status: "approved" }).limit(500).lean();
+  }
+
+  /** Kök yorum 0'dır. Zincir bozuksa veya başka içeriğe aitse null. */
+  async depthOf(id, resourceId = null) {
+    let depth = -1;
+    let cursor = id;
+    while (cursor && depth < 10) {
+      if (!this.isObjectId(cursor)) return null;
+      const node = await Comment.findById(String(cursor)).select("parentId resourceId").lean();
+      if (!node || (resourceId && String(node.resourceId) !== String(resourceId))) return null;
+      depth += 1;
+      cursor = node.parentId;
+    }
+    return depth;
   }
 
   // Helper method to check if value is a valid ObjectId
   isObjectId(value) {
-    return /^[0-9a-fA-F]{24}$/.test(value);
+    return /^[0-9a-fA-F]{24}$/.test(String(value ?? ""));
   }
 
   async findById(id) {
@@ -99,17 +100,21 @@ class CommentRepository {
 
   async update(id, updateData) {
     return Comment.findByIdAndUpdate(id, updateData, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }).lean();
   }
 
   async delete(id) {
-    // Delete comment and all its replies
-    await Comment.deleteMany({
-      $or: [{ _id: id }, { parentId: id }],
-    });
-    return { success: true };
+    const ids = [id];
+    let layer = [id];
+    while (layer.length) {
+      const children = await Comment.find({ parentId: { $in: layer } }).select("_id").lean();
+      layer = children.map((child) => child._id);
+      ids.push(...layer);
+    }
+    const { deletedCount } = await Comment.deleteMany({ _id: { $in: ids } });
+    return { success: true, deletedCount };
   }
 
   async updateStatus(id, status) {

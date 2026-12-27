@@ -8,7 +8,7 @@ const toRevision = (doc) => (doc ? { ...doc, id: doc._id?.toString?.() ?? doc.id
 
 export class MongooseProjectRepository extends ProjectRepository {
   async findAll(filter = {}, options = {}) {
-    const query = ProjectModel.find(filter).sort(options.sort ?? { createdAt: -1 });
+    const query = ProjectModel.find(filter).sort(options.sort ?? { sortOrder: 1, createdAt: -1 });
 
     if (options.limit) {
       query.limit(options.limit);
@@ -76,15 +76,15 @@ export class MongooseProjectRepository extends ProjectRepository {
       return null;
     }
 
-    await document.deleteOne();
-    return { message: "Proje başarıyla silindi." };
+    await ProjectModel.moveToTrash({ _id: document._id });
+    return { message: "Proje çöp kutusuna taşındı (30 gün saklanır)." };
   }
 
   async incrementViews(id) {
     const document = await ProjectModel.findByIdAndUpdate(
       id,
       { $inc: { views: 1 } },
-      { new: true }
+      { returnDocument: "after", timestamps: false }
     );
 
     return Project.fromPersistence(document);
@@ -93,7 +93,7 @@ export class MongooseProjectRepository extends ProjectRepository {
   async adjustLikes(id, delta) {
     const step = delta < 0 ? -1 : 1;
     const filter = step < 0 ? { _id: id, likes: { $gt: 0 } } : { _id: id };
-    const document = await ProjectModel.findOneAndUpdate(filter, { $inc: { likes: step } }, { new: true }).lean();
+    const document = await ProjectModel.findOneAndUpdate(filter, { $inc: { likes: step } }, { returnDocument: "after", timestamps: false }).lean();
     return document ? Project.fromPersistence(document) : this.findById(id);
   }
 

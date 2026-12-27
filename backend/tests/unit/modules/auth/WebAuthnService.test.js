@@ -196,7 +196,7 @@ describe("WebAuthnService (bağımlılıksız passkey doğrulama)", () => {
         rpId: RP_ID,
         origins: ORIGINS,
       })
-    ).toThrow("sayaç");
+    ).toThrow("sayacı");
   });
 
   it("should reject a mismatched challenge (replay)", () => {

@@ -416,12 +416,11 @@ const aboutSchema = new mongoose.Schema(
   },
 );
 
-aboutSchema.pre("validate", function (next) {
+aboutSchema.pre("validate", function () {
   if (this.github?.username && !this.github?.profileUrl) {
     this.github.profileUrl = `https://github.com/${this.github.username}`;
   }
 
-  next();
 });
 
 aboutSchema.index({ isActive: 1, updatedAt: -1 });

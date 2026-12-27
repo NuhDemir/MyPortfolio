@@ -1,154 +1,154 @@
 {
-  "builtAt": "2026-12-20T13:44:49.848Z",
-  "chunkCount": 220,
-  "totalRawKb": 13774.4,
-  "totalGzipKb": 4069.4,
-  "entryRawKb": 1997.5,
-  "entryGzipKb": 619.3,
+  "builtAt": "2026-12-27T22:44:45.893Z",
+  "chunkCount": 699,
+  "totalRawKb": 10007.1,
+  "totalGzipKb": 3389.1,
+  "entryRawKb": 119.5,
+  "entryGzipKb": 42.6,
   "topChunks": [
     {
-      "file": "assets/render-O7CIS3YK-BaMMIB1J.js",
-      "name": "render-O7CIS3YK",
+      "file": "assets/adapter-D6TCBGjB.js",
+      "name": "adapter",
       "type": "js",
       "isEntry": false,
-      "rawKb": 2099.8,
-      "gzipKb": 604.8
+      "rawKb": 1433,
+      "gzipKb": 439
     },
     {
-      "file": "assets/index-F3uAH3ZK.js",
+      "file": "assets/PerformanceMonitor-B2LalAb3.js",
+      "name": "PerformanceMonitor",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 536.2,
+      "gzipKb": 149.2
+    },
+    {
+      "file": "assets/module-0beoEq_n.js",
+      "name": "module",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 364.3,
+      "gzipKb": 121.7
+    },
+    {
+      "file": "assets/AreaChart-DiWoQx15.js",
+      "name": "AreaChart",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 380.8,
+      "gzipKb": 111.3
+    },
+    {
+      "file": "assets/three.core-CQLtVXcQ.js",
+      "name": "three.core",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 367,
+      "gzipKb": 100
+    },
+    {
+      "file": "assets/index-6wbaEtMb.js",
       "name": "index",
       "type": "js",
-      "isEntry": true,
-      "rawKb": 1135.4,
-      "gzipKb": 397.4
-    },
-    {
-      "file": "assets/three-vendor-CFX1MdjO.js",
-      "name": "three-vendor",
-      "type": "js",
       "isEntry": false,
-      "rawKb": 897.3,
-      "gzipKb": 246
+      "rawKb": 215.5,
+      "gzipKb": 76.9
     },
     {
-      "file": "assets/cynefin-OW5HDTMX-GVF3BKWE-DqrIIXbl.js",
-      "name": "cynefin-OW5HDTMX-GVF3BKWE",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 710,
-      "gzipKb": 157.4
-    },
-    {
-      "file": "assets/cynefin-OW5HDTMX-D_TVdlk8.js",
-      "name": "cynefin-OW5HDTMX",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 674.5,
-      "gzipKb": 151.5
-    },
-    {
-      "file": "assets/charts-vendor-C2Raumlk.js",
-      "name": "charts-vendor",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 519,
-      "gzipKb": 147.2
-    },
-    {
-      "file": "assets/chunk-7XDTSPCN-BuUhgWO8.js",
-      "name": "chunk-7XDTSPCN",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 459.1,
-      "gzipKb": 147.1
-    },
-    {
-      "file": "assets/mermaid.core-Crg9V7KM.js",
-      "name": "mermaid.core",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 591.8,
-      "gzipKb": 139.5
-    },
-    {
-      "file": "assets/cytoscape.esm-OHoSUKFD.js",
-      "name": "cytoscape.esm",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 433.4,
-      "gzipKb": 139.1
-    },
-    {
-      "file": "assets/telemetry-vendor-CFoNdern.js",
-      "name": "telemetry-vendor",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 378.2,
-      "gzipKb": 126.1
-    },
-    {
-      "file": "assets/markdown-vendor-DCnDiQg1.js",
-      "name": "markdown-vendor",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 362.1,
-      "gzipKb": 107.2
-    },
-    {
-      "file": "assets/katex-N6JRN4PM-CTKLwwTb.js",
-      "name": "katex-N6JRN4PM",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 260.2,
-      "gzipKb": 77.8
-    },
-    {
-      "file": "assets/katex-C5jXJg4s.js",
-      "name": "katex",
-      "type": "js",
-      "isEntry": false,
-      "rawKb": 255.2,
-      "gzipKb": 75.8
-    },
-    {
-      "file": "assets/react-vendor-B07UKcOh.js",
+      "file": "assets/react-vendor-BthkcXd6.js",
       "name": "react-vendor",
       "type": "js",
       "isEntry": false,
-      "rawKb": 222.9,
-      "gzipKb": 72.3
+      "rawKb": 227.6,
+      "gzipKb": 73.6
     },
     {
-      "file": "assets/motion-vendor-BzIPdJYJ.js",
-      "name": "motion-vendor",
+      "file": "assets/AdminBlogManagementPage-OGz2RIeA.js",
+      "name": "AdminBlogManagementPage",
       "type": "js",
       "isEntry": false,
-      "rawKb": 197.3,
-      "gzipKb": 69.6
+      "rawKb": 199.1,
+      "gzipKb": 67.6
     },
     {
-      "file": "assets/index-DR4Eusn8.js",
+      "file": "assets/BlogContentRenderer-DZ79ZJ49.js",
+      "name": "BlogContentRenderer",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 199.9,
+      "gzipKb": 58.1
+    },
+    {
+      "file": "assets/swimlane-C1S2ijNY.js",
+      "name": "swimlane",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 157.1,
+      "gzipKb": 57.2
+    },
+    {
+      "file": "assets/index-YDJ21rJe.js",
       "name": "index",
       "type": "js",
       "isEntry": false,
-      "rawKb": 162.4,
-      "gzipKb": 51.6
+      "rawKb": 165.4,
+      "gzipKb": 52.9
     },
     {
-      "file": "assets/architectureDiagram-5GKGNRK7-C4PU3XN7-BHZpB1CK.js",
-      "name": "architectureDiagram-5GKGNRK7-C4PU3XN7",
+      "file": "assets/index-CCB-oFD1.js",
+      "name": "index",
       "type": "js",
       "isEntry": false,
-      "rawKb": 151.7,
-      "gzipKb": 43.4
+      "rawKb": 164.2,
+      "gzipKb": 52.2
     },
     {
-      "file": "assets/swimlanes-XN3QIQJK-N6N2CCQ6-BAvac1rd.js",
-      "name": "swimlanes-XN3QIQJK-N6N2CCQ6",
+      "file": "assets/dist-BOHBK2N0.js",
+      "name": "dist",
       "type": "js",
       "isEntry": false,
-      "rawKb": 119.6,
-      "gzipKb": 42.7
+      "rawKb": 153.4,
+      "gzipKb": 50.3
+    },
+    {
+      "file": "assets/dist-kUszpWvE.js",
+      "name": "dist",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 139.1,
+      "gzipKb": 48.9
+    },
+    {
+      "file": "assets/index-DSb_esDE.js",
+      "name": "index",
+      "type": "js",
+      "isEntry": true,
+      "rawKb": 119.5,
+      "gzipKb": 42.6
+    },
+    {
+      "file": "assets/index-D1YPaxa1.js",
+      "name": "index",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 135.5,
+      "gzipKb": 40.7
+    },
+    {
+      "file": "assets/proxy-CU9F74Os.js",
+      "name": "proxy",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 106.6,
+      "gzipKb": 40.1
+    },
+    {
+      "file": "assets/EditorialNav-iv3DZ7v0.js",
+      "name": "EditorialNav",
+      "type": "js",
+      "isEntry": false,
+      "rawKb": 98,
+      "gzipKb": 35.9
     }
   ]
 }

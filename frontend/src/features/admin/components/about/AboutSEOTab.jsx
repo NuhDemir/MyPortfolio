@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion } from "motion/react";
 import { Globe, Plus, Search, X } from "lucide-react";
 
@@ -58,7 +58,7 @@ export const AboutSEOTab = ({ formData, onChange, onSetField }) => {
         <div className="abt-serp">
           <div className="abt-serp__url">
             <Globe size={13} />
-            <span>nuhdemir.netlify.app › hakkimda</span>
+            <span>nuhdemir.me › hakkimda</span>
           </div>
           <h4 className="abt-serp__title">
             {formData.seoTitle?.trim() || formData.title?.trim() || "Nuh Demir | Hakkımda"}

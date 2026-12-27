@@ -1,3 +1,6 @@
+import { csvRows } from "../../../../shared/csv/csvSafe.js";
+import { emitEvent } from "../../../../shared/infrastructure/events/eventBus.js";
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 import mongoose from "mongoose";
 import * as ss from "simple-statistics";
 import dayjs from "dayjs";
@@ -339,12 +342,12 @@ export class ProjectAnalyticsService {
         break;
       }
       case "delete":
-        result = await ProjectModel.deleteMany(filter);
-        return { matched: validIds.length, modified: result.deletedCount || 0, action };
+        return { matched: validIds.length, modified: await ProjectModel.moveToTrash(filter), action };
       default:
-        throw new Error(`Desteklenmeyen toplu işlem: ${action}`);
+        throw new HttpError(400, `Desteklenmeyen toplu işlem: ${action}`);
     }
 
+    emitEvent("content.changed", { type: "project" });
     return {
       matched: result.matchedCount ?? validIds.length,
       modified: result.modifiedCount ?? 0,
@@ -415,7 +418,7 @@ export class ProjectAnalyticsService {
         "Canlı Demo", "GitHub", "Etiketler", "Oluşturulma",
       ],
     });
-    const csv = `\uFEFF${rows.length ? parser.parse(rows) : "Başlık,Slug,Kategori,Durum"}`;
+    const csv = `\uFEFF${rows.length ? parser.parse(csvRows(rows)) : "Başlık,Slug,Kategori,Durum"}`;
     return { csv, rowCount: rows.length };
   }
 }

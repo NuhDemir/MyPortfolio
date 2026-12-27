@@ -1,12 +1,16 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../../../../shared/interfaces/http/rateLimiter.js";
+import { siteUrl } from "../../../ops/services/site.service.js";
+import { escapeHtml, sendMail } from "../../../ops/services/mailer.js";
+import { getSetting } from "../../../ops/services/settings.service.js";
+import { toPublicComment } from "../../application/CommentService.js";
 import {
   isTurnstileEnabled,
   verifyTurnstileToken,
 } from "../../infrastructure/security/turnstile.js";
 
 // Yorum oluşturma için IP başına dar limit (global 1000/15dk'nın üzerinde)
-const commentLimiter = rateLimit({
+const commentLimiter = rateLimit({ name: "comment",
   windowMs: 10 * 60 * 1000, // 10 dakika
   max: 5,
   standardHeaders: true,
@@ -60,6 +64,12 @@ class CommentController {
         this.middleware.authorizeAdmin,
         this.updateComment.bind(this)
       );
+      this.router.post(
+        "/:id/reply",
+        this.middleware.protect,
+        this.middleware.authorizeAdmin,
+        this.replyToComment.bind(this)
+      );
       this.router.delete(
         "/:id",
         this.middleware.protect,
@@ -91,11 +101,10 @@ class CommentController {
     try {
       const options = {
         page: parseInt(req.query.page) || 1,
-        limit: parseInt(req.query.limit) || 50,
-        status: "approved",
+        limit: Math.min(50, parseInt(req.query.limit) || 50),
         sort: { createdAt: -1 },
       };
-      const result = await this.service.getAllComments(options);
+      const result = await this.service.getPublicComments(options);
       res.json(result);
     } catch (error) {
       next(error);
@@ -105,19 +114,8 @@ class CommentController {
   async getAllComments(req, res, next) {
     try {
       // Parse sort parameter safely
-      let sort = { createdAt: -1 }; // default sort
-      if (req.query.sort) {
-        if (typeof req.query.sort === "string") {
-          // Handle string format like "-createdAt" or "createdAt"
-          const sortField = req.query.sort.startsWith("-")
-            ? req.query.sort.substring(1)
-            : req.query.sort;
-          const sortOrder = req.query.sort.startsWith("-") ? -1 : 1;
-          sort = { [sortField]: sortOrder };
-        } else if (typeof req.query.sort === "object") {
-          sort = req.query.sort;
-        }
-      }
+      const [, sign, field] = String(req.query.sort ?? "").match(/^(-?)(createdAt|updatedAt|status|likes)$/) ?? [];
+      const sort = field ? { [field]: sign ? -1 : 1 } : { createdAt: -1 };
 
       const options = {
         page: parseInt(req.query.page) || 1,
@@ -157,9 +155,7 @@ class CommentController {
 
       const options = {
         page: parseInt(req.query.page) || 1,
-        limit: parseInt(req.query.limit) || 20,
-        status: "approved", // Only approved comments for public
-        parentId: null, // Only top-level comments
+        limit: Math.min(50, parseInt(req.query.limit) || 20),
       };
 
       const result = await this.service.getCommentsByResource(
@@ -179,6 +175,9 @@ class CommentController {
       // Başarılı görünümüyle sessizce reddet (botlara ipucu vermemek için).
       if (req.body?.company) {
         return res.status(201).json({ success: true });
+      }
+      if (!getSetting("commentsEnabled")) {
+        return res.status(503).json({ message: "Yorum alımı geçici olarak kapalı." });
       }
 
       // Cloudflare Turnstile (TURNSTILE_SECRET_KEY tanımlıysa zorunlu)
@@ -214,7 +213,7 @@ class CommentController {
       };
 
       const comment = await this.service.createComment(commentData);
-      res.status(201).json(comment);
+      res.status(201).json({ ...toPublicComment(comment), status: comment.status });
     } catch (error) {
       next(error);
     }
@@ -224,6 +223,27 @@ class CommentController {
     try {
       const comment = await this.service.updateComment(req.params.id, req.body);
       res.json(comment);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async replyToComment(req, res, next) {
+    try {
+      const { reply, parent } = await this.service.replyAsAdmin(req.params.id, {
+        content: req.body?.content,
+        author: { name: req.user.username, email: req.user.email || "admin@localhost.local" },
+      });
+      const path = parent.resourceType === "Project" ? "projects" : "blog";
+      const slug = parent.resourceId?.slug ?? parent.blogId?.slug;
+      const notified = req.body?.notify === false || parent.isAdmin || !parent.author?.email
+        ? false
+        : await sendMail({
+            to: parent.author.email,
+            subject: "Yorumunuza yanıt geldi",
+            html: `<p>Merhaba ${escapeHtml(parent.author.name)},</p><p>Yorumunuza yanıt verildi:</p><blockquote>${escapeHtml(reply.content).replace(/\n/g, "<br>")}</blockquote>${slug ? `<p><a href="${siteUrl()}/${path}/${encodeURIComponent(slug)}#yorumlar">Sayfada görüntüle</a></p>` : ""}`,
+          });
+      res.status(201).json({ reply, notified });
     } catch (error) {
       next(error);
     }

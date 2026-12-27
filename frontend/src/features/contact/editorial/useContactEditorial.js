@@ -74,7 +74,7 @@ export const useContactProfile = () => {
 
 /**
  * usePostcardForm — manages postcard state, stamp topic, contextual detail,
- * validation, Formspree dispatch, and receipt snapshot.
+ * validation, dispatch, and receipt snapshot.
  */
 export const usePostcardForm = (initialTopic = "proje") => {
   const validInitial = STAMP_BY_ID[initialTopic] ? initialTopic : "proje";
@@ -136,6 +136,8 @@ export const usePostcardForm = (initialTopic = "proje") => {
         _subject: `[${stamp.code}] ${stamp.title} — ${fields.name.trim()}`,
         ...(fields.context.trim() && { detail: fields.context.trim() }),
         message: fields.message.trim(),
+        company: fields.company,
+        cfTurnstileResponse: fields.turnstile,
       };
 
       try {

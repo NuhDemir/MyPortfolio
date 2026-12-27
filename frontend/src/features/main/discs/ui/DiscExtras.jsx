@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from "react";
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion } from "motion/react";
 import { CloseIcon } from "./icons.jsx";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
@@ -138,6 +138,7 @@ export const EditorialCursor = memo(({ label, reduced }) => {
     const onMove = (e) => {
       pos.current.tx = e.clientX;
       pos.current.ty = e.clientY;
+      rafId ||= requestAnimationFrame(tick);
     };
     const tick = () => {
       const p = pos.current;
@@ -146,10 +147,10 @@ export const EditorialCursor = memo(({ label, reduced }) => {
       if (pillRef.current) {
         pillRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate3d(16px, -50%, 0)`;
       }
-      rafId = requestAnimationFrame(tick);
+      const settled = Math.abs(p.tx - p.x) + Math.abs(p.ty - p.y) < 0.2;
+      rafId = settled ? 0 : requestAnimationFrame(tick);
     };
     window.addEventListener("pointermove", onMove, { passive: true });
-    rafId = requestAnimationFrame(tick);
     return () => {
       window.removeEventListener("pointermove", onMove);
       cancelAnimationFrame(rafId);
@@ -212,9 +213,3 @@ export const MagneticWrap = memo(({ children, strength = 0.22, disabled = false 
 });
 MagneticWrap.displayName = "MagneticWrap";
 
-/** Immediate LCP disc silhouette while lazy WebGL chunk initializes. */
-export const DiscStageSkeleton = () => (
-  <div className="dh-skeleton" aria-hidden="true">
-    <div className="dh-skeleton__disc" />
-  </div>
-);

@@ -1,3 +1,4 @@
+import { contentLifecycle } from "../../../../../shared/infrastructure/database/contentLifecycle.plugin.js";
 import mongoose from "mongoose";
 
 const blogSchema = new mongoose.Schema({
@@ -232,7 +233,7 @@ const blogSchema = new mongoose.Schema({
   },
 });
 
-blogSchema.pre("validate", function (next) {
+blogSchema.pre("validate", function () {
   if (this.title && !this.slug) {
     this.slug = this.title
       .toString()
@@ -247,7 +248,7 @@ blogSchema.pre("validate", function (next) {
 
   if (this.content && !this.excerpt) {
     const plainText = this.content
-      .replace(/[#*`_~\[\]()]/g, "")
+      .replace(/[#*`_~[\]()]/g, "")
       .replace(/\n+/g, " ")
       .trim();
     this.excerpt =
@@ -259,10 +260,9 @@ blogSchema.pre("validate", function (next) {
     this.readingTime = Math.ceil(wordCount / 200);
   }
 
-  next();
 });
 
-blogSchema.pre("save", function (next) {
+blogSchema.pre("save", function () {
   this.updatedAt = Date.now();
 
   if (
@@ -275,7 +275,6 @@ blogSchema.pre("save", function (next) {
 
   this.isPublished = this.status === "published";
 
-  next();
 });
 
 blogSchema.index({ title: "text", content: "text", excerpt: "text" });
@@ -430,6 +429,10 @@ blogSchema.statics.countForAdmin = function (filters = {}) {
 
   return this.countDocuments(query);
 };
+
+// Aynı yazının TR/EN sürümlerini birbirine bağlar (hreflang ve dil geçişi)
+blogSchema.add({ translationGroupId: { type: String, default: null, index: true } });
+blogSchema.plugin(contentLifecycle, { basePath: "/blog", type: "blog" });
 
 export const BlogModel =
   mongoose.models.Blog || mongoose.model("Blog", blogSchema);

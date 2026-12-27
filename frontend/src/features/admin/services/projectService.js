@@ -1,16 +1,12 @@
-import { axiosClient } from "@core";
+import { axiosClient, toApiError } from "@core";
 
 const handleError = (error, context) => {
-  console.error(`Proje ${context} hata detayı:`, error.response || error);
-  const message =
-    error.response?.data?.message ||
-    `Proje ${context} bir sunucu hatası oluştu. Lütfen tekrar deneyin.`;
-  throw new Error(message);
+  throw toApiError(error, `Proje ${context} bir sunucu hatası oluştu. Lütfen tekrar deneyin.`);
 };
 
 export const getProjects = async () => {
   try {
-    const response = await axiosClient.get("/projects");
+    const response = await axiosClient.get("/projects", { params: { scope: "admin" } });
     return response.data;
   } catch (error) {
     handleError(error, "getirilirken");

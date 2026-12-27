@@ -1,3 +1,4 @@
+import { isPublicUrl, sizedImage } from "@core/utils/imageUrl.js";
 /**
  * project — pure view model for the editorial projects pages (no React).
  * API document (v3 or v4) → one stable shape the UI can render without
@@ -13,7 +14,7 @@ const arr = (v) => (Array.isArray(v) ? v.filter((x) => x != null && x !== "") : 
 /** Real, usable link (drops empty and template placeholders such as github.com/kullaniciadi). */
 export const usableUrl = (u) => {
   const s = str(u);
-  return s && /^(https?:\/\/|\/)/i.test(s) && !PLACEHOLDER_RE.test(s) ? s : "";
+  return isPublicUrl(s) && !PLACEHOLDER_RE.test(s) ? s : "";
 };
 
 export const CATEGORY_LABEL = {
@@ -123,7 +124,7 @@ export const toProject = (raw, index = 0) => {
   const ctx = p.context ?? {};
   const technologies = arr(p.technologies);
   const gallery = [...arr(p.galleryImages), ...arr(p.caseStudy?.gallery)]
-    .map((g) => ({ ...g, url: usableUrl(g?.url) }))
+    .map((g) => ({ ...g, url: sizedImage(usableUrl(g?.url), 1600) }))
     .filter((g) => g.url);
   const code = p.caseStudy?.highlightCode?.codeSnippet ? p.caseStudy.highlightCode : null;
 
@@ -151,8 +152,8 @@ export const toProject = (raw, index = 0) => {
     year: yearOf(p),
     tags: arr(p.tags).map(str),
     frame: frameOf(p, kind),
-    cover,
-    thumb,
+    cover: sizedImage(cover, 1600),
+    thumb: sizedImage(thumb, 960),
     video: usableUrl(v.heroVideoUrl),
     coverFocus: str(v.coverFocus) || "50% 20%",
     color: str(v.accentColor),
@@ -172,7 +173,7 @@ export const toProject = (raw, index = 0) => {
     chapters: chaptersOf(p),
     features: arr(p.features).filter((f) => f?.title),
     architecture: p.architecture && (p.architecture.summary || arr(p.architecture.layers).length || arr(p.architecture.flow).length || p.architecture.diagramUrl)
-      ? { ...p.architecture, layers: arr(p.architecture.layers), flow: arr(p.architecture.flow), diagramUrl: usableUrl(p.architecture.diagramUrl) || usableUrl(v.architectureDiagramUrl) }
+      ? { ...p.architecture, layers: arr(p.architecture.layers), flow: arr(p.architecture.flow), diagramUrl: sizedImage(usableUrl(p.architecture.diagramUrl) || usableUrl(v.architectureDiagramUrl), 1400) }
       : null,
     decisions: arr(p.decisions).filter((d) => d?.title || d?.decision),
     outcomes: arr(p.outcomes).filter((o) => o?.label && o?.value).map((o) => ({ ...o, figure: parseFigure(o.value) })),

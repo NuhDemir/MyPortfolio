@@ -1,11 +1,3 @@
-const TOKEN_PATTERNS = [
-  { pattern: /("(?:[^"\\]|\\.)*")\s*:/g, className: "json-key" },
-  { pattern: /:\s*("(?:[^"\\]|\\.)*")/g, className: "json-string", replace: ': <span class="json-string">$1</span>' },
-  { pattern: /:\s*(-?\d+\.?\d*(?:e[+-]?\d+)?)/gi, className: "json-number", replace: ': <span class="json-number">$1</span>' },
-  { pattern: /:\s*(true|false)/gi, className: "json-boolean", replace: ': <span class="json-boolean">$1</span>' },
-  { pattern: /:\s*(null)/gi, className: "json-null", replace: ': <span class="json-null">$1</span>' },
-];
-
 const htmlEscape = (str) =>
   str
     .replace(/&/g, "&amp;")

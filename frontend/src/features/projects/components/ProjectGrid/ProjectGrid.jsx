@@ -1,5 +1,4 @@
 import { motion } from "motion/react";
-import { Loader2 } from "lucide-react";
 import ProjectCard from "../ProjectCard/ProjectCard.jsx";
 import SkeletonCard from "../SkeletonCard/SkeletonCard.jsx";
 import "./ProjectGrid.css";

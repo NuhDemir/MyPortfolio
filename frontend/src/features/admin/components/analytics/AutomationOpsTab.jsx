@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { ErrorMessage, LoadingSpinner } from "@shared";
 import { getPosthogStatus } from "../../../../core/analytics/analyticsClient.js";
-import { getSentryClientStatus } from "../../../../core/observability/sentry.jsx";
+import { getSentryClientStatus } from "../../../../core/observability/sentry.js";
 import {
   flushAnalyticsCache,
   getCronStatus,
@@ -58,18 +58,18 @@ const AutomationOpsTab = ({ onExportCsv, exportingDataset, onCacheFlushed }) => 
     load();
   }, [load]);
 
-  const handleRunJob = async (jobName) => {
+  const handleRunJob = async (jobName, dryRun = false) => {
     setRunningJob(jobName);
     setError("");
     setNotice("");
     try {
-      const res = await runCronJob(jobName);
+      const res = await runCronJob(jobName, { dryRun });
       setStatus((prev) => ({
         ...res.status,
         cache: prev?.cache,
         sentry: prev?.sentry,
       }));
-      setNotice(res?.log?.summary || "Görev başarıyla tamamlandı.");
+      setNotice((dryRun ? "Deneme (hiçbir şey değişmedi): " : "") + (res?.log?.summary || "Görev başarıyla tamamlandı."));
       onCacheFlushed?.();
     } catch (err) {
       setError(err.message);
@@ -222,6 +222,7 @@ const AutomationOpsTab = ({ onExportCsv, exportingDataset, onCacheFlushed }) => 
                     </small>
                     <small className="anx-cron-card__summary">{job.lastSummary}</small>
                   </div>
+                  <button type="button" className="admin-btn admin-btn--secondary" onClick={() => handleRunJob(job.name, true)} disabled={Boolean(runningJob) || job.isRunning}>Dene</button>
                   <button
                     type="button"
                     className="admin-btn admin-btn--secondary"

@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import { EASE_OUT } from "./motionTokens.js";
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const EDITORIAL_LINKS = [
   { to: "/projects", label: "Projeler" },
   { to: "/blog", label: "Blog" },
@@ -59,7 +60,7 @@ const EditorialNav = ({ night, onToggleTheme, reduced, variant = "overlay", chil
       transition={{ duration: hidden ? 0.4 : 0.8, ease: EASE_OUT, delay: 0 }}
     >
       <Link to="/" className="ed-nav__logo" aria-label="Nuh Demir — ana sayfa">
-        <img src={night ? "/logo/logo-portfolio-dark.png" : "/logo/logo-portfolio.png"} alt="" draggable={false} />
+        <img width="96" height="96" src={night ? "/logo/logo-portfolio-dark-96.webp" : "/logo/logo-portfolio-96.webp"} alt="" draggable={false} />
       </Link>
       <ul className="ed-nav__links">
         {EDITORIAL_LINKS.map((l) => (

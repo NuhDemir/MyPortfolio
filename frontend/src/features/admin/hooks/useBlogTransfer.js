@@ -10,14 +10,12 @@ import {
   uploadBlogMedia,
 } from "../services/blogService.js";
 import { appendMediaToPayload, patchMediaSlotInPayload } from "../utils/jsonMediaSlots.js";
+import { BLOG_RULES } from "../utils/contentRules.js";
 import { downloadJson } from "./useAboutTransfer.js";
 
 export const BLOG_FORMAT = "nuhdemir.blogs";
 const DRAFT_KEY = "admin-blogs-json-draft";
-const VALID_STATUSES = ["draft", "published", "archived", "scheduled"];
-const VALID_LANGUAGES = ["tr", "en", "de", "fr", "es"];
-const VALID_CONTENT_TYPES = ["markdown", "html", "rich-text"];
-const VALID_ROBOTS = ["index,follow", "noindex,follow", "index,nofollow", "noindex,nofollow"];
+const { status: VALID_STATUSES, language: VALID_LANGUAGES, contentType: VALID_CONTENT_TYPES, metaRobots: VALID_ROBOTS } = BLOG_RULES;
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 const itemsOf = (data) => {
@@ -151,11 +149,15 @@ export const useBlogTransfer = ({ onApplied } = {}) => {
   }, []);
 
   const loadRevisions = useCallback(
-    () =>
-      run("revisions", async () =>
-        setRevisions(await listBlogRevisions({ blogId: revisionFilter, limit: 40 })),
-      ),
-    [run, revisionFilter],
+    // run() dışında: az önceki işlemin sonuç mesajını silmesin
+    async () => {
+      try {
+        setRevisions(await listBlogRevisions({ blogId: revisionFilter, limit: 40 }));
+      } catch (error) {
+        setMessage({ tone: "error", text: error.message });
+      }
+    },
+    [revisionFilter],
   );
   useEffect(() => {
     loadRevisions();
@@ -252,6 +254,15 @@ export const useBlogTransfer = ({ onApplied } = {}) => {
   const apply = useCallback(
     () =>
       run("apply", async () => {
+        // Hatalı dosya burada durur; plan ekrana gelir ve hiçbir şey yazılmaz
+        const check = await importBlogsJson({ data: validation.data, mode, dryRun: true });
+        setPlan(check);
+        if (check.summary.invalid) throw new Error("Bazı yazılarda hata var; aşağıdaki listeye göre düzeltin. Hiçbir şey kaydedilmedi.");
+        if (!check.summary.create && !check.summary.update) {
+          setMessage({ tone: "ok", text: "Değişiklik yok: yazılar zaten güncel." });
+          return;
+        }
+        if (mode === "replace" && check.summary.update && !window.confirm(`${check.summary.update} mevcut yazının dosyada olmayan alanları sıfırlanacak. Devam edilsin mi? (Önceki hâl sürüm geçmişinde kalır.)`)) return;
         const result = await importBlogsJson({
           data: validation.data,
           mode,
@@ -264,7 +275,7 @@ export const useBlogTransfer = ({ onApplied } = {}) => {
         setLastApplied(Array.isArray(result.applied) ? result.applied : []);
         setMessage({
           tone: "ok",
-          text: `${create} yeni yazı eklendi, ${update} yazı güncellendi. Önceki hâller sürüm geçmişinde.`,
+          text: `${create} yeni yazı eklendi, ${update} yazı güncellendi. Önceki hâller sürüm geçmişinde.${check.items.flatMap((item) => item.warnings ?? []).map((text) => ` ${text}`).join("")}`,
         });
         await loadRevisions();
         onApplied?.();
@@ -344,6 +355,7 @@ export const useBlogTransfer = ({ onApplied } = {}) => {
     issues,
     validation,
     revisions,
+    loadRevisions,
     revisionFilter,
     setRevisionFilter,
     uploadMedia: uploadBlogMedia,

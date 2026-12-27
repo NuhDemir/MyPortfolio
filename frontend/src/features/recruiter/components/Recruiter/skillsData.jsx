@@ -1,4 +1,3 @@
-import React from "react";
 import {
   FaReact,
   FaNodeJs,
@@ -13,8 +12,6 @@ import {
   SiTypescript,
   SiMongodb,
   SiPostgresql,
-  SiGraphql,
-  SiVite,
   SiNextdotjs,
   SiFlutter,
 } from "react-icons/si";

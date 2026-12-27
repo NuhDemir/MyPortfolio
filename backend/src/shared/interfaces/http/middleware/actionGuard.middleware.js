@@ -1,4 +1,5 @@
-import rateLimit from "express-rate-limit";
+import { increment } from "../../../infrastructure/cache/stateStore.js";
+import { rateLimit } from "../../../../shared/interfaces/http/rateLimiter.js";
 
 /**
  * Engagement uçları (like/view/upvote/click) için rate limit + opsiyonel
@@ -8,7 +9,7 @@ import rateLimit from "express-rate-limit";
  * - `dedupeWindowMs` > 0 ise aynı IP'nin aynı `:id` kaynağına yaptığı
  *   tekrar istekler bu pencere içinde 429 döner (sayaç manipülasyonuna karşı).
  *   Toggle semantiği olan uçlarda (delta ±1) dedupe KULLANILMAZ.
- * - state in-memory'dir (tek instance Render deployment); restart'ta sıfırlanır.
+ * - Sayaçlar stateStore'dadır: Upstash tanımlıysa kalıcı ve ortak, değilse bellek içi.
  *
  * Kullanım:
  *   router.post("/:id/like", ...createActionGuard({ windowMs: 3600_000, max: 20, dedupeWindowMs: 3600_000 }), controller.like);
@@ -32,29 +33,10 @@ export const createActionGuard = ({
   );
 
   if (dedupeWindowMs > 0) {
-    const seen = new Map(); // key: `${ip}:${route}:${id}` → timestamp
-
-    const dedupe = (req, res, next) => {
-      const key = `${req.ip}:${req.baseUrl}:${req.params?.id ?? ""}`;
-      const now = Date.now();
-
-      // Tembel temizlik: harita büyüdüğünde süresi dolan girdileri at
-      if (seen.size > 5000) {
-        for (const [k, ts] of seen) {
-          if (now - ts > dedupeWindowMs) seen.delete(k);
-        }
-      }
-
-      const previous = seen.get(key);
-      if (previous && now - previous < dedupeWindowMs) {
-        return res.status(429).json({
-          success: false,
-          message: "Bu işlem az önce zaten kaydedildi.",
-        });
-      }
-
-      seen.set(key, now);
-      next();
+    const dedupe = async (req, res, next) => {
+      const { hits } = await increment(`dedupe:${req.ip}:${req.baseUrl}${req.route?.path ?? ""}:${req.params?.id ?? ""}`, dedupeWindowMs);
+      if (hits > 1) return res.status(429).json({ success: false, message: "Bu işlem az önce zaten kaydedildi." });
+      return next();
     };
 
     chain.push(dedupe);

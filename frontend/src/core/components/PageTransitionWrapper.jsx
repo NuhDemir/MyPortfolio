@@ -1,13 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import gsap from "gsap";
-
-const DURATION = 0.35;
 
 export const PageTransitionWrapper = ({ children }) => {
   const location = useLocation();
   const containerRef = useRef(null);
-  const ctxRef = useRef(null);
   const prevPathRef = useRef(location.pathname);
 
   useEffect(() => {
@@ -23,25 +19,12 @@ export const PageTransitionWrapper = ({ children }) => {
 
     window.scrollTo({ top: 0, behavior: "instant" });
 
-    ctxRef.current?.revert();
-    ctxRef.current = gsap.context(() => {
-      const tl = gsap.timeline();
-      tl.fromTo(
-        containerRef.current,
-        { x: 60, opacity: 0 },
-        {
-          x: 0,
-          opacity: 1,
-          duration: DURATION,
-          ease: "power2.out",
-          // A lingering transform makes this div the containing block of every
-          // position:fixed descendant (navs, cursors, progress bars) — clear it.
-          clearProps: "transform,opacity",
-        },
-      );
-    });
-
-    return () => ctxRef.current?.revert();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Animasyon bitince transform kalmaz: position:fixed alt öğeler etkilenmez
+    containerRef.current.animate(
+      [{ transform: "translateX(60px)", opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
   }, [location.pathname]);
 
   return (

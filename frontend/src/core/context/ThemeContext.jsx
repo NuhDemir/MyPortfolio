@@ -1,7 +1,9 @@
+import { flushSync } from "react-dom";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
 
 const ThemeContext = createContext({ theme: "dark", toggleTheme: () => {} });
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTheme = () => useContext(ThemeContext);
 
 const STORAGE_KEY = "theme";
@@ -59,14 +61,17 @@ export const ThemeProvider = ({ children }) => {
   }, []);
 
   const toggleTheme = useCallback((originElement) => {
-    const flip = () =>
+    const change = () =>
       setTheme((current) => (current === "light" ? "dark" : "light"));
 
     if (originElement && document.startViewTransition) {
       setTransitionOrigin(originElement);
-      document.startViewTransition(flip);
+      const transition = document.startViewTransition(() => flushSync(change));
+      // Art arda tıklamada tarayıcı öncekini atlar; bu bir hata değildir
+      transition.ready.catch(() => {});
+      transition.finished.catch(() => {});
     } else {
-      flip();
+      change();
     }
   }, []);
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-// eslint-disable-next-line no-unused-vars
+ 
 import { motion, useReducedMotion } from "motion/react";
 import { Bookmark, Headphones, NotebookPen, Search, SlidersHorizontal } from "lucide-react";
 import { usePalette } from "@shared/editorial/usePalette.js";
@@ -22,6 +22,7 @@ import { HighlightShare } from "../components/HighlightShare/HighlightShare.jsx"
 import BlogContentRenderer from "../components/Interactive/BlogContentRenderer.jsx";
 import { extractContentBlocks } from "../components/Interactive/blocks/blockRegistry.js";
 import { formatToLocaleDate } from "../utils/blogFormatters.js";
+import { useMissingPage } from "@shared/hooks/useMissingPage.js";
 import { usePosts } from "../editorial/usePosts.js";
 import {
   fmtNumber,
@@ -88,6 +89,7 @@ const BlogDetailPage = () => {
   const { blog, loading } = useBlogDetail(slug);
   const { posts } = usePosts();
   const post = useMemo(() => (blog ? toPost(blog) : null), [blog]);
+  useMissingPage(!loading && !blog);
   const blogId = blog?._id || blog?.id;
   const { likes, isLiked, isLiking, handleLike } = useLikeBlog(blogId, blog?.likes || 0);
 

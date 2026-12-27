@@ -66,7 +66,7 @@ const setByPath = (obj, path, value) => {
 
 /* ── Markdown Content Scanners (Blog & Project long-form content) ───────── */
 
-const MD_IMG_RE = /!\[([^\]]*)\]\(([^)\s]+(?:\|[^)\s]+)?)\)/g;
+const MD_IMG_RE = /!\[([^\]]*)\]\(([^)\s]+(?:\|[^)\s]+)?)((?:\s+"[^"]*")?)\)/g;
 const HTML_IMG_RE = /<img\b[^>]*?\bsrc=["']([^"']*)["'][^>]*>/gi;
 const FENCE_RE = /```([a-zA-Z][\w:+-]*)[ \t]*\r?\n([\s\S]*?)```/g;
 
@@ -505,7 +505,7 @@ const patchMarkdownString = (src, slot, nextUrl) => {
         } else if (slot.kind === "fence-annotated") {
           parsed.src = cleanUrl;
         }
-        return `\`\`\`${lang}\n${JSON.stringify(parsed)}\n\`\`\``;
+        return `\`\`\`${lang}\n${JSON.stringify(parsed, null, 2)}\n\`\`\``;
       } catch {
         return fullMatch;
       }
@@ -523,7 +523,7 @@ const patchMarkdownString = (src, slot, nextUrl) => {
 
   if (slot.kind === "md-image" || slot.kind === "md-before-after") {
     let mdIdx = 0;
-    return src.replace(MD_IMG_RE, (fullMatch, alt, rawTarget, offset) => {
+    return src.replace(MD_IMG_RE, (fullMatch, alt, rawTarget, imageTitle, offset) => {
       if (inFence(offset)) return fullMatch;
       const cur = mdIdx;
       mdIdx += 1;
@@ -533,9 +533,9 @@ const patchMarkdownString = (src, slot, nextUrl) => {
         const nextPair = slot.side === "before"
           ? `${cleanUrl}|${afterUrl.trim()}`
           : `${beforeUrl.trim()}|${cleanUrl}`;
-        return `![${alt}](${nextPair})`;
+        return `![${alt}](${nextPair}${imageTitle})`;
       }
-      return `![${alt}](${cleanUrl})`;
+      return `![${alt}](${cleanUrl}${imageTitle})`;
     });
   }
 
@@ -586,6 +586,53 @@ export const patchMediaSlotInPayload = (data, domain, slot, nextUrl, options = {
     }
   }
 
+  return cloned;
+};
+
+/** Görselin alt metni/açıklaması; metin taşımayan alanlarda null döner. */
+export const slotText = (data, domain, slot) => {
+  const item = extractPayloadItems(data, domain)[slot.itemIndex];
+  if (slot.kind === "path") {
+    const parent = getByPath(item, slot.path.slice(0, -1));
+    return slot.path[0] === "galleryImages" && slot.path.length === 3 ? parent?.alt ?? "" : null;
+  }
+  const source = String(getByPath(item, slot.fieldPath) ?? "");
+  if (slot.kind === "md-image") return slot.hint === "Markdown görseli" ? "" : slot.hint;
+  const body = [...source.matchAll(FENCE_RE)][slot.fenceIndex]?.[2];
+  if (slot.kind !== "fence-gallery" && slot.kind !== "fence-annotated") return null;
+  const block = JSON.parse(body);
+  const image = slot.kind === "fence-gallery" ? block.images[slot.galleryImageIndex] : block;
+  return typeof image === "string" ? null : image[slot.kind === "fence-gallery" ? "caption" : "alt"] ?? "";
+};
+
+export const patchSlotText = (data, domain, slot, text) => {
+  const cloned = cloneJson(data);
+  const item = extractPayloadItems(cloned, domain)[slot.itemIndex];
+  if (slot.kind === "path") {
+    setByPath(item, [...slot.path.slice(0, -1), "alt"], text);
+    return cloned;
+  }
+  const source = String(getByPath(item, slot.fieldPath) ?? "");
+  let index = -1;
+  let next;
+  if (slot.kind === "md-image") {
+    const fences = [...source.matchAll(FENCE_RE)].map((match) => [match.index, match.index + match[0].length]);
+    next = source.replace(MD_IMG_RE, (match, _alt, target, title, offset) => {
+      if (fences.some(([start, end]) => offset >= start && offset < end)) return match;
+      index += 1;
+      return index === slot.mdIndex ? `![${text.replace(/[[\]\n]/g, " ")}](${target}${title})` : match;
+    });
+  } else {
+    next = source.replace(FENCE_RE, (match, lang, body) => {
+      index += 1;
+      if (index !== slot.fenceIndex) return match;
+      const block = JSON.parse(body);
+      if (slot.kind === "fence-gallery") block.images[slot.galleryImageIndex].caption = text;
+      else block.alt = text;
+      return `\`\`\`${lang}\n${JSON.stringify(block, null, 2)}\n\`\`\``;
+    });
+  }
+  setByPath(item, slot.fieldPath, next);
   return cloned;
 };
 

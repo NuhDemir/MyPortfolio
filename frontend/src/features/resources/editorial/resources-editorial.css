@@ -1011,6 +1011,7 @@
 
 .rx-icard__tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; }
 .rx-icard__tag {
+  min-height: 24px;
   padding: 4px 9px;
   border: 0;
   border-radius: 999px;

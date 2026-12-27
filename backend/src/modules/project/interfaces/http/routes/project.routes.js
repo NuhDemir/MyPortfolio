@@ -1,7 +1,9 @@
+import ProjectModel from "../../../infrastructure/persistence/mongoose/ProjectModel.js";
+import { publicCache, requireFresh } from "../../../../../shared/interfaces/http/middleware/freshness.middleware.js";
 import express from "express";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
 import { createActionGuard } from "../../../../../shared/interfaces/http/middleware/actionGuard.middleware.js";
-import createProjectUpload from "../../../infrastructure/storage/ProjectMediaUpload.js";
+import { createImageUpload } from "../../../../../shared/infrastructure/storage/imageUpload.js";
 import createProjectController from "../controllers/project.controller.js";
 import createProjectAdminController from "../controllers/projectAdmin.controller.js";
 import { importProjectsSchema, likeProjectSchema, restoreProjectRevisionSchema } from "../validators/projectContent.schemas.js";
@@ -14,7 +16,7 @@ export const createProjectRouter = ({ middleware, ...dependencies }) => {
   const router = express.Router();
   const controller = createProjectController(dependencies);
   const adminController = createProjectAdminController(dependencies);
-  const upload = createProjectUpload();
+  const upload = createImageUpload("portfolio/projects");
   const admin = [middleware.protect, middleware.authorizeAdmin];
   const mongoId = (req, res, next) => (/^[0-9a-fA-F]{24}$/.test(req.params.id) ? next() : res.status(404).json({ message: "Proje bulunamadı." }));
 
@@ -34,7 +36,7 @@ export const createProjectRouter = ({ middleware, ...dependencies }) => {
   router.post("/admin/migrate", ...admin, adminController.migrate);
 
   // ── Public ──────────────────────────────────────────────────────────────
-  router.get("/", controller.list);
+  router.get("/", middleware.optionalAuth, publicCache(), controller.list);
   // View: increment-only → limit + kısa dedupe; Like: toggle (delta ±1) → yalnız limit
   router.post(
     "/:id/view",
@@ -55,7 +57,7 @@ export const createProjectRouter = ({ middleware, ...dependencies }) => {
     middleware.authorizeAdmin,
     controller.exportJson,
   );
-  router.get("/:id", controller.get);
+  router.get("/:id", middleware.optionalAuth, publicCache(), controller.get);
 
   router.post(
     "/",
@@ -70,6 +72,7 @@ export const createProjectRouter = ({ middleware, ...dependencies }) => {
     "/:id",
     middleware.protect,
     middleware.authorizeAdmin,
+    requireFresh(ProjectModel),
     upload.single("image"),
     validateRequest(updateProjectSchemaAny),
     controller.update,

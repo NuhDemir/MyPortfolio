@@ -1,3 +1,4 @@
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 export const getProjectUseCase = async (
   { id, slug, ...options },
   { projectService }
@@ -7,7 +8,7 @@ export const getProjectUseCase = async (
   }
 
   if (!id) {
-    throw new Error("Proje kimliği veya slug değeri zorunludur.");
+    throw new HttpError(400, "Proje kimliği veya slug değeri zorunludur.");
   }
 
   return projectService.getProjectById(id, options);

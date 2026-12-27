@@ -63,9 +63,9 @@ export const getCronStatus = async () => {
   }
 };
 
-export const runCronJob = async (jobName) => {
+export const runCronJob = async (jobName, { dryRun = false } = {}) => {
   try {
-    const { data } = await axiosClient.post(`/analytics/admin/cron/${encodeURIComponent(jobName)}/run`);
+    const { data } = await axiosClient.post(`/analytics/admin/cron/${encodeURIComponent(jobName)}/run`, {}, { params: dryRun ? { dryRun: 1 } : undefined });
     return data;
   } catch (error) {
     throw extractErr(error, "Zamanlanmış görev çalıştırılamadı.");
@@ -107,13 +107,6 @@ export const downloadAnalyticsCsv = async ({ dataset = "events", days = 30 } = {
   }
 };
 
-export const getStatusMonitorUrl = () => {
-  const base = (axiosClient.defaults.baseURL || "").replace(/\/$/, "");
-  // Auth artık HttpOnly cookie ile: sekme backend alanına açıldığında tarayıcı
-  // çerezi otomatik gönderir — URL'de token taşmaya gerek yok.
-  return `${base}/analytics/admin/status-page`;
-};
-
 export default {
   getAnalyticsOverview,
   getAnalyticsLogs,
@@ -124,5 +117,4 @@ export default {
   runCronJob,
   flushAnalyticsCache,
   downloadAnalyticsCsv,
-  getStatusMonitorUrl,
 };

@@ -14,6 +14,7 @@ export const connectDatabase = async (connectionString) => {
       maxPoolSize: 10, // Bound concurrent TLS sockets (prevents 25+ handle bloat)
       minPoolSize: 2,
       maxIdleTimeMS: 30000,
+      monitorCommands: true, // yavaş sorgu izleyicisi için
     });
     logger.info("MongoDB connected", {
       host: connection.connection.host,

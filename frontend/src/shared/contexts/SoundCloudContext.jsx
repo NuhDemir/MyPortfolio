@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { createContext, useContext, useState, useCallback, useMemo } from "react";
 import { useSoundCloudPlayer, buildSCUrl } from "../hooks/useSoundCloudPlayer.js";
 
 const SoundCloudCoreContext = createContext(null);
@@ -12,7 +12,7 @@ const SoundCloudTimeContext = createContext({ currentTime: 0, duration: 0 });
 export const SoundCloudProvider = ({ children }) => {
   const [shouldLoad, setShouldLoad] = useState(false);
   const player = useSoundCloudPlayer(shouldLoad);
-  /** Pages that are *about* the music (the homepage) can load the widget right away. */
+  /** Oynatıcı (~1 MB, üçüncü taraf çerez) yalnız müzikle ilgilenen ziyaretçide yüklenir. */
   const requestLoad = useCallback(() => setShouldLoad(true), []);
 
   const coreValue = useMemo(() => ({
@@ -62,22 +62,6 @@ export const SoundCloudProvider = ({ children }) => {
     () => ({ currentTime: player.currentTime, duration: player.duration }),
     [player.currentTime, player.duration],
   );
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShouldLoad(true), 3500);
-    const handleInteraction = () => setShouldLoad(true);
-
-    window.addEventListener("scroll", handleInteraction, { once: true });
-    window.addEventListener("click", handleInteraction, { once: true });
-    window.addEventListener("touchstart", handleInteraction, { once: true });
-
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("scroll", handleInteraction);
-      window.removeEventListener("click", handleInteraction);
-      window.removeEventListener("touchstart", handleInteraction);
-    };
-  }, []);
 
   return (
     <SoundCloudCoreContext.Provider value={coreValue}>

@@ -93,11 +93,11 @@ export const NavbarV2 = ({
             aria-label="Ana Sayfa"
             onKeyDown={(e) => e.key === "Enter" && handleHome()}
           >
-            <img
+            <img width="96" height="96"
               src={
                 theme === "light"
-                  ? "/logo/logo-portfolio.png"
-                  : "/logo/logo-portfolio-dark.png"
+                  ? "/logo/logo-portfolio-96.webp"
+                  : "/logo/logo-portfolio-dark-96.webp"
               }
               alt="Nuh Demir"
               className="nv2__logo-img"

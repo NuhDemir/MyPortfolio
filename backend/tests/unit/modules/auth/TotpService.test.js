@@ -1,6 +1,5 @@
 import {
   base32Decode,
-  hotp,
   totpAt,
   verifyTotp,
   generateTotpSecret,

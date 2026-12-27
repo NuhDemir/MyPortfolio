@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpRight,
@@ -47,6 +47,7 @@ const CommentInspector = ({
   const [editing, setEditing] = useState(false);
   const [draftContent, setDraftContent] = useState("");
   const [replyText, setReplyText] = useState("");
+  const [notify, setNotify] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [showTech, setShowTech] = useState(false);
 
@@ -104,7 +105,7 @@ const CommentInspector = ({
   const submitReply = async (e) => {
     e.preventDefault();
     if (!replyText.trim()) return;
-    const ok = await onReply?.(comment, replyText);
+    const ok = await onReply?.(comment, replyText, notify);
     if (ok) setReplyText("");
   };
 
@@ -338,6 +339,7 @@ const CommentInspector = ({
           placeholder={`${authorName} için doğrudan onaylı yanıt yaz...`}
           maxLength={2000}
         />
+        <label className="ops-check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />Yorum sahibine e-posta ile haber ver</label>
         <div className="cmt-reply__foot">
           <small>Yanıt doğrudan onaylı olarak yayınlanır.</small>
           <button

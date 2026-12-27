@@ -1,7 +1,9 @@
+import BlogModel from "../../../infrastructure/persistence/mongoose/BlogModel.js";
+import { publicCache, requireFresh } from "../../../../../shared/interfaces/http/middleware/freshness.middleware.js";
 import express from "express";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
 import { createActionGuard } from "../../../../../shared/interfaces/http/middleware/actionGuard.middleware.js";
-import createBlogUpload from "../../../infrastructure/storage/CloudinaryStorageService.js";
+import { createImageUpload } from "../../../../../shared/infrastructure/storage/imageUpload.js";
 import createBlogController from "../controllers/blog.controller.js";
 import createBlogAdminController from "../controllers/blogAdmin.controller.js";
 import {
@@ -13,7 +15,7 @@ export const createBlogRouter = ({ middleware, ...dependencies }) => {
   const router = express.Router();
   const controller = createBlogController(dependencies);
   const adminController = createBlogAdminController(dependencies);
-  const upload = createBlogUpload();
+  const upload = createImageUpload("portfolio");
   const admin = [middleware.protect, middleware.authorizeAdmin];
 
   // ── Admin: analytics, bulk ops, CSV, JSON transfer & revisions (must stay before "/:slug") ──
@@ -31,14 +33,14 @@ export const createBlogRouter = ({ middleware, ...dependencies }) => {
   router.post("/admin/revisions/:id/restore", ...admin, adminController.restoreRevision);
 
   // ── Public & CRUD ────────────────────────────────────────────────────────
-  router.get("/", middleware.optionalAuth, controller.list);
+  router.get("/", middleware.optionalAuth, publicCache(), controller.list);
   router.get(
     "/export/json",
     middleware.protect,
     middleware.authorizeAdmin,
     controller.exportJson,
   );
-  router.get("/:slug", middleware.optionalAuth, controller.get);
+  router.get("/:slug", middleware.optionalAuth, publicCache(), controller.get);
 
   router.post(
     "/",
@@ -53,6 +55,7 @@ export const createBlogRouter = ({ middleware, ...dependencies }) => {
     "/:id",
     middleware.protect,
     middleware.authorizeAdmin,
+    requireFresh(BlogModel),
     upload.single("thumbnail"),
     validateRequest(updateBlogSchema),
     controller.update,

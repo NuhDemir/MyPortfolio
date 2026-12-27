@@ -1,3 +1,5 @@
+import { enqueueJob } from "../../../../ops/services/jobs.service.js";
+import { inTransaction } from "../../../../../shared/infrastructure/database/transaction.js";
 import asyncHandler from "express-async-handler";
 import {
   exportProjectUseCase,
@@ -50,6 +52,11 @@ export const createProjectAdminController = (dependencies) => {
   const template = handle(async (_req, res) => res.json(await getProjectTemplateUseCase({}, dependencies)));
 
   const importJson = handle(async (req, res) => {
+    // Büyük aktarımlar istek zaman aşımına takılmasın: istemci isterse kuyruğa alınır
+    if (req.get("prefer") === "respond-async" && !req.body?.dryRun) {
+      res.status(202).json({ job: await enqueueJob("import-project", req.body, String(req.user?.id ?? "")) });
+      return;
+    }
     const result = await importProjectsUseCase(req.body, actor(req));
     const wrote = !result.dryRun && (result.summary.create + result.summary.update) > 0;
     res.status(wrote ? 201 : 200).json(result);
@@ -62,7 +69,7 @@ export const createProjectAdminController = (dependencies) => {
   const getRevision = handle(async (req, res) => res.json(await getProjectRevisionUseCase({ id: req.params.id }, dependencies)));
 
   const restoreRevision = handle(async (req, res) => {
-    res.json(await restoreProjectRevisionUseCase({ id: req.params.id, note: req.body?.note }, actor(req)));
+    res.json(await inTransaction(() => restoreProjectRevisionUseCase({ id: req.params.id, note: req.body?.note }, actor(req))));
   });
 
   const migrate = handle(async (req, res) => {

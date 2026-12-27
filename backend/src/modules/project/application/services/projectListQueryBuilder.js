@@ -49,6 +49,8 @@ const buildSearchClause = (queryText) => {
 export const buildProjectListQuery = (filters = {}) => {
   const clauses = [];
 
+  if (filters.includeDrafts === false) clauses.push({ status: { $ne: "draft" } });
+
   if (filters.status) {
     pushIfTruthy(clauses, { status: exactRegex(filters.status) });
   }

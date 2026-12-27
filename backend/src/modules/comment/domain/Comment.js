@@ -42,6 +42,8 @@ const commentSchema = new mongoose.Schema(
       default: "pending",
       index: true,
     },
+    // Panelden yazılan resmi yanıt (rozetli gösterilir)
+    isAdmin: { type: Boolean, default: false },
     likes: {
       type: Number,
       default: 0,
@@ -82,11 +84,10 @@ commentSchema.index({ blogId: 1, status: 1, createdAt: -1 }); // Backward compat
 commentSchema.index({ status: 1, createdAt: -1 });
 
 // Pre-save hook to maintain backward compatibility
-commentSchema.pre("save", function (next) {
+commentSchema.pre("save", function () {
   if (this.resourceType === "Blog" && this.resourceId && !this.blogId) {
     this.blogId = this.resourceId;
   }
-  next();
 });
 
 // Virtual for replies

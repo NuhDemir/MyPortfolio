@@ -186,3 +186,8 @@
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+.adt__columns { position: relative; }
+.adt__columns > summary { list-style: none; cursor: pointer; }
+.adt__columns > div { position: absolute; right: 0; z-index: 15; display: grid; gap: 4px; min-width: 190px; max-height: 320px; margin-top: 6px; overflow: auto; padding: 10px 14px; border: 1px solid var(--adm-line-strong, #999); border-radius: 12px; background: var(--adm-surface, #fff); box-shadow: 0 12px 30px rgb(0 0 0 / 16%); }
+.adt__columns label { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; }

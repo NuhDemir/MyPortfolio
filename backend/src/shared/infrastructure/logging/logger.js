@@ -1,4 +1,5 @@
 import winston from "winston";
+import { redact } from "../../security/redact.js";
 
 const enumerateErrorFormat = winston.format((info) => {
   if (info instanceof Error) {
@@ -22,10 +23,10 @@ export const logger = winston.createLogger({
     new winston.transports.Console({
       format: winston.format.combine(
         winston.format.colorize(),
-        winston.format.printf(({ level, message, timestamp, stack }) => {
-          return stack
-            ? `${timestamp} ${level}: ${message}\n${stack}`
-            : `${timestamp} ${level}: ${message}`;
+        winston.format.printf(({ level, message, timestamp, stack, service: _service, ...meta }) => {
+          // Koşulsuz PII/sır maskeleme: loglar üçüncü tarafta (Render) saklanır
+          const extra = Object.keys(meta).length ? ` ${JSON.stringify(redact(meta))}` : "";
+          return `${timestamp} ${level}: ${message}${extra}${stack ? `\n${stack}` : ""}`;
         })
       ),
     }),

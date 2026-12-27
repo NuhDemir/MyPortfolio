@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-unused-vars
+ 
 import { motion } from "motion/react";
 import { ArrowUpRight, Github, Radio, Sparkles } from "lucide-react";
 

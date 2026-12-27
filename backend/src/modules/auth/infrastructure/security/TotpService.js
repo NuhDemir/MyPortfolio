@@ -83,31 +83,32 @@ export const totpAt = (secret, timestamp, { step = 30, digits = 6 } = {}) => {
   return hotp(base32Decode(secret), counter, digits);
 };
 
+/** "123 456" / "123-456" gibi kopyalanmış kodları 6 haneye indirger. */
+export const normalizeTotpCode = (token) => String(token ?? "").replace(/[\s-]/g, "");
+
 /**
- * Kod doğrulama — ±1 adım (30 sn) toleranslı, timing-safe karşılaştırmalı.
+ * Kod doğrulama — ±1 adım (30 sn) toleranslı, timing-safe.
+ * Eşleşen zaman adımını (counter) döndürür, yoksa null; çağıran bu adımı
+ * saklayarak aynı kodun ikinci kez kullanılmasını engeller (RFC 6238 §5.2).
  */
-export const verifyTotp = (secret, token, { window = 1, step = 30, digits = 6 } = {}) => {
-  const candidate = String(token ?? "");
-  if (!/^\d{6}$/.test(candidate)) {
-    return false;
-  }
+export const matchTotpStep = (secret, token, { window = 1, step = 30, digits = 6, now = Date.now() } = {}) => {
+  const candidate = normalizeTotpCode(token);
+  if (!/^\d{6}$/.test(candidate)) return null;
 
   const keyBuffer = base32Decode(secret);
-  const counter = Math.floor(Date.now() / 1000 / step);
+  const counter = Math.floor(now / 1000 / step);
   const candidateBuffer = Buffer.from(candidate);
+  let matched = null;
 
   for (let drift = -window; drift <= window; drift += 1) {
-    const expected = hotp(keyBuffer, counter + drift, digits);
-    if (
-      expected.length === candidateBuffer.length &&
-      crypto.timingSafeEqual(Buffer.from(expected), candidateBuffer)
-    ) {
-      return true;
+    if (crypto.timingSafeEqual(Buffer.from(hotp(keyBuffer, counter + drift, digits)), candidateBuffer)) {
+      matched = counter + drift;
     }
   }
-
-  return false;
+  return matched;
 };
+
+export const verifyTotp = (secret, token, options) => matchTotpStep(secret, token, options) !== null;
 
 /**
  * Authenticator'lara girilebilen otpauth:// URI.

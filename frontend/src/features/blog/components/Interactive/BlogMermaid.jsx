@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState, useId, useCallback } from "react";
+import { memo, useEffect, useState, useId, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { Maximize2, X, GitBranch } from "lucide-react";
 import { useTheme } from "../../../../core/context/ThemeContext.jsx";

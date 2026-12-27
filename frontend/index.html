@@ -16,40 +16,29 @@
     (function(){var t=localStorage.getItem("theme")||"dark";if(t==="dark")document.documentElement.classList.add("ds-dark")})();
   </script>
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="/logo/logo-portfolio.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="Nuh Demir | Blog" href="/rss.xml" />
+  <link rel="ard" type="application/ai-catalog+json" href="/.well-known/ard.json" />
+  <meta property="og:site_name" content="Nuh Demir" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nuh Demir | Web Geliştirici &amp; Tasarımcı" />
+  <meta property="og:description" content="Projeler, yazılar, kaynaklar ve müzik." />
 
-  <!-- ==================================================================== -->
-  <!--          PERFORMANS İÇİN KRİTİK KAYNAKLARI ÖNCEDEN YÜKLEME          -->
-  <!-- ==================================================================== -->
+  <!-- İlk ekranda kullanılan iki yazı tipi -->
+  <link rel="preload" href="/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
 
-  <!-- 1. En Önemli Fontları Önceden Yükle (LCP elemanları için) -->
-  <!-- Not: 'href' yollarının `public/fonts/` klasörünüzdekiyle aynı olduğundan emin olun. -->
-  <link rel="preload" href="/fonts/space-grotesk-v21-latin_latin-ext-700.woff2" as="font" type="font/woff2"
-    crossorigin />
-  <link rel="preload" href="/fonts/space-grotesk-v21-latin_latin-ext-regular.woff2" as="font" type="font/woff2"
-    crossorigin />
-
-  <!-- Figtree (Google Fonts) — primary display typeface -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'" />
-  <noscript>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" />
-  </noscript>
-
-  <!-- Diğer kritik SVG'ler varsa (isteğe bağlı): -->
-  <!-- <link rel="preload" href="https://res.cloudinary.com/dahmmlu7u/image/upload/v1775947794/portfolio/public/assets/icons/project/MyProject.svg" as="image" /> -->
-  <!-- <link rel="preload" href="https://res.cloudinary.com/dahmmlu7u/image/upload/v1775947702/portfolio/public/assets/icons/about/about_header/smile.svg" as="image" /> -->
+  <!-- JS gelmeden önce doğru zemin rengi: beyaz parlama olmaz -->
+  <style>html{background:#eeece8}html.ds-dark{background:#111113}body{margin:0}</style>
 </head>
 
 <body>
   <!-- React uygulamasının bağlanacağı kök element -->
   <div id="root"></div>
+  <noscript>Bu site JavaScript ile çalışır. Yazılar ve projeler için <a href="/sitemap.xml">site haritasına</a> bakabilirsiniz.</noscript>
 
-  <!-- JavaScript dosyasını 'defer' ile yükleyerek render-bloklamayı önle -->
-  <script type="module" defer src="/src/main.jsx"></script>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 
 </html>

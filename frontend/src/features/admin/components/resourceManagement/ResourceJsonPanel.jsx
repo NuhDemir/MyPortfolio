@@ -1,3 +1,5 @@
+import RevisionCompare from "../common/RevisionCompare.jsx";
+import { exportResourceEnvelope, getResourceRevision, getResourceTemplate } from "../../services/resourceService.js";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -221,7 +223,7 @@ export const ResourceJsonPanel = ({ resources = [], onApplied, transfer, onQuick
           </div>
         </header>
 
-        <JsonEditor
+        <JsonEditor loadTemplate={getResourceTemplate}
           value={t.json}
           onChange={t.setJson}
           rows={24}
@@ -382,6 +384,7 @@ export const ResourceJsonPanel = ({ resources = [], onApplied, transfer, onQuick
                 </span>
                 <time dateTime={r.createdAt}>{fmtDate(r.createdAt)}</time>
                 <span className="abt-json__row-actions">
+                  <RevisionCompare label={`${r.title} v${r.version}`} loadRevision={async () => (await getResourceRevision(r.id)).snapshot} loadCurrent={async (snapshot) => (await exportResourceEnvelope(snapshot.slug)).items[0]} />
                   <button
                     type="button"
                     className="admin-btn admin-btn--secondary"

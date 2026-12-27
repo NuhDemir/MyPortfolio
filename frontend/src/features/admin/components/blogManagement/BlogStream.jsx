@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Braces,
@@ -12,6 +12,7 @@ import {
   FileText,
   Heart,
   ImagePlus,
+  Images,
   Loader2,
   Star,
   Trash2,
@@ -63,6 +64,7 @@ const BlogStream = ({
   onEdit,
   onPreview,
   onQuickCover,
+  onEditMedia,
   onDuplicate,
   onOpenJson,
   onDelete,
@@ -359,6 +361,15 @@ const BlogStream = ({
                               title="JSON aç"
                             >
                               <Braces size={13.5} />
+                            </button>
+                            <button
+                              type="button"
+                              className="blg-act-ico"
+                              onClick={() => onEditMedia?.(b)}
+                              title="Görselleri adım adım güncelle"
+                              aria-label={`${b.title} görsellerini güncelle`}
+                            >
+                              <Images size={13} />
                             </button>
                             <button
                               type="button"

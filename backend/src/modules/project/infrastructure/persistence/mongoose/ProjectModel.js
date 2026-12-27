@@ -1,3 +1,4 @@
+import { contentLifecycle } from "../../../../../shared/infrastructure/database/contentLifecycle.plugin.js";
 import mongoose from "mongoose";
 
 /**
@@ -384,7 +385,7 @@ const projectSchema = new mongoose.Schema({
 
 // ── Pre-validate: migrate legacy shapes → canonical fields ─────────────────
 
-projectSchema.pre("validate", function (next) {
+projectSchema.pre("validate", function () {
   // title ← metadata.title
   if (!this.title && this.metadata?.title) {
     this.title = this.metadata.title;
@@ -482,14 +483,12 @@ projectSchema.pre("validate", function (next) {
       (this.description.length > 150 ? "..." : "");
   }
 
-  next();
 });
 
-projectSchema.pre("save", function (next) {
+projectSchema.pre("save", function () {
   this.updatedAt = Date.now();
   // Keep featured shim in sync
   this.featured = this.isFeatured;
-  next();
 });
 
 // ── Indexes ───────────────────────────────────────────────────────────────
@@ -549,6 +548,10 @@ projectSchema.statics.getFeatured = function () {
 projectSchema.statics.getByCategory = function (category) {
   return this.find({ category, status: "active" }).sort({ createdAt: -1 });
 };
+
+// Panelden sürükle-bırak sıralama; boşsa en yeni üstte
+projectSchema.add({ sortOrder: { type: Number, index: true } });
+projectSchema.plugin(contentLifecycle, { basePath: "/projects", type: "project" });
 
 export const ProjectModel =
   mongoose.models.Project || mongoose.model("Project", projectSchema);

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Archive,
@@ -36,6 +36,9 @@ import BlogAnalyticsStudio from "../components/blogManagement/BlogAnalyticsStudi
 import BlogStream from "../components/blogManagement/BlogStream.jsx";
 import BlogInspector from "../components/blogManagement/BlogInspector.jsx";
 import BlogAuditTab from "../components/blogManagement/BlogAuditTab.jsx";
+import BlogMediaWizard from "../components/blogManagement/studio/BlogMediaWizard.jsx";
+import "../styles/writing-studio.css";
+import { useEscapeToClose } from "../hooks/useEscapeToClose.js";
 import QuickCoverModal from "../components/common/QuickCoverModal.jsx";
 import MagneticWrap from "../components/nav/MagneticWrap.jsx";
 import {
@@ -48,6 +51,9 @@ import { useBlogTransfer } from "../hooks/useBlogTransfer.js";
 import { updateBlog } from "../services/blogService.js";
 import { resolveBlogId, resolveThumbnailUrl } from "../utils/blogManagement.js";
 import { showAdminToast } from "../utils/adminToast.js";
+import { useUrlState } from "../hooks/useUrlState.js";
+import SavedViews from "../components/common/SavedViews.jsx";
+import { isShiftHeld, toggleInRange } from "../utils/selection.js";
 import "../styles/admin-shared.css";
 import "../styles/about-management.css";
 import "../styles/blog-management.css";
@@ -123,22 +129,25 @@ const AdminBlogManagementPage = () => {
   } = useAdminBlogs();
 
   const editor = useBlogEditor({ fetchBlogs: refreshAll, setError, setLoading });
+  useEscapeToClose(editor.isFormVisible, editor.cancelForm);
   const transfer = useBlogTransfer({ onApplied: refreshAll });
 
-  const [tab, setTab] = useState("studio");
-  const [viewMode, setViewMode] = useState("cards"); // cards | grid | table
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [tagFilter, setTagFilter] = useState("all");
-  const [qualityFilter, setQualityFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState("newest");
+  const [tab, setTab] = useUrlState("tab", "studio");
+  const [viewMode, setViewMode] = useUrlState("view", "cards"); // cards | grid | table
+  const [statusFilter, setStatusFilter] = useUrlState("status", "all");
+  const [categoryFilter, setCategoryFilter] = useUrlState("category", "all");
+  const [tagFilter, setTagFilter] = useUrlState("tag", "all");
+  const [qualityFilter, setQualityFilter] = useUrlState("quality", "all");
+  const [searchQuery, setSearchQuery] = useUrlState("q", "");
+  const [sortBy, setSortBy] = useUrlState("sort", "newest");
 
   const [focusedId, setFocusedId] = useState(null);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [previewBlog, setPreviewBlog] = useState(null);
   const [coverTarget, setCoverTarget] = useState(null);
+  const [mediaTarget, setMediaTarget] = useState(null);
+  const closeMedia = useCallback(() => setMediaTarget(null), []);
 
   const filteredBlogs = useMemo(() => {
     const q = searchQuery.trim().toLocaleLowerCase("tr");
@@ -241,7 +250,7 @@ const AdminBlogManagementPage = () => {
       setMobileInspectorOpen(false);
       if (blog) transfer.loadOne(blog.slug || resolveBlogId(blog));
     },
-    [transfer],
+    [transfer, setTab],
   );
 
   const handleStartEdit = useCallback(
@@ -251,14 +260,14 @@ const AdminBlogManagementPage = () => {
       setMobileInspectorOpen(false);
       editor.startEdit(blog);
     },
-    [editor],
+    [editor, setTab],
   );
 
   const handleStartNew = useCallback(() => {
     setTab("studio");
     setMobileInspectorOpen(false);
     editor.startNew();
-  }, [editor]);
+  }, [editor, setTab]);
 
   const handleSaveQuickCover = async ({ file, url }) => {
     if (!coverTarget) return;
@@ -276,14 +285,13 @@ const AdminBlogManagementPage = () => {
     }
   }, []);
 
+  const selectionAnchor = useRef(null);
   const toggleSelect = useCallback((id) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+    const anchor = selectionAnchor.current;
+    const shift = isShiftHeld();
+    selectionAnchor.current = id;
+    setSelectedIds((prev) => toggleInRange(prev, id, filteredBlogs.map(resolveBlogId), anchor, shift));
+  }, [filteredBlogs]);
 
   const toggleSelectAll = useCallback(() => {
     setSelectedIds((prev) => {
@@ -323,7 +331,7 @@ const AdminBlogManagementPage = () => {
   // Zero-friction keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (editor.isFormVisible || coverTarget || previewBlog || isEditableTarget(e.target)) return;
+      if (editor.isFormVisible || mediaTarget || coverTarget || previewBlog || isEditableTarget(e.target)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const key = e.key.toLowerCase();
@@ -369,6 +377,7 @@ const AdminBlogManagementPage = () => {
   }, [
     editor.isFormVisible,
     coverTarget,
+    mediaTarget,
     previewBlog,
     mobileInspectorOpen,
     tab,
@@ -595,6 +604,7 @@ const AdminBlogManagementPage = () => {
               blogs={allBlogs}
               transfer={transfer}
               onQuickCover={(item) => setCoverTarget(item)}
+              onEditMedia={setMediaTarget}
             />
           )}
 
@@ -616,11 +626,14 @@ const AdminBlogManagementPage = () => {
                   onCoverModeChange={editor.handleCoverModeChange}
                   onClearCover={editor.handleClearCover}
                   onSubmit={editor.handleSubmit}
-                  onCancel={editor.resetForm}
+                  onCancel={editor.cancelForm}
                   setFormData={editor.setFormData}
+                  autosave={editor.autosave}
+                  blogs={allBlogs}
                 />
               )}
 
+              <SavedViews page="blog" />
               {/* Filters & View Switcher */}
               <div className="blg-filters">
                 <div className="blg-status-rail" role="tablist" aria-label="Durum filtresi">
@@ -751,6 +764,7 @@ const AdminBlogManagementPage = () => {
                     onEdit={handleStartEdit}
                     onPreview={setPreviewBlog}
                     onQuickCover={(b) => setCoverTarget(b)}
+                      onEditMedia={setMediaTarget}
                     onDuplicate={handleDuplicate}
                     onOpenJson={openJsonFor}
                     onDelete={handleDelete}
@@ -768,6 +782,7 @@ const AdminBlogManagementPage = () => {
                       onEdit={handleStartEdit}
                       onPreview={setPreviewBlog}
                       onQuickCover={(b) => setCoverTarget(b)}
+                      onEditMedia={setMediaTarget}
                       onDuplicate={handleDuplicate}
                       onOpenJson={openJsonFor}
                       onCopySlug={handleCopySlug}
@@ -806,6 +821,7 @@ const AdminBlogManagementPage = () => {
                 onEdit={handleStartEdit}
                 onPreview={setPreviewBlog}
                 onQuickCover={(b) => setCoverTarget(b)}
+                      onEditMedia={setMediaTarget}
                 onDuplicate={handleDuplicate}
                 onOpenJson={openJsonFor}
                 onCopySlug={handleCopySlug}
@@ -875,6 +891,7 @@ const AdminBlogManagementPage = () => {
         onClose={() => setPreviewBlog(null)}
       />
 
+      {mediaTarget && <BlogMediaWizard blog={mediaTarget} onClose={closeMedia} onSaved={() => Promise.all([refreshAll(), transfer.loadRevisions()])} />}
       <QuickCoverModal
         isOpen={Boolean(coverTarget)}
         title={coverTarget?.title}

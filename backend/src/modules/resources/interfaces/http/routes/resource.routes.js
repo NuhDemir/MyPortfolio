@@ -1,7 +1,9 @@
+import ResourceModel from "../../../infrastructure/persistence/mongoose/ResourceModel.js";
+import { publicCache, requireFresh } from "../../../../../shared/interfaces/http/middleware/freshness.middleware.js";
 import express from "express";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
 import { createActionGuard } from "../../../../../shared/interfaces/http/middleware/actionGuard.middleware.js";
-import createResourceUpload from "../../../infrastructure/storage/CloudinaryStorageService.js";
+import { createImageUpload } from "../../../../../shared/infrastructure/storage/imageUpload.js";
 import createResourceController from "../controllers/resource.controller.js";
 import createResourceAdminController from "../controllers/resourceAdmin.controller.js";
 import {
@@ -13,7 +15,7 @@ export const createResourceRouter = ({ middleware, ...dependencies }) => {
   const router = express.Router();
   const controller = createResourceController(dependencies);
   const adminController = createResourceAdminController(dependencies);
-  const upload = createResourceUpload();
+  const upload = createImageUpload("portfolio/resources");
   const admin = [middleware.protect, middleware.authorizeAdmin];
 
   // ── Admin: list all, analytics, ops, JSON transfer, revisions (must stay before "/:slug") ──
@@ -33,7 +35,7 @@ export const createResourceRouter = ({ middleware, ...dependencies }) => {
   router.post("/admin/revisions/:id/restore", ...admin, adminController.restoreRevision);
 
   // ── Public ──────────────────────────────────────────────────────────────────
-  router.get("/", controller.list);
+  router.get("/", publicCache(), controller.list);
   // View: increment-only → limit + kısa dedupe; Upvote/Click: toggle veya serbest tekrar → yalnız limit
   router.post(
     "/:id/view",
@@ -50,7 +52,7 @@ export const createResourceRouter = ({ middleware, ...dependencies }) => {
     ...createActionGuard({ windowMs: 60 * 60 * 1000, max: 60 }),
     controller.trackClick,
   );
-  router.get("/:slug", controller.get);
+  router.get("/:slug", publicCache(), controller.get);
 
   router.post(
     "/",
@@ -65,6 +67,7 @@ export const createResourceRouter = ({ middleware, ...dependencies }) => {
     "/:id",
     middleware.protect,
     middleware.authorizeAdmin,
+    requireFresh(ResourceModel),
     upload.single("coverImage"),
     validateRequest(updateResourceSchema),
     controller.update,

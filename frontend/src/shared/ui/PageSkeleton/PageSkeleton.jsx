@@ -1,17 +1,8 @@
-import React from "react";
-import { motion } from "motion/react";
 import "./PageSkeleton.css";
 
 const PageSkeleton = () => {
   return (
-    <motion.div
-      className="page-skeleton"
-      initial={{ opacity: 0, filter: "blur(10px)" }}
-      animate={{ opacity: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, filter: "blur(10px)" }}
-      transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
-      aria-hidden="true"
-    >
+    <div className="page-skeleton" aria-hidden="true">
       <div className="page-skeleton__hero">
         <div className="page-skeleton__pulse page-skeleton__title" />
         <div className="page-skeleton__pulse page-skeleton__subtitle" />
@@ -28,7 +19,7 @@ const PageSkeleton = () => {
           </div>
         ))}
       </div>
-    </motion.div>
+    </div>
   );
 };
 

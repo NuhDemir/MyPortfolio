@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import "@shared/design-system/components/ParticleSystem.css";
 
 // Animasyon döngüsünü daha okunaklı hale getirmek için yardımcı fonksiyonlar
@@ -8,8 +8,7 @@ const updateParticle = (
   audioIntensity,
   isPlaying,
   audioData,
-  mouse,
-  scrollY
+  mouse
 ) => {
   // Fizik ve Pozisyon
   p.x += p.vx;
@@ -157,7 +156,7 @@ const ParticleSystem = ({
     const animate = () => {
       try {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-      } catch (e) {
+      } catch {
         return undefined;
       }
       const audioIntensity =

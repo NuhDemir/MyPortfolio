@@ -1,18 +1,4 @@
-import posthog from "posthog-js";
-import { z } from "zod";
-import { onCLS, onFCP, onINP, onLCP, onTTFB } from "web-vitals/attribution";
-
-const TelemetryEventSchema = z.object({
-  type: z.enum(["pageview", "duration", "vital", "event"]),
-  sessionId: z.string().max(64).optional(),
-  path: z.string().max(240).optional(),
-  title: z.string().max(160).optional(),
-  referrer: z.string().max(320).optional(),
-  durationMs: z.number().finite().min(0).max(3_600_000).optional(),
-  scrollDepth: z.number().finite().min(0).max(100).optional(),
-  eventName: z.string().max(80).optional(),
-  meta: z.record(z.string(), z.unknown()).optional(),
-}).passthrough();
+import { onFirstInteraction, whenIdle } from "../utils/whenIdle.js";
 
 const getResourceTimingSummary = () => {
   if (typeof performance === "undefined" || typeof performance.getEntriesByType !== "function") return null;
@@ -58,7 +44,8 @@ const SESSION_KEY = "nd_analytics_sid";
 const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY?.trim() || "";
 const POSTHOG_HOST = import.meta.env.VITE_POSTHOG_HOST?.trim() || "https://eu.i.posthog.com";
 
-let posthogReady = false;
+let posthog = null;
+let posthogRequested = false;
 let vitalsStarted = false;
 
 export const getPosthogStatus = () => ({
@@ -67,9 +54,13 @@ export const getPosthogStatus = () => ({
 });
 
 export const initPosthog = () => {
-  if (posthogReady || !POSTHOG_KEY || typeof window === "undefined") return;
+  if (posthogRequested || !POSTHOG_KEY || typeof window === "undefined") return;
+  posthogRequested = true;
+  // SDK yalnız gerçek ziyaretçi etkileşiminde iner; botlar ve ilk boyama ödemez
+  onFirstInteraction(async () => {
   try {
-    posthog.init(POSTHOG_KEY, {
+    const { default: client } = await import("posthog-js");
+    client.init(POSTHOG_KEY, {
       api_host: POSTHOG_HOST,
       capture_pageview: false, // SPA route changes are emitted explicitly
       capture_pageleave: true,
@@ -79,10 +70,12 @@ export const initPosthog = () => {
         maskAllInputs: true,
       },
     });
-    posthogReady = true;
+    posthog = client;
+    posthog.capture("$pageview", { $current_url: window.location.href });
   } catch {
     /* never break app if telemetry fails */
   }
+  });
 };
 
 export const getSessionId = () => {
@@ -126,35 +119,26 @@ const deviceMeta = () => {
 };
 
 /**
- * Reliable fire-and-forget dispatch. Uses `navigator.sendBeacon()` when
- * unloading or hiding the tab so dwell-time events are never cancelled by the browser.
+ * Fire-and-forget gönderim. `keepalive` sekme kapanırken isteği yaşatır;
+ * sendBeacon'dan farkı çerez taşımamasıdır (üçüncü taraf çerezi oluşmaz).
  */
-export const sendTelemetry = (events, { beacon = false } = {}) => {
+export const sendTelemetry = (events) => {
   if (typeof window === "undefined") return;
   const list = (Array.isArray(events) ? events : [events])
-    .filter((e) => e && !isAdminPath(e.path))
-    .map((e) => TelemetryEventSchema.safeParse(e))
-    .filter((r) => r.success)
-    .map((r) => r.data);
+    // Alan sınırları sunucuda doğrulanır; burada yalnız bariz geçersizler elenir
+    .filter((e) => e?.type && !isAdminPath(e.path))
+    .map((e) => ({ ...e, path: e.path?.slice(0, 240), title: e.title?.slice(0, 160), referrer: e.referrer?.slice(0, 320), eventName: e.eventName?.slice(0, 80) }));
   if (!list.length) return;
 
   const payload = JSON.stringify({ events: list });
-
-  if (beacon && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
-    try {
-      const blob = new Blob([payload], { type: "text/plain;charset=UTF-8" });
-      if (navigator.sendBeacon(COLLECT_URL, blob)) return;
-    } catch {
-      /* fall through to keepalive fetch */
-    }
-  }
 
   try {
     fetch(COLLECT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: payload,
-      keepalive: true,
+      keepalive: true, // sekme kapanırken de gönderilir
+      credentials: "omit",
     }).catch(() => {});
   } catch {
     /* ignore network failures silently */
@@ -174,7 +158,7 @@ export const trackPageview = (path) => {
     ...deviceMeta(),
   });
 
-  if (posthogReady) {
+  if (posthog) {
     posthog.capture("$pageview", { $current_url: window.location.href });
   }
 };
@@ -192,7 +176,6 @@ export const trackDwell = ({ path, durationMs, scrollDepth }) => {
       scrollDepth: Math.min(100, Math.max(0, Math.round(scrollDepth || 0))),
       ...deviceMeta(),
     },
-    { beacon: true },
   );
 };
 
@@ -210,7 +193,7 @@ export const trackEvent = (eventName, meta = {}, pathOverride) => {
     ...deviceMeta(),
   });
 
-  if (posthogReady) {
+  if (posthog) {
     posthog.capture(eventName, { path, ...meta });
   }
 };
@@ -238,10 +221,9 @@ export const startWebVitals = () => {
         },
         ...deviceMeta(),
       },
-      { beacon: true },
     );
 
-    if (posthogReady) {
+    if (posthog) {
       posthog.capture(`web_vital_${metric.name.toLowerCase()}`, {
         path,
         value: metric.value,
@@ -250,9 +232,18 @@ export const startWebVitals = () => {
     }
   };
 
-  onLCP(report);
-  onINP(report);
-  onCLS(report);
-  onFCP(report);
-  onTTFB(report);
+  // Ölçümler tarayıcıda tamponlanır; kütüphane geç gelse de kayıp olmaz
+  whenIdle(() => import("web-vitals/attribution").then(({ onCLS, onFCP, onINP, onLCP, onTTFB }) => [onLCP, onINP, onCLS, onFCP, onTTFB].forEach((observe) => observe(report))).catch(() => {}));
+};
+
+/** Dönüşüm bağlantıları: CV indirme ve canlı proje açma. */
+export const watchConversions = () => {
+  const onClick = (event) => {
+    const link = event.target.closest?.("a[href]");
+    if (!link) return;
+    if (link.hasAttribute("download") || /\.pdf($|\?)/i.test(link.href)) trackEvent("cv_download", { href: link.href.slice(0, 200) });
+    else if (window.location.pathname.startsWith("/projects/") && link.host !== window.location.host && link.protocol.startsWith("http")) trackEvent("project_demo_click", { href: link.href.slice(0, 200) });
+  };
+  document.addEventListener("click", onClick, { capture: true });
+  return () => document.removeEventListener("click", onClick, { capture: true });
 };

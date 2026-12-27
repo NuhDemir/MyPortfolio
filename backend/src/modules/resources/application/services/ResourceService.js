@@ -1,3 +1,4 @@
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 import { generateSlug } from "../../../../shared/utils/slug.js";
 
 export class ResourceService {
@@ -56,7 +57,7 @@ export class ResourceService {
 
   async getResourceBySlug(slug, { isAdmin = false } = {}) {
     const filter = isAdmin ? {} : { isActive: true };
-    let resource = await this.resourceRepository.findBySlug(slug);
+    let resource = await this.resourceRepository.findBySlug(slug, filter);
 
     if (!resource) {
       const fallback = await this.resourceRepository.findById(slug);
@@ -66,7 +67,7 @@ export class ResourceService {
     }
 
     if (!resource) {
-      throw new Error("Kaynak bulunamadı.");
+      throw new HttpError(404, "Kaynak bulunamadı.");
     }
 
     return resource;
@@ -117,7 +118,7 @@ export class ResourceService {
     const updated = await this.resourceRepository.updateById(id, payload);
 
     if (!updated) {
-      throw new Error("Kaynak bulunamadı.");
+      throw new HttpError(404, "Kaynak bulunamadı.");
     }
 
     return updated;
@@ -126,27 +127,27 @@ export class ResourceService {
   async deleteResource(id) {
     const result = await this.resourceRepository.deleteById(id);
     if (!result) {
-      throw new Error("Kaynak bulunamadı.");
+      throw new HttpError(404, "Kaynak bulunamadı.");
     }
     return result;
   }
 
   async trackView(id) {
     const updated = await this.resourceRepository.incrementCounter(id, "views", 1);
-    if (!updated) throw new Error("Kaynak bulunamadı.");
+    if (!updated) throw new HttpError(404, "Kaynak bulunamadı.");
     return { views: updated.views, upvotes: updated.upvotes, clicks: updated.clicks };
   }
 
   async toggleUpvote(id, delta = 1) {
     const step = Number(delta) < 0 ? -1 : 1;
     const updated = await this.resourceRepository.incrementCounter(id, "upvotes", step);
-    if (!updated) throw new Error("Kaynak bulunamadı.");
+    if (!updated) throw new HttpError(404, "Kaynak bulunamadı.");
     return { views: updated.views, upvotes: updated.upvotes, clicks: updated.clicks };
   }
 
   async trackClick(id) {
     const updated = await this.resourceRepository.incrementCounter(id, "clicks", 1);
-    if (!updated) throw new Error("Kaynak bulunamadı.");
+    if (!updated) throw new HttpError(404, "Kaynak bulunamadı.");
     return { views: updated.views, upvotes: updated.upvotes, clicks: updated.clicks };
   }
 }

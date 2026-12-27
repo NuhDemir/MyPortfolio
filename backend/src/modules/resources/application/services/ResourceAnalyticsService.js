@@ -1,3 +1,9 @@
+import cloudinary from "cloudinary";
+import { withBreaker } from "../../../../shared/infrastructure/http/circuitBreaker.js";
+import { assertPublicUrl, safeFetch } from "../../../../shared/infrastructure/http/safeFetch.js";
+import { csvRows } from "../../../../shared/csv/csvSafe.js";
+import { emitEvent } from "../../../../shared/infrastructure/events/eventBus.js";
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 import mongoose from "mongoose";
 import * as ss from "simple-statistics";
 import dayjs from "dayjs";
@@ -65,29 +71,22 @@ export const computeCurationScore = (r) => {
   return Math.min(100, score);
 };
 
-/** Blocks local/private hosts for SSRF protection on link health & metadata fetching. */
-const isSafeExternalUrl = (rawUrl) => {
+const BOT_HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; PortfolioLibraryBot/1.0)" };
+
+/** Aynı linkin yazım farklarını (www, izleme parametresi, sondaki /) tek anahtara indirger. */
+export const normalizeUrl = (raw) => {
   try {
-    const parsed = new URL(rawUrl);
-    if (!["http:", "https:"].includes(parsed.protocol)) return false;
-    const h = parsed.hostname.toLowerCase();
-    if (
-      h === "localhost" ||
-      h === "127.0.0.1" ||
-      h === "::1" ||
-      h.endsWith(".local") ||
-      h.startsWith("10.") ||
-      h.startsWith("192.168.") ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
-      h.startsWith("169.254.")
-    ) {
-      return false;
-    }
-    return true;
+    const url = new URL(String(raw).trim());
+    for (const key of [...url.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$|ref$|si$)/i.test(key)) url.searchParams.delete(key);
+    url.searchParams.sort();
+    return `${url.hostname.replace(/^www\./, "").toLowerCase()}${url.pathname.replace(/\/+$/, "")}${url.search}`;
   } catch {
-    return false;
+    return "";
   }
 };
+
+const visibleWordCount = (html) =>
+  html.replace(/<(script|style|noscript|svg|nav|footer|header)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter((word) => word.length > 1).length;
 
 const decodeHtmlEntities = (str = "") =>
   String(str)
@@ -125,59 +124,18 @@ const guessTypeFromUrl = (url = "") => {
 };
 
 const probeUrl = async (url) => {
-  if (!isSafeExternalUrl(url)) {
-    return {
-      status: "broken",
-      statusCode: 0,
-      latencyMs: 0,
-      checkedAt: new Date(),
-      error: "Geçersiz veya yerel URL.",
-    };
-  }
-
   const started = Date.now();
-  const tryFetch = async (method) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5500);
-    try {
-      const res = await fetch(url, {
-        method,
-        redirect: "follow",
-        signal: controller.signal,
-        headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; PortfolioLibraryBot/1.0)",
-          Accept: "text/html,application/xhtml+xml,*/*;q=0.8",
-        },
-      });
-      return res;
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
+  const report = (status, statusCode, error) => ({ status, statusCode, latencyMs: Date.now() - started, checkedAt: new Date(), error });
   try {
-    let res = await tryFetch("HEAD");
-    // Some servers reject HEAD (405/403/501) while allowing GET
-    if (res.status === 405 || res.status === 403 || res.status === 501) {
-      res = await tryFetch("GET");
-    }
-    const latencyMs = Date.now() - started;
-    const ok = res.status >= 200 && res.status < 400;
-    return {
-      status: ok ? "ok" : "broken",
-      statusCode: res.status,
-      latencyMs,
-      checkedAt: new Date(),
-      error: ok ? "" : `HTTP ${res.status}`,
-    };
-  } catch (err) {
-    return {
-      status: "broken",
-      statusCode: 0,
-      latencyMs: Date.now() - started,
-      checkedAt: new Date(),
-      error: err?.name === "AbortError" ? "Zaman aşımı (5.5sn)" : err?.message || "Bağlantı hatası",
-    };
+    let result = await safeFetch(url, { method: "HEAD", headers: BOT_HEADERS, timeoutMs: 5500 });
+    // Bazı sunucular HEAD isteğini reddeder ama GET'e izin verir
+    if ([403, 405, 501].includes(result.status)) result = await safeFetch(url, { headers: BOT_HEADERS, timeoutMs: 5500 });
+    const alive = result.status >= 200 && result.status < 400;
+    // Bot engeli (401/403/429) linkin kırık olduğunu göstermez
+    if ([401, 403, 429].includes(result.status)) return report("ok", result.status, "Bot koruması; tarayıcıda açılır.");
+    return report(alive ? "ok" : "broken", result.status, alive ? "" : `HTTP ${result.status}`);
+  } catch (error) {
+    return report("broken", 0, error?.name === "TimeoutError" ? "Zaman aşımı (5.5sn)" : error?.message || "Bağlantı hatası");
   }
 };
 
@@ -441,7 +399,7 @@ export class ResourceAnalyticsService {
       ? ids.filter((id) => mongoose.Types.ObjectId.isValid(id))
       : [];
     if (!validIds.length) {
-      throw new Error("En az bir geçerli kaynak seçilmelidir.");
+      throw new HttpError(400, "En az bir geçerli kaynak seçilmelidir.");
     }
 
     const filter = { _id: { $in: validIds } };
@@ -481,7 +439,7 @@ export class ResourceAnalyticsService {
       case "setStatus": {
         const st = payload?.status || null;
         if (st && !["okudum", "okuyorum", "referans", "sirada"].includes(st)) {
-          throw new Error("Geçersiz kürasyon durumu.");
+          throw new HttpError(400, "Geçersiz kürasyon durumu.");
         }
         const update = { "curation.status": st, updatedAt: new Date() };
         if (st === "okudum") update["curation.progress"] = 100;
@@ -499,7 +457,7 @@ export class ResourceAnalyticsService {
       }
       case "addTag": {
         const tag = String(payload?.tag || "").trim();
-        if (!tag) throw new Error("Eklenecek etiket boş olamaz.");
+        if (!tag) throw new HttpError(400, "Eklenecek etiket boş olamaz.");
         const res = await ResourceModel.updateMany(filter, {
           $addToSet: { tags: tag },
           $set: { updatedAt: new Date() },
@@ -520,21 +478,21 @@ export class ResourceAnalyticsService {
             }
           }
         }
-        const res = await ResourceModel.deleteMany(filter);
-        affected = res.deletedCount ?? 0;
+        affected = await ResourceModel.moveToTrash(filter);
         break;
       }
       default:
-        throw new Error(`Desteklenmeyen toplu işlem: ${action}`);
+        throw new HttpError(400, `Desteklenmeyen toplu işlem: ${action}`);
     }
 
+    emitEvent("content.changed", { type: "resource" });
     return { ok: true, action, requested: validIds.length, affected };
   }
 
   /** Duplicates an existing resource as an inactive draft with a unique slug. */
   async duplicateResource(id) {
     const src = await this.resourceRepository.findById(id);
-    if (!src) throw new Error("Kopyalanacak kaynak bulunamadı.");
+    if (!src) throw new HttpError(404, "Kopyalanacak kaynak bulunamadı.");
 
     const clone = await this.resourceService.createResource({
       title: `${src.title} (Kopya)`,
@@ -569,14 +527,12 @@ export class ResourceAnalyticsService {
   }
 
   /** Checks external URL liveness & latency for one, several, or all resources (batched). */
-  async checkLinks({ ids = [] } = {}) {
+  async checkLinks({ ids = [], report = async () => {} } = {}) {
     const validIds = Array.isArray(ids)
       ? ids.filter((id) => mongoose.Types.ObjectId.isValid(id))
       : [];
     const filter = validIds.length ? { _id: { $in: validIds } } : {};
-    const targets = await ResourceModel.find(filter, { title: 1, slug: 1, url: 1 })
-      .limit(60)
-      .lean();
+    const targets = await ResourceModel.find(filter, { title: 1, slug: 1, url: 1 }).lean();
 
     const results = [];
     const CONCURRENCY = 5;
@@ -588,6 +544,7 @@ export class ResourceAnalyticsService {
           await ResourceModel.updateOne(
             { _id: item._id },
             { $set: { linkHealth: health } },
+            { timestamps: false },
           );
           return {
             id: String(item._id),
@@ -599,11 +556,13 @@ export class ResourceAnalyticsService {
         }),
       );
       results.push(...batch);
+      await report((results.length / targets.length) * 100, `${results.length}/${targets.length} link`);
     }
 
     const okCount = results.filter((r) => r.status === "ok").length;
     const brokenCount = results.filter((r) => r.status === "broken").length;
 
+    if (brokenCount) emitEvent("links.broken", { broken: brokenCount, checked: results.length });
     return {
       checked: results.length,
       ok: okCount,
@@ -613,65 +572,53 @@ export class ResourceAnalyticsService {
   }
 
   /** Fetches OpenGraph & HTML metadata from a public URL to autofill the admin form. */
-  async fetchUrlMetadata(rawUrl) {
+  async fetchUrlMetadata(rawUrl, { rehostCover = false } = {}) {
     const url = String(rawUrl || "").trim();
-    if (!isSafeExternalUrl(url)) {
-      throw new Error("Geçerli, herkese açık bir HTTP/HTTPS adresi girin.");
-    }
+    const page = await withBreaker(
+      "fetch-metadata",
+      () => safeFetch(url, { readBody: true, maxBytes: 600_000, headers: { ...BOT_HEADERS, Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" } }),
+      { timeoutMs: 8000, threshold: 8 },
+    ).catch((error) => {
+      if (error instanceof HttpError) throw error;
+      throw new HttpError(502, error?.name === "TimeoutError" ? "Sayfa zamanında yanıt vermedi." : "Sayfa bilgileri çekilemedi.");
+    });
+    if (!page.ok) throw new HttpError(502, `Sayfa yanıt vermedi (HTTP ${page.status}).`);
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6500);
+    const html = page.text;
+    const titleTag = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || "";
+    let coverImage = extractMetaTag(html, ["og:image", "twitter:image"]);
     try {
-      const res = await fetch(url, {
-        method: "GET",
-        redirect: "follow",
-        signal: controller.signal,
-        headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; PortfolioLibraryBot/1.0)",
-          Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
-        },
-      });
-      if (!res.ok) {
-        throw new Error(`Sayfa yanıt vermedi (HTTP ${res.status}).`);
-      }
-
-      const html = (await res.text()).slice(0, 120_000);
-      const titleTag = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || "";
-      const ogTitle = extractMetaTag(html, ["og:title", "twitter:title"]);
-      const description = extractMetaTag(html, [
-        "og:description",
-        "twitter:description",
-        "description",
-      ]);
-      let coverImage = extractMetaTag(html, ["og:image", "twitter:image"]);
-      if (coverImage && !/^https?:\/\//i.test(coverImage)) {
-        try {
-          coverImage = new URL(coverImage, url).toString();
-        } catch {
-          coverImage = "";
-        }
-      }
-      const author = extractMetaTag(html, ["author", "article:author", "og:site_name"]);
-      const htmlLang = html.match(/<html[^>]+lang=["']([a-z]{2})/i)?.[1]?.toLowerCase() || "";
-      const language = ["tr", "en", "de", "fr", "es"].includes(htmlLang) ? htmlLang : "en";
-
-      return {
-        url,
-        title: ogTitle || decodeHtmlEntities(titleTag),
-        description: description.slice(0, 360),
-        coverImage,
-        author: author.slice(0, 100),
-        type: guessTypeFromUrl(url),
-        language,
-      };
-    } catch (err) {
-      if (err?.name === "AbortError") {
-        throw new Error("URL zaman aşımına uğradı (6.5 sn).");
-      }
-      throw new Error(err?.message || "URL bilgileri çekilemedi.");
-    } finally {
-      clearTimeout(timer);
+      coverImage = coverImage ? new URL(coverImage, page.url).toString() : "";
+    } catch {
+      coverImage = "";
     }
+    if (rehostCover && /^https?:/i.test(coverImage)) coverImage = await this.rehostImage(coverImage);
+
+    const htmlLang = html.match(/<html[^>]+lang=["']([a-z]{2})/i)?.[1]?.toLowerCase() || "";
+    const key = normalizeUrl(page.url);
+    const existing = (await ResourceModel.find({}, { title: 1, slug: 1, url: 1 }).lean()).find((item) => [key, normalizeUrl(url)].includes(normalizeUrl(item.url)));
+    const words = visibleWordCount(html);
+    return {
+      url,
+      title: extractMetaTag(html, ["og:title", "twitter:title"]) || decodeHtmlEntities(titleTag),
+      description: extractMetaTag(html, ["og:description", "twitter:description", "description"]).slice(0, 360),
+      coverImage,
+      author: extractMetaTag(html, ["author", "article:author", "og:site_name"]).slice(0, 100),
+      type: guessTypeFromUrl(url),
+      language: ["tr", "en", "de", "fr", "es"].includes(htmlLang) ? htmlLang : "en",
+      readingTimeMinutes: words >= 150 ? Math.ceil(words / 220) : null,
+      duplicate: existing ? { id: String(existing._id), title: existing.title, slug: existing.slug } : null,
+    };
+  }
+
+  /** Dış kapak görselini Cloudinary'ye taşır; hotlink kırılmasını önler. Hata olursa özgün adres kalır. */
+  async rehostImage(imageUrl) {
+    if (!process.env.CLOUDINARY_API_SECRET) return imageUrl;
+    return withBreaker("cloudinary", async () => {
+      await assertPublicUrl(imageUrl);
+      const uploaded = await cloudinary.v2.uploader.upload(imageUrl, { folder: "resources", resource_type: "image" });
+      return uploaded.secure_url;
+    }, { timeoutMs: 15_000, fallback: imageUrl });
   }
 
   /** Exports all resources to Excel-compatible UTF-8 BOM CSV. */
@@ -735,7 +682,7 @@ export class ResourceAnalyticsService {
     ];
 
     const parser = new Json2CsvParser({ fields, defaultValue: "" });
-    const body = rows.length ? parser.parse(rows) : fields.map((f) => `"${f.label}"`).join(",");
+    const body = rows.length ? parser.parse(csvRows(rows)) : fields.map((f) => `"${f.label}"`).join(",");
     return {
       filename: `kaynaklar-${stamp}.csv`,
       csv: `\uFEFF${body}`,

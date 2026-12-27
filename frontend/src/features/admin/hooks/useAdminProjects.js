@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useCachedList } from "./useCachedList.js";
 import {
   bulkUpdateProjects,
   deleteProject,
@@ -47,7 +48,7 @@ export const computeLocalProjectReadiness = (p) => {
 };
 
 export const useAdminProjects = () => {
-  const [projects, setProjects] = useState([]);
+  const [projects, setProjects] = useCachedList("projects");
   const [statsData, setStatsData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false);
@@ -77,7 +78,7 @@ export const useAdminProjects = () => {
       setLoading(false);
     }
     fetchStats();
-  }, [fetchStats]);
+  }, [fetchStats, setProjects]);
 
   useEffect(() => {
     fetchProjects();
@@ -90,13 +91,13 @@ export const useAdminProjects = () => {
         setError("Silinecek projenin kimliği bulunamadı.");
         return false;
       }
-      if (!skipConfirm && !window.confirm("Bu projeyi silmek istediğinizden emin misiniz?")) {
+      if (!skipConfirm && !window.confirm("Proje çöp kutusuna taşınsın mı? 30 gün içinde geri alabilirsiniz.")) {
         return false;
       }
       setLoading(true);
       try {
         await deleteProject(id);
-        showAdminToast("Proje silindi.", { type: "success" });
+        showAdminToast("Proje çöp kutusuna taşındı.", { type: "success" });
         await fetchProjects();
         return true;
       } catch (err) {
@@ -114,17 +115,20 @@ export const useAdminProjects = () => {
     async (project, patch, successMsg = "Proje güncellendi.") => {
       const id = resolveProjectId(project);
       if (!id) return false;
+      const replace = (next) => setProjects((prev) => prev.map((item) => (resolveProjectId(item) === id ? next : item)));
+      replace({ ...project, ...patch });
       try {
-        await updateProject(id, patch);
+        replace({ ...project, ...patch, ...(await updateProject(id, patch)) });
         showAdminToast(successMsg, { type: "success" });
-        await fetchProjects();
+        fetchStats();
         return true;
       } catch (err) {
+        replace(project);
         showAdminToast(err.message || "Güncelleme başarısız.", { type: "error" });
         return false;
       }
     },
-    [fetchProjects],
+    [fetchStats, setProjects],
   );
 
   const handleDuplicate = useCallback(

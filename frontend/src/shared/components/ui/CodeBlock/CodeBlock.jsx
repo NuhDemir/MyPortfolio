@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from "react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { useState, useMemo } from "react";
+import { PrismAsyncLight as SyntaxHighlighter } from "react-syntax-highlighter";
 import { useCodeStyle } from "../../../editorial/useCodeStyle.js";
 import Modal from "../../../ui/Modal.jsx";
 import { Expand, Copy, Check } from "lucide-react";

@@ -5,12 +5,16 @@ import { UserModel } from "../src/modules/auth/infrastructure/persistence/mongoo
 
 const DEFAULT_ADMIN_USERNAME = "nuhdemir";
 const DEFAULT_ADMIN_EMAIL = "nuhdemir.dev@gmail.com";
-const DEFAULT_ADMIN_PASSWORD = "dMr213**!!";
 
 const resolveSeedConfig = () => {
   const username = process.env.ADMIN_SEED_USERNAME || DEFAULT_ADMIN_USERNAME;
   const email = process.env.ADMIN_SEED_EMAIL || DEFAULT_ADMIN_EMAIL;
-  const password = process.env.ADMIN_SEED_PASSWORD || DEFAULT_ADMIN_PASSWORD;
+  const password = process.env.ADMIN_SEED_PASSWORD;
+
+  // Depoda varsayılan şifre TUTULMAZ; her kurulum kendi şifresini verir
+  if (!password || password.length < 12) {
+    throw new Error("ADMIN_SEED_PASSWORD en az 12 karakter olarak tanımlanmalıdır.");
+  }
 
   return { username, email, password };
 };

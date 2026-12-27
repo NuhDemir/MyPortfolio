@@ -1,3 +1,4 @@
+import { formBoolean } from "../../../../../shared/validation/zodHelpers.js";
 import { z } from "zod";
 
 /**
@@ -121,7 +122,7 @@ export const v4LinkFields = {
 export const importProjectsSchema = z.object({
   data: z.unknown().refine((v) => v !== undefined && v !== null, { message: "data alanı zorunlu." }),
   mode: z.enum(["merge", "replace"]).default("merge"),
-  dryRun: z.coerce.boolean().default(false),
+  dryRun: formBoolean().default(false),
   note: text(200).optional(),
 });
 

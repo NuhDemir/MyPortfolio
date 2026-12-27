@@ -1,17 +1,20 @@
+import crypto from "node:crypto";
 import express from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../../../../../shared/interfaces/http/rateLimiter.js";
 import { validateRequest } from "../../../../../shared/interfaces/http/middleware/validation.middleware.js";
 import createAuthController from "../controllers/auth.controller.js";
-import { loginSchema, registerSchema, twoFactorSchema } from "../validators/auth.schemas.js";
+import { codeSchema, loginSchema, passwordSchema, registerSchema, sudoSchema, twoFactorSchema } from "../validators/auth.schemas.js";
 
 export const createAuthRouter = (dependencies) => {
   const router = express.Router();
   const controller = createAuthController(dependencies);
-  const protect = dependencies.middleware.protect;
+  const { protect } = dependencies.middleware;
+  const admin = [protect, dependencies.middleware.authorizeAdmin];
 
-  const loginLimiter = rateLimit({
+  const loginLimiter = rateLimit({ name: "login",
     windowMs: 60 * 60 * 1000, // 1 saat
-    max: 5, // Her IP için maksimum 5 deneme
+    max: 5, // Her IP için saatte en fazla 5 HATALI deneme
+    skipSuccessfulRequests: true,
     message: {
       success: false,
       message: "Çok fazla başarısız giriş denemesi. Lütfen 1 saat sonra tekrar deneyin.",
@@ -20,20 +23,26 @@ export const createAuthRouter = (dependencies) => {
     legacyHeaders: false,
   });
 
-  const twoFactorLimiter = rateLimit({
+  const twoFactorLimiter = rateLimit({ name: "2fa",
     windowMs: 10 * 60 * 1000,
-    max: 10, // kod denemeleri
+    max: 10, // hatalı kod denemeleri
+    skipSuccessfulRequests: true,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: "Çok fazla kod denemesi. Lütfen 10 dakika sonra tekrar deneyin." },
   });
 
-  const refreshLimiter = rateLimit({
+  const refreshLimiter = rateLimit({ name: "refresh",
     windowMs: 60 * 60 * 1000,
     max: 60,
     standardHeaders: true,
     legacyHeaders: false,
   });
+
+  const sameSecret = (given, expected) => {
+    const digest = (value) => crypto.createHash("sha256").update(String(value ?? "")).digest();
+    return crypto.timingSafeEqual(digest(given), digest(expected));
+  };
 
   // Admin kaydı varsayılan olarak KAPALIdır.
   // Açmanın iki yolu:
@@ -43,7 +52,7 @@ export const createAuthRouter = (dependencies) => {
     const inviteToken = process.env.ADMIN_INVITE_TOKEN;
     const allowOpen = process.env.ALLOW_ADMIN_REGISTER === "true";
 
-    if (allowOpen || (inviteToken && req.body?.inviteToken === inviteToken)) {
+    if (allowOpen || (inviteToken && sameSecret(req.body?.inviteToken, inviteToken))) {
       return next();
     }
 
@@ -57,9 +66,11 @@ export const createAuthRouter = (dependencies) => {
   router.post("/login", loginLimiter, validateRequest(loginSchema), controller.login);
   router.post("/login/2fa", twoFactorLimiter, validateRequest(twoFactorSchema), controller.loginTwoFactor);
   router.post("/login/webauthn", twoFactorLimiter, controller.loginWebAuthn);
+  router.post("/demo", refreshLimiter, controller.demo);
   router.post("/refresh", refreshLimiter, controller.refresh);
   router.post(
     "/register",
+    loginLimiter,
     registerGate,
     validateRequest(registerSchema),
     controller.register
@@ -67,21 +78,25 @@ export const createAuthRouter = (dependencies) => {
 
   // ── Oturum (🔒) ───────────────────────────────────────────────────────────
   router.post("/logout", protect, controller.logout);
-  router.post("/logout-all", protect, controller.logoutAll);
+  router.post("/logout-all", ...admin, controller.logoutAll);
   router.get("/me", protect, controller.me);
-  router.get("/sessions", protect, controller.sessions);
-  router.delete("/sessions/:jti", protect, controller.revokeSession);
+  router.get("/sessions", ...admin, controller.sessions);
+  router.delete("/sessions/:jti", ...admin, controller.revokeSession);
 
   // ── 2FA (🔒) ─────────────────────────────────────────────────────────────
-  router.post("/2fa/setup", protect, controller.setupTwoFactor);
-  router.post("/2fa/enable", twoFactorLimiter, protect, controller.enableTwoFactor);
-  router.post("/2fa/disable", twoFactorLimiter, protect, controller.disableTwoFactor);
+  router.post("/2fa/setup", ...admin, controller.setupTwoFactor);
+  router.get("/security-status", ...admin, controller.securityStatus);
+  router.post("/sudo", twoFactorLimiter, ...admin, validateRequest(sudoSchema), controller.sudo);
+  router.post("/password", twoFactorLimiter, ...admin, validateRequest(passwordSchema), controller.changePassword);
+  router.post("/2fa/recovery-codes", twoFactorLimiter, ...admin, validateRequest(codeSchema), controller.regenerateRecoveryCodes);
+  router.post("/2fa/enable", twoFactorLimiter, ...admin, controller.enableTwoFactor);
+  router.post("/2fa/disable", twoFactorLimiter, ...admin, controller.disableTwoFactor);
 
   // ── WebAuthn passkey (🔒) ─────────────────────────────────────────────────
-  router.post("/webauthn/register/options", protect, controller.webauthnRegisterOptions);
-  router.post("/webauthn/register/verify", protect, controller.webauthnRegisterVerify);
-  router.get("/webauthn/credentials", protect, controller.webauthnList);
-  router.delete("/webauthn/credentials/:credentialId", protect, controller.webauthnRemove);
+  router.post("/webauthn/register/options", ...admin, controller.webauthnRegisterOptions);
+  router.post("/webauthn/register/verify", ...admin, controller.webauthnRegisterVerify);
+  router.get("/webauthn/credentials", ...admin, controller.webauthnList);
+  router.delete("/webauthn/credentials/:credentialId", ...admin, controller.webauthnRemove);
 
   return router;
 };

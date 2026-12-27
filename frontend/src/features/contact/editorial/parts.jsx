@@ -1,3 +1,4 @@
+import TurnstileWidget from "@shared/ui/TurnstileWidget.jsx";
 import { useRef } from "react";
 import { AnimatePresence, motion, useSpring } from "motion/react";
 import { ArrowUpRight, Check, Copy, Download, RotateCcw, Send, Sparkles } from "lucide-react";
@@ -426,6 +427,9 @@ export const PostcardDesk = ({ form, stamp, profile, reduced }) => {
             </div>
 
             {/* Postcard Footer: Error banner + Wax Seal Dispatch */}
+            {/* Bot tuzağı ve (yapılandırılmışsa) Turnstile */}
+            <input name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: -9999 }} value={form.fields.company ?? ""} onChange={(e) => form.setField("company", e.target.value)} />
+            <TurnstileWidget onVerify={(token) => form.setField("turnstile", token)} />
             <footer className="cx-card__footer">
               <div className="cx-card__status">
                 {form.status === "error" && form.errorMsg ? (
@@ -530,7 +534,7 @@ export const DirectChannels = ({ profile, copiedId, onCopy, onDownloadVCard, red
             >
               <span className="cx-notes__num">{item.num}</span>
               <div>
-                <h3>{item.title}</h3>
+                <h2>{item.title}</h2>
                 <p>{item.body}</p>
               </div>
             </motion.li>

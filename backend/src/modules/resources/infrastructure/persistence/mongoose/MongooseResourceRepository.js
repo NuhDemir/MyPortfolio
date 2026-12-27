@@ -12,8 +12,8 @@ export class MongooseResourceRepository extends ResourceRepository {
     return documents.map((document) => Resource.fromPersistence(document));
   }
 
-  async findBySlug(slug) {
-    const document = await ResourceModel.findOne({ slug }).lean();
+  async findBySlug(slug, filter = {}) {
+    const document = await ResourceModel.findOne({ slug, ...filter }).lean();
     return Resource.fromPersistence(document);
   }
 
@@ -47,7 +47,7 @@ export class MongooseResourceRepository extends ResourceRepository {
     const updated = await ResourceModel.findByIdAndUpdate(
       normalizedId,
       updateData,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     ).lean();
 
     return Resource.fromPersistence(updated);
@@ -65,8 +65,8 @@ export class MongooseResourceRepository extends ResourceRepository {
     const document = await ResourceModel.findById(normalizedId).lean();
     if (!document) return null;
 
-    await ResourceModel.deleteOne({ _id: normalizedId });
-    return { message: "Kaynak başarıyla silindi." };
+    await ResourceModel.moveToTrash({ _id: normalizedId });
+    return { message: "Kaynak çöp kutusuna taşındı (30 gün saklanır)." };
   }
 
   async incrementCounter(id, field, delta = 1) {
@@ -79,7 +79,7 @@ export class MongooseResourceRepository extends ResourceRepository {
     let updated = await ResourceModel.findOneAndUpdate(
       filter,
       { $inc: { [field]: step } },
-      { new: true },
+      { returnDocument: "after", timestamps: false },
     ).lean();
 
     if (!updated && step < 0) {

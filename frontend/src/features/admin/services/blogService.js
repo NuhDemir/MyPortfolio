@@ -1,11 +1,11 @@
-import { axiosClient } from "@core";
+import { axiosClient, toApiError } from "@core";
 
 const resolveErrorMessage = (error, fallback) =>
   error?.response?.data?.message ?? error?.message ?? fallback;
 
 export const getBlogs = async () => {
   try {
-    const response = await axiosClient.get("/blog");
+    const response = await axiosClient.get("/blog", { params: { scope: "admin" } });
     return response.data;
   } catch (error) {
     throw new Error(
@@ -16,7 +16,7 @@ export const getBlogs = async () => {
 
 export const getBlogBySlug = async (slug) => {
   try {
-    const response = await axiosClient.get(`/blog/${slug}`);
+    const response = await axiosClient.get(`/blog/${slug}`, { params: { scope: "admin" } });
     return response.data;
   } catch (error) {
     throw new Error(
@@ -55,9 +55,7 @@ export const createBlog = async (blogData) => {
     const response = await axiosClient.post("/blog", formData);
     return response.data;
   } catch (error) {
-    throw new Error(
-      resolveErrorMessage(error, "Blog yazisi olusturulurken hata olustu."),
-    );
+    throw toApiError(error, "Blog yazısı oluşturulurken hata oluştu.");
   }
 };
 
@@ -82,10 +80,13 @@ export const updateBlog = async (id, updateData) => {
       if (value === undefined || value === null) return;
       if (key === "tags" && Array.isArray(value)) {
         formData.append(key, value.join(","));
-      } else if (key === "isPublished") {
-        formData.append(key, String(value));
-      } else {
+      } else if (value instanceof Blob) {
         formData.append(key, value);
+      } else if (typeof value === "object") {
+        // Nesneler "[object Object]" olarak gitmesin
+        formData.append(key, JSON.stringify(value));
+      } else {
+        formData.append(key, String(value));
       }
     });
 
@@ -94,9 +95,7 @@ export const updateBlog = async (id, updateData) => {
     });
     return response.data;
   } catch (error) {
-    throw new Error(
-      resolveErrorMessage(error, "Blog yazısı güncellenirken hata oluştu."),
-    );
+    throw toApiError(error, "Blog yazısı güncellenirken hata oluştu.");
   }
 };
 

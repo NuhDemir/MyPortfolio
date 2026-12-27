@@ -91,13 +91,6 @@ const transformBlogPayload = (blog) => {
   };
 };
 
-const normalizeText = (value) => {
-  if (value === null || value === undefined) {
-    return "";
-  }
-
-  return String(value).trim().toLowerCase();
-};
 
 const resolveBlogEntries = (payload) => {
   if (Array.isArray(payload)) {
@@ -120,17 +113,6 @@ const normalizeBlogCollection = (payload) =>
   resolveBlogEntries(payload)
     .map(transformBlogPayload)
     .filter((item) => item && typeof item === "object");
-
-const matchesSlugOrId = (blog, slug) => {
-  const needle = normalizeText(slug);
-  if (!needle) {
-    return false;
-  }
-
-  return [blog?.slug, blog?.id, blog?._id].some(
-    (candidate) => normalizeText(candidate) === needle,
-  );
-};
 
 // Backend uykudayken kullanıcıyı bekletmemek için kısa timeout + lokal fallback.
 // Opsiyonel signal desteği ile istek iptal edilebilir.

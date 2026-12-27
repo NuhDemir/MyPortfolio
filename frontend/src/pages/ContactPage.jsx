@@ -44,12 +44,13 @@ const ContactPage = () => {
 
   const initialTopic = searchParams.get("konu") || "proje";
   const form = usePostcardForm(initialTopic);
+  const { selectTopic } = form;
   const stamp = STAMP_BY_ID[form.topic] || STAMP_BY_ID.proje;
 
   useEffect(() => {
     const param = searchParams.get("konu");
-    if (param && STAMP_BY_ID[param]) form.selectTopic(param);
-  }, [searchParams, form.selectTopic]);
+    if (param && STAMP_BY_ID[param]) selectTopic(param);
+  }, [searchParams, selectTopic]);
 
   useEffect(() => {
     document.title = "İletişim — Nuh Demir";

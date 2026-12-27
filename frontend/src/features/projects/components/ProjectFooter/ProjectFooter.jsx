@@ -1,15 +1,15 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowLeft } from "lucide-react";
 import Reveal from "@shared/ui/Reveal/Reveal.jsx";
-import { getProjectTitle, getProjectTagline, getProjectRouteParam } from "../../utils/projectFormatters.js";
+import { getProjectTitle, getProjectRouteParam } from "../../utils/projectFormatters.js";
 import "./ProjectFooter.css";
 
-const ProjectFooter = ({ project, nextProject, prevProject }) => {
+const ProjectFooter = ({ nextProject, prevProject }) => {
   return (
     <footer className="pfoot">
       <Reveal className="pfoot__cta" as="div">
-        <h2>Bu projeyi begendiniz mi?</h2>
-        <p>Benzer bir proje icin birlikte calisalim.</p>
+        <h2>Bu projeyi beğendiniz mi?</h2>
+        <p>Benzer bir proje için birlikte çalışalım.</p>
         <div className="pfoot__cta-actions">
           <Link to="/" className="pfoot__link pfoot__link--ghost">Ana Sayfa</Link>
           <a href="/#contact-section" className="pfoot__link pfoot__link--primary">Iletisime gec</a>

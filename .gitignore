@@ -118,3 +118,7 @@ pids/
 .out/
 storybook-static/
 docs/.vitepress/dist/
+
+# Uçtan uca test çıktıları
+frontend/test-results/
+frontend/playwright-report/

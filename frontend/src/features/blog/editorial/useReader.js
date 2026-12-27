@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { vibrate } from "@core/utils/whenIdle.js";
 
 /**
  * SOLID Reader Hooks for BlogDetailPage:
@@ -11,11 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *   - useArticleSearch: in-article live search with match jump
  */
 
-export const vibrateLight = () => {
-  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-    try { navigator.vibrate(8); } catch { /* ignore */ }
-  }
-};
+export const vibrateLight = () => vibrate(8);
 
 /* ── 1. Article DOM enhancements (MutationObserver + IntersectionObserver) ─ */
 export const useArticleEnhancements = (contentRef, content, { reduced }) => {

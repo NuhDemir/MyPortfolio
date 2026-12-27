@@ -19,6 +19,7 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
   const [turnstileToken, setTurnstileToken] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
 
   const actualResourceId = resourceId || blogId;
   const actualResourceType = resourceId ? resourceType : "Blog";
@@ -43,7 +44,7 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
   }, [actualResourceId, actualResourceType]);
 
   useEffect(() => {
-    if (actualResourceId) fetchComments();
+    fetchComments();
   }, [fetchComments]);
 
   const handleInputChange = (e) => {
@@ -83,10 +84,12 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
         // backend yorumu sessizce reddeder.
         company: formData.company || undefined,
         // Turnstile (sitekey tanımlıysa backend zorunlu doğrular)
+        parentId: replyTo?._id,
         cfTurnstileResponse: turnstileToken || undefined,
       });
       setFormSuccess("Yorumunuz gönderildi. Onaylandıktan sonra görünecektir.");
       setFormData(INITIAL_FORM);
+      setReplyTo(null);
       setShowForm(false);
       setTimeout(() => {
         fetchComments();
@@ -101,6 +104,7 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
 
   const closeForm = () => {
     setShowForm(false);
+    setReplyTo(null);
     setFormError("");
     setFormData(INITIAL_FORM);
   };
@@ -123,7 +127,7 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
                 {(comment.author?.name || "A").charAt(0).toUpperCase()}
               </span>
               <div className="comment-entry__author-info">
-                <strong>{comment.author?.name || "Anonim"}</strong>
+                <strong>{comment.author?.name || "Anonim"}{comment.isAdmin && <span className="comment-entry__admin">Yazar</span>}</strong>
                 <time className="comment-entry__date">{formatDate(comment.createdAt)}</time>
               </div>
             </div>
@@ -148,6 +152,9 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
                 <span>düzenlendi</span>
               </span>
             )}
+            <button type="button" className="comment-entry__reply" onClick={() => { setReplyTo(comment); setShowForm(true); }}>
+              <CornerDownRight size={13} /> Yanıtla
+            </button>
           </div>
         </article>
 
@@ -169,7 +176,7 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
           Yorumlar
         </h2>
         <span className="comment-section__badge">
-          {commentCount} {commentCount === 1 ? "Yorum" : "Yorum"}
+          {commentCount} Yorum
         </span>
       </div>
 
@@ -201,7 +208,7 @@ const CommentSection = ({ resourceType = "Blog", resourceId, blogId }) => {
           ) : (
             <div className="comment-form">
               <div className="comment-form__top">
-                <h3 className="comment-form__heading">Yorum Yaz</h3>
+                <h3 className="comment-form__heading">{replyTo ? `${replyTo.author?.name || "Anonim"} adlı kişiye yanıt` : "Yorum Yaz"}</h3>
                 <button type="button" className="comment-form__close" onClick={closeForm} aria-label="Kapat">
                   <X size={18} />
                 </button>

@@ -23,10 +23,8 @@ export const useLikeBlog = (blogId, initialLikes = 0) => {
 
   // Sync initialLikes if they change (e.g. data re-fetched)
   useEffect(() => {
-    // Sadece eğer initialLikes şu anki likes'dan büyükse güncelle (optimistic update'i ezmemek için)
-    if (initialLikes > likes) {
-      setLikes(initialLikes);
-    }
+    // İyimser beğeniyi ezmemek için yalnız büyük değer alınır
+    setLikes((current) => Math.max(current, initialLikes));
   }, [initialLikes]);
 
   const handleLike = useCallback(async (e) => {

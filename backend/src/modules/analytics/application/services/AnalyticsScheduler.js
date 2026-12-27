@@ -1,8 +1,13 @@
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 import cron from "node-cron";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import * as ss from "simple-statistics";
+import { emitEvent } from "../../../../shared/infrastructure/events/eventBus.js";
+import { getSetting } from "../../../ops/services/settings.service.js";
+import { publishDueBlogs, purgeExpiredTrash } from "../../../ops/services/content.service.js";
+import { isCloudBackupConfigured, runCloudBackup } from "../../../ops/services/backup.service.js";
 import logger from "../../../../shared/infrastructure/logging/logger.js";
 import { getSystemMetricsSnapshot } from "../../../../shared/infrastructure/observability/metrics.js";
 import { AnalyticsEventModel } from "../../infrastructure/persistence/mongoose/AnalyticsEventModel.js";
@@ -13,8 +18,6 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 const TZ = process.env.ANALYTICS_TIMEZONE || "Europe/Istanbul";
-const RETENTION_DAYS = Math.max(7, Number(process.env.ANALYTICS_RETENTION_DAYS) || 90);
-
 const JOB_DEFS = [
   {
     name: "daily-rollup",
@@ -26,10 +29,10 @@ const JOB_DEFS = [
   },
   {
     name: "retention-cleanup",
-    label: `${RETENTION_DAYS} Günlük Ham Log Temizliği`,
+    label: "Ham Log Temizliği",
     schedule: "30 0 * * *",
     scheduleText: "Her gece 00:30 (TR)",
-    description: `${RETENTION_DAYS} günden eski ham ziyaretçi olaylarını temizleyerek ücretsiz MongoDB kotasını korur.`,
+    description: `Saklama süresini aşan ham ziyaretçi olaylarını temizleyerek ücretsiz MongoDB kotasını korur.`,
   },
   {
     name: "weekly-digest",
@@ -38,6 +41,28 @@ const JOB_DEFS = [
     scheduleText: "Her Pazartesi 09:00 (TR)",
     description:
       "Son 7 günlük büyüme, medyan kalış süresi, en popüler sayfalar ve sunucu sağlığı raporunu oluşturur (webhook tanımlıysa gönderir).",
+  },
+  {
+    name: "scheduled-publish",
+    label: "Zamanlanmış Yayın",
+    schedule: "* * * * *",
+    scheduleText: "Dakikada bir",
+    description: "Yayın zamanı gelen yazıları otomatik yayınlar.",
+    quiet: true,
+  },
+  {
+    name: "trash-purge",
+    label: "Çöp Kutusu Temizliği",
+    schedule: "45 3 * * *",
+    scheduleText: "Her gece 03:45 (TR)",
+    description: "30 günden uzun süredir çöpte duran içerikleri kalıcı olarak siler.",
+  },
+  {
+    name: "cloud-backup",
+    label: "Şifreli Bulut Yedeği",
+    schedule: "15 4 * * 0",
+    scheduleText: "Her Pazar 04:15 (TR)",
+    description: "Tüm içeriği AES-256 ile şifreleyip Cloudinary'ye yükler (BACKUP_ENCRYPTION_KEY gerekir).",
   },
 ];
 
@@ -70,7 +95,6 @@ export class AnalyticsScheduler {
 
     logger.info("Analytics cron scheduler started", {
       timezone: TZ,
-      retentionDays: RETENTION_DAYS,
       jobs: JOB_DEFS.map((j) => `${j.name} (${j.schedule})`),
     });
   }
@@ -200,40 +224,60 @@ export class AnalyticsScheduler {
     await AnalyticsDailySummaryModel.findOneAndUpdate(
       { date: dateStr },
       { $set: payload },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     );
 
     return payload;
   }
 
-  async runDailyRollup(triggeredBy = "cron") {
-    // Roll up yesterday and today (and backfill last 7 days on manual run so rollup table populates immediately)
-    const daysBack = triggeredBy === "manual" ? 7 : 2;
+  /** Son 14 günde eksik kalan özetleri de tamamlar (sunucu o gece uyuduysa kendini onarır). */
+  async runDailyRollup({ dryRun, report, backfillAll }) {
+    const dates = Array.from({ length: 14 }, (_, i) => dayjs().tz(TZ).subtract(13 - i, "day").format("YYYY-MM-DD"));
+    const stored = new Set((await AnalyticsDailySummaryModel.find({ date: { $in: dates } }).select("date").lean()).map((row) => row.date));
+    const targets = dates.filter((date, index) => index >= 12 || !stored.has(date) || (backfillAll && index >= 7));
+    if (dryRun) return { summary: `${targets.length} gün özetlenecek (${targets.join(", ")}).`, details: { targets } };
+
     const processed = [];
-    for (let i = daysBack - 1; i >= 0; i -= 1) {
-      const dateStr = dayjs().tz(TZ).subtract(i, "day").format("YYYY-MM-DD");
-      const doc = await this.rollupDay(dateStr);
-      processed.push({ date: dateStr, views: doc.views, uniqueVisitors: doc.uniqueVisitors });
+    for (const [index, date] of targets.entries()) {
+      const doc = await this.rollupDay(date);
+      processed.push({ date, views: doc.views, uniqueVisitors: doc.uniqueVisitors });
+      report(((index + 1) / targets.length) * 100, date);
     }
     this.analyticsService?.flushCache?.();
-    return {
-      summary: `${processed.length} gün özetlendi (${processed[0]?.date} → ${processed[processed.length - 1]?.date})`,
-      details: { processed },
-    };
+    return { summary: `${processed.length} gün özetlendi (${targets[0]} → ${targets.at(-1)})`, details: { processed } };
   }
 
-  async runRetentionCleanup() {
-    const cutoff = dayjs().tz(TZ).subtract(RETENTION_DAYS, "day").toDate();
-    const res = await AnalyticsEventModel.deleteMany({ createdAt: { $lt: cutoff } });
-    const deletedCount = res?.deletedCount || 0;
+  async runRetentionCleanup({ dryRun }) {
+    const retentionDays = getSetting("analyticsRetentionDays");
+    const cutoff = dayjs().tz(TZ).subtract(retentionDays, "day").toDate();
+    const filter = { createdAt: { $lt: cutoff } };
+    if (dryRun) {
+      const count = await AnalyticsEventModel.countDocuments(filter);
+      return { summary: `${retentionDays} günden eski ${count} ham olay silinecek.`, details: { retentionDays, count } };
+    }
+    const { deletedCount = 0 } = await AnalyticsEventModel.deleteMany(filter);
     this.analyticsService?.flushCache?.();
-    return {
-      summary: `${RETENTION_DAYS} günden eski ${deletedCount} ham olay temizlendi.`,
-      details: { retentionDays: RETENTION_DAYS, cutoff: cutoff.toISOString(), deletedCount },
-    };
+    return { summary: `${retentionDays} günden eski ${deletedCount} ham olay temizlendi.`, details: { retentionDays, cutoff: cutoff.toISOString(), deletedCount } };
   }
 
-  async runWeeklyDigest() {
+  async runScheduledPublish({ dryRun }) {
+    const items = await publishDueBlogs({ dryRun });
+    return { summary: items.length ? `${items.length} yazı ${dryRun ? "yayınlanacak" : "yayınlandı"}: ${items.map((blog) => blog.title).join(", ")}` : "Yayın zamanı gelen yazı yok.", details: { count: items.length }, empty: !items.length };
+  }
+
+  async runTrashPurge({ dryRun }) {
+    const count = await purgeExpiredTrash({ dryRun });
+    return { summary: `${count} içerik kalıcı olarak ${dryRun ? "silinecek" : "silindi"}.`, details: { count } };
+  }
+
+  async runBackup({ dryRun, triggeredBy }) {
+    if (!isCloudBackupConfigured()) return { summary: "Atlandı: BACKUP_ENCRYPTION_KEY tanımlı değil.", details: { skipped: true } };
+    if (dryRun) return { summary: "Yedek alınıp Cloudinary'ye yüklenecek.", details: {} };
+    const result = await runCloudBackup(triggeredBy);
+    return { summary: `Yedek yüklendi (${Math.round(result.bytes / 1024)} KB).`, details: result.counts };
+  }
+
+  async runWeeklyDigest({ dryRun }) {
     const overview = await this.analyticsService.getOverview({ days: 7, skipCache: true });
     const sys = getSystemMetricsSnapshot();
     const digest = {
@@ -251,10 +295,11 @@ export class AnalyticsScheduler {
 
     let webhookSent = false;
     const webhookUrl = process.env.WEEKLY_DIGEST_WEBHOOK_URL?.trim();
-    if (webhookUrl) {
+    if (webhookUrl && !dryRun) {
       try {
         await fetch(webhookUrl, {
           method: "POST",
+          signal: AbortSignal.timeout(8000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: `Haftalık Portfolyo Özeti (${digest.generatedAt}): ${digest.pageviews} görüntüleme (${digest.pageviewsDeltaPct >= 0 ? "+" : ""}${digest.pageviewsDeltaPct}%), ${digest.uniqueVisitors} tekil, medyan kalış ${digest.medianDurationSec}sn, en popüler sayfa: ${digest.topPage}, sunucu hata oranı: %${digest.serverErrorRate}.`,
@@ -273,22 +318,32 @@ export class AnalyticsScheduler {
     };
   }
 
-  async runJob(jobName, triggeredBy = "manual") {
+  async runJob(jobName, triggeredBy = "manual", { dryRun = false } = {}) {
     const def = JOB_DEFS.find((j) => j.name === jobName);
     if (!def) {
-      throw new Error(`Geçersiz görev adı: ${jobName}`);
+      throw new HttpError(400, `Geçersiz görev adı: ${jobName}`);
     }
     if (this.running.has(jobName)) {
-      throw new Error(`"${def.label}" görevi şu anda zaten çalışıyor.`);
+      throw new HttpError(409, `"${def.label}" görevi şu anda zaten çalışıyor.`);
     }
 
     this.running.add(jobName);
     const startedAt = new Date();
     try {
-      let result;
-      if (jobName === "daily-rollup") result = await this.runDailyRollup(triggeredBy);
-      else if (jobName === "retention-cleanup") result = await this.runRetentionCleanup();
-      else result = await this.runWeeklyDigest();
+      const report = (progress, message = "") => emitEvent("cron.progress", { jobName, progress: Math.round(progress), message });
+      const runners = {
+        "daily-rollup": (context) => this.runDailyRollup(context),
+        "retention-cleanup": (context) => this.runRetentionCleanup(context),
+        "weekly-digest": (context) => this.runWeeklyDigest(context),
+        "scheduled-publish": (context) => this.runScheduledPublish(context),
+        "trash-purge": (context) => this.runTrashPurge(context),
+        "cloud-backup": (context) => this.runBackup(context),
+      };
+      if (!def.quiet) report(0);
+      const result = await runners[jobName]({ dryRun, report, triggeredBy, backfillAll: triggeredBy === "manual" });
+      if (!def.quiet) report(100, result.summary);
+      // Deneme koşusu iz bırakmaz; dakikalık görev yalnız iş yaptığında loglanır
+      if (dryRun || (def.quiet && result.empty && triggeredBy === "cron")) return { jobName, dryRun, summary: result.summary, details: result.details };
 
       const finishedAt = new Date();
       const logDoc = await AnalyticsCronLogModel.create({
@@ -304,6 +359,7 @@ export class AnalyticsScheduler {
 
       return logDoc.toObject();
     } catch (err) {
+      emitEvent("cron.failed", { jobName, error: err.message });
       const finishedAt = new Date();
       await AnalyticsCronLogModel.create({
         jobName,
@@ -338,7 +394,7 @@ export class AnalyticsScheduler {
     return {
       schedulerActive: this.started,
       timezone: TZ,
-      retentionDays: RETENTION_DAYS,
+      retentionDays: getSetting("analyticsRetentionDays"),
       webhookConfigured: Boolean(process.env.WEEKLY_DIGEST_WEBHOOK_URL?.trim()),
       rollupDaysStored: rollupCount,
       jobs: JOB_DEFS.map((def) => {

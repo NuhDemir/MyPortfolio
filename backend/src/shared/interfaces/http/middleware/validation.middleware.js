@@ -1,4 +1,5 @@
-export const validateRequest = (schema, property = "body") => (req, res, next) => {
+export const validateRequest = (schema, property = "body") => {
+  const middleware = (req, res, next) => {
   const data = req[property];
 
   try {
@@ -8,9 +9,12 @@ export const validateRequest = (schema, property = "body") => (req, res, next) =
   } catch (error) {
     res.status(400).json({
       message: "Validation failed",
-      errors: error.errors ?? error.issues ?? [],
+      errors: error.issues ?? [],
     });
   }
+  };
+  // OpenAPI üretici şemayı buradan okur
+  return Object.assign(middleware, { schema });
 };
 
 export default validateRequest;

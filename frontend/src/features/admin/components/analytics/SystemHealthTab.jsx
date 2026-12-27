@@ -25,10 +25,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Link } from "react-router-dom";
+import { adminPath } from "@core/routing/adminPaths.js";
 import { ErrorMessage, LoadingSpinner } from "@shared";
 import {
   getPrometheusMetricsText,
-  getStatusMonitorUrl,
   getSystemMetrics,
   getOptimizationSnapshot,
 } from "../../services/analyticsService.js";
@@ -185,15 +186,9 @@ const SystemHealthTab = () => {
             <Terminal size={13} />{" "}
             {showProm ? "Prometheus Gizle" : "Prometheus /metrics"}
           </button>
-          <a
-            href={getStatusMonitorUrl()}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="admin-btn admin-btn--primary"
-            style={{ textDecoration: "none" }}
-          >
-            <ExternalLink size={13} /> Canlı Status Monitor
-          </a>
+          <Link to={`${adminPath("ops")}?tab=health`} className="admin-btn admin-btn--primary" style={{ textDecoration: "none" }}>
+            <ExternalLink size={13} /> Sistem sayfası
+          </Link>
         </div>
       </div>
 

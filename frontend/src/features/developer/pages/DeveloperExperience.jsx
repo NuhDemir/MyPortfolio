@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useRef, useState } from "react";
 import { useUserRole } from "@core";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Terminal as TerminalIcon, Bot, ArrowRight } from "lucide-react";
 import { NavbarV2 } from "@features/navbar/v2/NavbarV2.jsx";
 import { FooterV2 } from "@features/footer/v2/FooterV2.jsx";
@@ -45,28 +45,6 @@ const DeveloperExperience = () => {
   const terminalRef = useRef(null); // Terminal bileşenine erişmek için ref
   const { projects: projectsData } = useProjectData();
 
-  // Terminale programatik olarak komut göndermek için bir state
-  const [commandToRun, setCommandToRun] = useState("");
-
-  // Navbar'dan gelen tıklamaları terminal komutlarına çevir
-  const handleNavCommand = (command) => {
-    // Terminalde komutu çalıştır ve arayüzü güncelle
-    switch (command) {
-      case "about":
-        setCommandToRun("whoami");
-        break;
-      case "projects":
-        setCommandToRun("projects");
-        setActiveView("projects");
-        setSelectedProject(null);
-        break;
-      case "contact":
-        setCommandToRun("contact");
-        setActiveView("contact");
-        break;
-    }
-  };
-
   // Terminal'den gelen komutları işle
   const handleTerminalCommand = (command, args) => {
     switch (command) {
@@ -77,7 +55,7 @@ const DeveloperExperience = () => {
       case "showContact":
         setActiveView("contact");
         break;
-      case "selectProject":
+      case "selectProject": {
         const project = projectsData.find(
           (p) => p.id.toLowerCase() === args.toLowerCase()
         );
@@ -86,18 +64,11 @@ const DeveloperExperience = () => {
           setSelectedProject(project);
         }
         break;
+      }
       default:
         break;
     }
   };
-
-  // commandToRun state'i değiştiğinde, eğer doluysa, komutu çalıştır ve sonra temizle
-  useEffect(() => {
-    if (commandToRun && terminalRef.current) {
-      terminalRef.current.pushCommand(commandToRun);
-      setCommandToRun(""); // Komut çalıştıktan sonra state'i temizle
-    }
-  }, [commandToRun]);
 
   const renderActiveView = () => {
     // ... renderActiveView fonksiyonu aynı kalıyor ...

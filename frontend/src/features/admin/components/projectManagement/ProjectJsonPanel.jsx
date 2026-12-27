@@ -1,3 +1,5 @@
+import RevisionCompare from "../common/RevisionCompare.jsx";
+import { exportProjectEnvelope, getProjectRevision, getProjectTemplate } from "../../services/projectService.js";
 import { useState } from "react";
 import {
   AlertTriangle, ArrowUpCircle, Braces, Copy, Download, Eye, FileJson, FolderOpen, History,
@@ -107,7 +109,7 @@ export const ProjectJsonPanel = ({ projects = [], onApplied, transfer }) => {
           </div>
         </header>
 
-        <JsonEditor value={t.json} onChange={t.setJson} rows={24} validator={validateProjectsJson}
+        <JsonEditor loadTemplate={getProjectTemplate} value={t.json} onChange={t.setJson} rows={24} validator={validateProjectsJson}
           placeholder='{"format":"nuhdemir.projects","items":[{"slug":"yeni-proje","title":"…","description":"…"}]}' />
 
         <div className="abt-json__mode" role="radiogroup" aria-label="Aktarma modu">
@@ -209,6 +211,7 @@ export const ProjectJsonPanel = ({ projects = [], onApplied, transfer }) => {
                 </span>
                 <time dateTime={r.createdAt}>{fmtDate(r.createdAt)}</time>
                 <span className="abt-json__row-actions">
+                  <RevisionCompare label={`${r.title} v${r.version}`} loadRevision={async () => (await getProjectRevision(r.id)).snapshot} loadCurrent={async (snapshot) => (await exportProjectEnvelope(snapshot.slug)).items[0]} />
                   <button type="button" className="admin-btn admin-btn--secondary" onClick={() => t.openRevision(r.id)} title="Editörde aç"><FileJson size={13} /></button>
                   <button type="button" className="admin-btn admin-btn--secondary" onClick={() => t.openRevision(r.id, { download: true })} title="İndir"><Download size={13} /></button>
                   <button type="button" className="admin-btn admin-btn--secondary" disabled={!!t.busy}

@@ -1,4 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { trackVersion, untrackVersion } from "@core";
+import { useDraftAutosave } from "./useDraftAutosave.js";
+import { describeError, showFieldErrors } from "../utils/formErrors.js";
+import { optimizeImage } from "../utils/imageTools.js";
+import { confirmLeave } from "../utils/dirtyState.js";
 import { createProject, updateProject } from "../services/projectService";
 import {
   getDisplayThumbnail,
@@ -25,6 +30,8 @@ export const useProjectEditor = ({ fetchProjects, setError, setLoading }) => {
   const [coverUrl, setCoverUrl] = useState("");
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(null);
+  const trackedId = useRef(null);
+  const autosave = useDraftAutosave({ key: `project:${editingId ?? "yeni"}`, active: isFormVisible, data: formData, onRestore: setFormData });
 
   const cleanupPreview = useCallback(() => {
     if (coverPreview && coverPreview.startsWith("blob:")) {
@@ -33,6 +40,8 @@ export const useProjectEditor = ({ fetchProjects, setError, setLoading }) => {
   }, [coverPreview]);
 
   const resetForm = useCallback(() => {
+    if (trackedId.current) untrackVersion(trackedId.current);
+    trackedId.current = null;
     setIsFormVisible(false);
     setEditingId(null);
     setFormData(initialProjectFormState);
@@ -53,9 +62,10 @@ export const useProjectEditor = ({ fetchProjects, setError, setLoading }) => {
   }, []);
 
   const handleCoverFileChange = useCallback(
-    (event) => {
-      const file = event.target.files?.[0];
-      if (file) {
+    async (event) => {
+      const picked = event.target.files?.[0];
+      if (picked) {
+        const file = await optimizeImage(picked);
         setCoverFile(file);
         cleanupPreview();
         setCoverPreview(URL.createObjectURL(file));
@@ -101,6 +111,8 @@ export const useProjectEditor = ({ fetchProjects, setError, setLoading }) => {
 
       resetForm();
       setEditingId(projectId);
+      trackedId.current = projectId;
+      trackVersion(projectId, project.updatedAt);
 
       const metadata = project?.metadata && typeof project.metadata === "object" ? project.metadata : {};
       const visuals = project?.visuals && typeof project.visuals === "object" ? project.visuals : {};
@@ -212,7 +224,7 @@ export const useProjectEditor = ({ fetchProjects, setError, setLoading }) => {
       const submission = {
         ...(formData.id ? { id: formData.id } : {}),
         ...(formData.slug ? { slug: formData.slug } : {}),
-        ...(formData.isFeatured ? { isFeatured: true } : {}),
+        isFeatured: Boolean(formData.isFeatured),
         metadata,
         ...(visuals ? { visuals } : {}),
         ...(Object.keys(links).length > 0 ? { links } : {}),
@@ -262,18 +274,24 @@ export const useProjectEditor = ({ fetchProjects, setError, setLoading }) => {
           }
         }
 
+        autosave.clear();
         resetForm();
         await fetchProjects();
       } catch (err) {
-        setError(err.message);
+        setError(describeError(err, "Proje kaydedilemedi."));
+        showFieldErrors(err.issues);
       } finally {
         setLoading(false);
       }
     },
-    [editingId, fetchProjects, formData, coverMode, coverFile, coverUrl, resetForm, setError, setLoading],
+    [autosave, editingId, fetchProjects, formData, coverMode, coverFile, coverUrl, resetForm, setError, setLoading],
   );
 
+  const cancelForm = useCallback(() => confirmLeave() && resetForm(), [resetForm]);
+
   return {
+    autosave,
+    cancelForm,
     isFormVisible,
     editingId,
     formData,

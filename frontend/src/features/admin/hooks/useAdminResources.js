@@ -10,6 +10,8 @@ import {
   updateResource,
 } from "../services/resourceService.js";
 import { showAdminToast } from "../utils/adminToast.js";
+import { waitForJob } from "../services/opsService.js";
+import { useCachedList } from "./useCachedList.js";
 
 export const computeLocalCurationScore = (r) => {
   if (!r) return 0;
@@ -28,9 +30,9 @@ export const computeLocalCurationScore = (r) => {
 };
 
 export const useAdminResources = () => {
-  const [resources, setResources] = useState([]);
+  const [resources, setResources] = useCachedList("resources");
   const [statsData, setStatsData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(resources.length === 0);
   const [statsLoading, setStatsLoading] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -62,7 +64,7 @@ export const useAdminResources = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setResources]);
 
   const refreshAll = useCallback(async () => {
     await Promise.all([fetchResources(), fetchStats()]);
@@ -77,6 +79,8 @@ export const useAdminResources = () => {
       const id = resource?._id || resource?.id;
       if (!id) return null;
       setBusyId(id);
+      // İyimser: ekran hemen değişir, hata olursa eski kayıt döner
+      setResources((prev) => prev.map((item) => ((item._id || item.id) === id ? { ...item, ...patch } : item)));
       try {
         const updated = await updateResource(id, patch);
         setResources((prev) =>
@@ -86,13 +90,14 @@ export const useAdminResources = () => {
         fetchStats();
         return updated;
       } catch (err) {
+        setResources((prev) => prev.map((item) => ((item._id || item.id) === id ? resource : item)));
         showAdminToast(err.message, { type: "error" });
         return null;
       } finally {
         setBusyId(null);
       }
     },
-    [fetchStats],
+    [fetchStats, setResources],
   );
 
   const handleDelete = useCallback(
@@ -102,7 +107,7 @@ export const useAdminResources = () => {
       try {
         await deleteResource(id);
         setResources((prev) => prev.filter((r) => (r._id || r.id) !== id));
-        showAdminToast("Kaynak silindi (sürüm geçmişine yedeklendi).", { type: "success" });
+        showAdminToast("Kaynak çöp kutusuna taşındı.", { type: "success" });
         fetchStats();
         return true;
       } catch (err) {
@@ -112,7 +117,7 @@ export const useAdminResources = () => {
         setBusyId(null);
       }
     },
-    [fetchStats],
+    [fetchStats, setResources],
   );
 
   const handleDuplicate = useCallback(
@@ -133,7 +138,7 @@ export const useAdminResources = () => {
         setBusyId(null);
       }
     },
-    [fetchStats],
+    [fetchStats, setResources],
   );
 
   const handleBulkAction = useCallback(
@@ -159,7 +164,8 @@ export const useAdminResources = () => {
     async (ids = []) => {
       setCheckingLinks(true);
       try {
-        const res = await checkResourceLinks(ids);
+        const started = await checkResourceLinks(ids);
+        const res = started.job ? await waitForJob(started.job._id ?? started.job.id) : started;
         showAdminToast(
           `${res.checked} link tarandı: ${res.ok} sağlıklı, ${res.broken} kırık.`,
           { type: res.broken > 0 ? "info" : "success" },

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { skillsData } from "./skillsData.jsx";
 import { useProjectData } from "@features/projects/hooks/useProjectData.js";

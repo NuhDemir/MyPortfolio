@@ -1,3 +1,4 @@
+import { contentLifecycle } from "../../../../../shared/infrastructure/database/contentLifecycle.plugin.js";
 import mongoose from "mongoose";
 
 const resourceSchema = new mongoose.Schema({
@@ -161,7 +162,7 @@ const resourceSchema = new mongoose.Schema({
   },
 });
 
-resourceSchema.pre("validate", function (next) {
+resourceSchema.pre("validate", function () {
   if (this.title && !this.slug) {
     this.slug = this.title
       .toString()
@@ -174,12 +175,10 @@ resourceSchema.pre("validate", function (next) {
       .replace(/--+/g, "-");
   }
 
-  next();
 });
 
-resourceSchema.pre("save", function (next) {
+resourceSchema.pre("save", function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 resourceSchema.index({ type: 1 });
@@ -217,6 +216,8 @@ resourceSchema.virtual("difficultyDisplay").get(function () {
   };
   return this.difficulty ? difficultyMap[this.difficulty] || this.difficulty : "";
 });
+
+resourceSchema.plugin(contentLifecycle, { basePath: "/kaynaklar", type: "resource" });
 
 export const ResourceModel =
   mongoose.models.Resource || mongoose.model("Resource", resourceSchema);

@@ -23,8 +23,14 @@ export class MongooseAboutRepository extends AboutRepository {
   }
 
   async createMain(aboutData) {
-    const document = await AboutModel.create({ slug: MAIN_SLUG, ...aboutData });
-    return AboutContent.fromPersistence(document);
+    try {
+      const document = await AboutModel.create({ slug: MAIN_SLUG, ...aboutData });
+      return AboutContent.fromPersistence(document);
+    } catch (error) {
+      // İlk açılışta eşzamanlı iki istek: kaybeden, kazananın kaydını okur
+      if (error?.code === 11000) return this.getMain();
+      throw error;
+    }
   }
 
   async updateMain(aboutData) {
@@ -36,7 +42,7 @@ export class MongooseAboutRepository extends AboutRepository {
     const updated = await AboutModel.findOneAndUpdate(
       { slug: MAIN_SLUG },
       { $set: setPayload, $inc: { "meta.version": 1 } },
-      { new: true, upsert: true, runValidators: true },
+      { returnDocument: "after", upsert: true, runValidators: true },
     ).lean();
 
     return AboutContent.fromPersistence(updated);

@@ -4,6 +4,9 @@ import { AuthSessionRepository } from "./infrastructure/persistence/AuthSessionR
 import PasswordHasher from "./infrastructure/security/PasswordHasher.js";
 import JwtTokenService from "./infrastructure/security/JwtTokenService.js";
 import { createAuthRouter } from "./interfaces/http/routes/auth.routes.js";
+import { createAdminGate } from "../ops/middleware/adminGate.js";
+import { authenticateApiKey } from "../ops/services/apiKeys.service.js";
+import { getSetting } from "../ops/services/settings.service.js";
 import { createAuthMiddleware } from "./interfaces/http/middleware/auth.middleware.js";
 
 export const initAuthModule = () => {
@@ -24,11 +27,19 @@ export const initAuthModule = () => {
     sessionRepository,
   });
 
-  const middleware = createAuthMiddleware({ tokenService, userRepository, sessionRepository });
+  const middleware = createAuthMiddleware({
+    tokenService,
+    userRepository,
+    sessionRepository,
+    adminGate: createAdminGate({ sessionRepository }),
+    authenticateApiKey,
+    isDemoEnabled: () => getSetting("demoAdminEnabled"),
+  });
 
   const router = createAuthRouter({
     authService,
     middleware,
+    tokenService,
     flushUserCache: middleware.flushUserCache,
   });
 

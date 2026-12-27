@@ -1,3 +1,5 @@
+import RevisionCompare from "../common/RevisionCompare.jsx";
+import { exportAboutJson, getAboutRevision, getAboutTemplate } from "../../services/aboutService.js";
 import { Copy, Download, Eye, FileJson, FolderOpen, History, RotateCcw, Upload, Wand2, X } from "lucide-react";
 import JsonEditor from "../common/JsonEditor.jsx";
 import { useAboutTransfer, validateAboutJson } from "../../hooks/useAboutTransfer";
@@ -62,7 +64,7 @@ export const AboutJsonPanel = ({ onApplied }) => {
           </div>
         </header>
 
-        <JsonEditor value={t.json} onChange={t.setJson} rows={22} validator={validateAboutJson}
+        <JsonEditor loadTemplate={getAboutTemplate} value={t.json} onChange={t.setJson} rows={22} validator={validateAboutJson}
           placeholder='{"format":"nuhdemir.about","content":{"profile":{"fullName":"…"}}}' />
 
         <div className="abt-json__mode" role="radiogroup" aria-label="Aktarma modu">
@@ -126,6 +128,7 @@ export const AboutJsonPanel = ({ onApplied }) => {
                 <span className="abt-json__reason">{REASON[r.reason] || r.reason}{r.note ? ` · ${r.note}` : ""}</span>
                 <time dateTime={r.createdAt}>{fmtDate(r.createdAt)}</time>
                 <span className="abt-json__row-actions">
+                  <RevisionCompare label={`v${r.version}`} loadRevision={async () => (await getAboutRevision(r.id)).snapshot} loadCurrent={async () => (await exportAboutJson()).content} />
                   <button type="button" className="admin-btn admin-btn--secondary" onClick={() => t.openRevisionInEditor(r.id)} title="Editörde aç"><FileJson size={13} /></button>
                   <button type="button" className="admin-btn admin-btn--secondary" onClick={() => t.downloadRevision(r.id)} title="İndir"><Download size={13} /></button>
                   <button type="button" className="admin-btn admin-btn--secondary" disabled={!!t.busy}

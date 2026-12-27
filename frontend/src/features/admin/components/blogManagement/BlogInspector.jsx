@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+ 
 import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpRight,
@@ -49,6 +49,7 @@ const BlogInspector = ({
   onEdit,
   onPreview,
   onQuickCover,
+  onEditMedia,
   onDuplicate,
   onOpenJson,
   onCopySlug,
@@ -142,6 +143,7 @@ const BlogInspector = ({
             >
               <ImagePlus size={13.5} /> Kapak
             </button>
+            <button type="button" className="blg-cover-act" onClick={() => onEditMedia?.(blog)}>Tüm görseller</button>
             {isMobileDrawer && (
               <button
                 type="button"

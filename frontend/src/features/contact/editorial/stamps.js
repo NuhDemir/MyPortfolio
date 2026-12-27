@@ -143,7 +143,7 @@ export const buildVCardFile = ({ fullName, email, location, socials = [] }) => {
     "TITLE:Full-Stack & Mobile Software Engineer",
     email ? `EMAIL;TYPE=INTERNET:${email}` : "",
     location ? `ADR;TYPE=WORK:;;${location};;;;` : "",
-    "URL:https://nuhdemir.dev",
+    "URL:https://nuhdemir.me",
     ...socials.slice(0, 3).map((s) => (s.url ? `URL:${s.url}` : "")),
     "END:VCARD",
   ].filter(Boolean);

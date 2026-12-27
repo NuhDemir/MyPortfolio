@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   AnimatePresence,
-  // eslint-disable-next-line no-unused-vars
+   
   motion,
   useMotionValueEvent,
   useReducedMotion,
@@ -21,7 +21,7 @@ import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 import { logout } from "../services/authService.js";
 import {
   ADMIN_ANALYTICS_QUICK_JUMPS,
-  ADMIN_NAV_LINKS,
+  ALL_ADMIN_LINKS,
   getAdminPageMeta,
 } from "../utils/adminNav.js";
 import { adminPath } from "../../../core/routing/adminPaths.js";
@@ -47,11 +47,11 @@ const AdminBottomNav = ({ onOpenPalette, pendingComments = 0 }) => {
   const [tucked, setTucked] = useState(false);
 
   const primaryLinks = useMemo(
-    () => ADMIN_NAV_LINKS.filter((item) => PRIMARY_KEYS.has(item.key)),
+    () => ALL_ADMIN_LINKS.filter((item) => PRIMARY_KEYS.has(item.key)),
     [],
   );
   const sheetLinks = useMemo(
-    () => ADMIN_NAV_LINKS.filter((item) => !PRIMARY_KEYS.has(item.key)),
+    () => ALL_ADMIN_LINKS.filter((item) => !PRIMARY_KEYS.has(item.key)),
     [],
   );
 

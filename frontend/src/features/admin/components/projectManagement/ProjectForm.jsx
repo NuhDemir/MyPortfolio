@@ -1,8 +1,9 @@
+import DraftRecovery from "../common/DraftRecovery.jsx";
 import { Save, X, Image, Upload, Link2, Link, ArrowLeft } from "lucide-react";
 import TechStackEditor from "./TechStackEditor.jsx";
 import CaseStudyEditor from "./CaseStudyEditor.jsx";
 
-const ProjectForm = ({ editingId, loading, formData, coverPreview, coverMode, coverUrl, coverFile, onInputChange, onCoverFileChange, onCoverUrlChange, onCoverModeChange, onClearCover, onSubmit, onCancel }) => {
+const ProjectForm = ({ editingId, loading, formData, coverPreview, coverMode, coverUrl, coverFile, onInputChange, onCoverFileChange, onCoverUrlChange, onCoverModeChange, onClearCover, onSubmit, onCancel, autosave }) => {
   if (!formData) return null;
 
   return (
@@ -14,7 +15,8 @@ const ProjectForm = ({ editingId, loading, formData, coverPreview, coverMode, co
         <h2>{editingId ? "Projeyi Duzenle" : "Yeni Proje Olustur"}</h2>
       </div>
 
-      <form onSubmit={onSubmit} className="admin-form">
+      {autosave && <DraftRecovery autosave={autosave} />}
+      <form data-editor onSubmit={onSubmit} className="admin-form">
         <div className="form-grid">
           <div className="form-group">
             <label htmlFor="metadataTitle">Baslik</label>

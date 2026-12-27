@@ -1,5 +1,4 @@
 import { useEffect, useRef, useCallback } from "react";
-import { PROJECTS_PAGE_SIZE } from "../constants";
 
 export const useProjectScroll = ({ hasMore, loading, loadMore }) => {
   const sentinelRef = useRef(null);

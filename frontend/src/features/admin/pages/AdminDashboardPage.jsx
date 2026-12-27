@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-// eslint-disable-next-line no-unused-vars
+ 
 import { motion, useReducedMotion } from "motion/react";
 import {
   Activity,
@@ -29,8 +29,22 @@ import ActivityFeed from "../components/dashboard/ActivityFeed.jsx";
 import ContentChart from "../components/dashboard/ContentChart.jsx";
 import QuickSummary from "../components/dashboard/QuickSummary.jsx";
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
+import PanelBoundary from "../components/common/PanelBoundary.jsx";
+import { useOps } from "../components/common/QueryPanel.jsx";
 import "../styles/dashboard.css";
 import "../styles/analytics.css";
+
+/** Sistem denetimlerinden geçmeyen varsa neyle ilgilenmek gerektiğini söyler. */
+const HealthLink = () => {
+  const { data } = useOps("health-score");
+  if (!data) return null;
+  const failing = data.checks.filter((check) => !check.ok);
+  return (
+    <Link to={adminPath("ops")} className="db-soft-btn" style={{ justifySelf: "start" }}>
+      <Server size={13.5} /> Sistem sağlığı {data.score}/100{failing.length > 0 && ` · ${failing.slice(0, 2).map((check) => check.label).join(", ")}${failing.length > 2 ? ` ve ${failing.length - 2} konu daha` : ""}`}
+    </Link>
+  );
+};
 
 const AdminDashboardPage = () => {
   const reduced = Boolean(useReducedMotion());
@@ -92,7 +106,8 @@ const AdminDashboardPage = () => {
   return (
     <div className="db-page">
       <DashboardHero stats={stats} onRefresh={() => loadPulse({ nocache: true })} refreshing={refreshing} />
-      <StatCards stats={stats} />
+      <PanelBoundary label="Sayaçlar"><StatCards stats={stats} /></PanelBoundary>
+      <HealthLink />
 
       {/* Editorial 7-Day Telemetry & Server Pulse Ribbon */}
       <motion.section
@@ -185,10 +200,10 @@ const AdminDashboardPage = () => {
       </motion.section>
 
       <div className="db-grid">
-        <ActivityFeed activity={activity} />
+        <PanelBoundary label="Son hareketler"><ActivityFeed activity={activity} /></PanelBoundary>
         <div className="db-grid__aside">
-          <ContentChart distribution={distribution} />
-          <QuickSummary summaryLines={summaryLines} />
+          <PanelBoundary label="İçerik grafiği"><ContentChart distribution={distribution} /></PanelBoundary>
+          <PanelBoundary label="Özet"><QuickSummary summaryLines={summaryLines} /></PanelBoundary>
         </div>
       </div>
     </div>

@@ -9,7 +9,7 @@ const subscriberSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
       match: [
-        /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/,
+        /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/,
         "Lütfen geçerli bir e-posta adresi girin",
       ],
     },
@@ -35,6 +35,9 @@ const subscriberSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    subscribedAt: Date,
+    lastCampaignId: String,
+    unsubscribedAt: Date,
     // E-posta alt bilgisindeki çıkış bağlantısı için
     unsubscribeToken: {
       type: String,

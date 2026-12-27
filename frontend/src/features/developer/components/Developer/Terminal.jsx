@@ -1,4 +1,4 @@
-import React, { useRef, useImperativeHandle, forwardRef } from "react";
+import { useRef, useImperativeHandle, forwardRef } from "react";
 import ConsoleEmulator from "react-console-emulator";
 import { useUserRole, useTheme } from "@core";
 import "./style/Terminal.css";

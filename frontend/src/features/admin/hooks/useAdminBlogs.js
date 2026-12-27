@@ -10,6 +10,7 @@ import {
 } from "../services/blogService";
 import { resolveBlogId, resolveThumbnailUrl } from "../utils/blogManagement";
 import { showAdminToast } from "../utils/adminToast";
+import { useCachedList } from "./useCachedList.js";
 import { extractContentBlocks } from "../../blog/components/Interactive/blocks/blockRegistry.js";
 
 export const countBlogWords = (md = "") => {
@@ -46,9 +47,9 @@ export const computeLocalBlogSeoScore = (b) => {
 };
 
 export const useAdminBlogs = () => {
-  const [allBlogs, setAllBlogs] = useState([]);
+  const [allBlogs, setAllBlogs] = useCachedList("blogs");
   const [statsData, setStatsData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(allBlogs.length === 0);
   const [statsLoading, setStatsLoading] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -79,7 +80,7 @@ export const useAdminBlogs = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setAllBlogs]);
 
   const refreshAll = useCallback(async () => {
     await Promise.all([fetchBlogs(), fetchStats()]);
@@ -94,6 +95,8 @@ export const useAdminBlogs = () => {
       const id = resolveBlogId(blog);
       if (!id) return null;
       setBusyId(id);
+      // İyimser: ekran hemen değişir, hata olursa eski kayıt döner
+      setAllBlogs((prev) => prev.map((item) => (resolveBlogId(item) === id ? { ...item, ...patch } : item)));
       try {
         const updated = await updateBlog(id, patch);
         setAllBlogs((prev) =>
@@ -103,13 +106,14 @@ export const useAdminBlogs = () => {
         fetchStats();
         return updated;
       } catch (err) {
+        setAllBlogs((prev) => prev.map((item) => (resolveBlogId(item) === id ? blog : item)));
         showAdminToast(err.message, { type: "error" });
         return null;
       } finally {
         setBusyId(null);
       }
     },
-    [fetchStats],
+    [fetchStats, setAllBlogs],
   );
 
   const handleDelete = useCallback(
@@ -122,7 +126,7 @@ export const useAdminBlogs = () => {
       const title = typeof blog === "object" ? blog?.title : "Bu blog yazısı";
       if (
         !window.confirm(
-          `"${title}" yazısını silmek istediğinize emin misiniz? Silmeden önce sürüm geçmişine yedeği alınır.`,
+          `"${title}" yazısını silmek istediğinize emin misiniz? 30 gün boyunca İçerik Araçları → Çöp kutusu'ndan geri alabilirsiniz.`,
         )
       ) {
         return false;
@@ -132,7 +136,7 @@ export const useAdminBlogs = () => {
       try {
         await deleteBlog(id);
         setAllBlogs((prev) => prev.filter((b) => resolveBlogId(b) !== id));
-        showAdminToast("Blog yazısı silindi (sürüm geçmişine yedeklendi).", { type: "success" });
+        showAdminToast("Yazı çöp kutusuna taşındı.", { type: "success" });
         fetchStats();
         return true;
       } catch (err) {
@@ -142,7 +146,7 @@ export const useAdminBlogs = () => {
         setBusyId(null);
       }
     },
-    [fetchStats],
+    [fetchStats, setAllBlogs],
   );
 
   const handleToggleStatus = useCallback(
@@ -187,7 +191,7 @@ export const useAdminBlogs = () => {
         setBusyId(null);
       }
     },
-    [fetchStats],
+    [fetchStats, setAllBlogs],
   );
 
   const handleBulkAction = useCallback(

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { PLAYLIST_SNAPSHOT } from "../data/playlist.js";
 
 const SOUNDCLOUD_URL = "https://api.soundcloud.com/playlists/1863554286";
 const WIDGET_SCRIPT = "https://w.soundcloud.com/player/api.js";
@@ -8,6 +9,7 @@ const STORAGE = Object.freeze({
   muted: "nd_sc_muted",
   shuffle: "nd_sc_shuffle",
   repeat: "nd_sc_repeat",
+  playlist: "nd_sc_playlist",
 });
 
 const readStorage = (key, fallback) => {
@@ -27,6 +29,17 @@ const writeStorage = (key, val) => {
   } catch {
     /* ignore quota/privacy errors */
   }
+};
+
+/** Bilinen parçalar: yerel kapak görselleri ve henüz ayrıntısı gelmemiş kayıtlar için. */
+const known = new Map(PLAYLIST_SNAPSHOT.map((sound) => [sound.id, sound]));
+const withKnown = (sound) => {
+  const local = known.get(sound?.id);
+  return local ? { ...local, ...sound, title: sound.title || local.title, artwork_url: local.artwork_url } : sound;
+};
+const initialPlaylist = () => {
+  const cached = readStorage(STORAGE.playlist, null);
+  return Array.isArray(cached) && cached.length ? cached : PLAYLIST_SNAPSHOT;
 };
 
 const hiResArt = (url) =>
@@ -92,7 +105,7 @@ export const useSoundCloudPlayer = (shouldLoad) => {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [track, setTrack] = useState(null);
-  const [playlist, setPlaylist] = useState([]);
+  const [playlist, setPlaylist] = useState(initialPlaylist);
   const [index, setIndex] = useState(0);
   const [volume, setVolumeState] = useState(() => {
     const v = Number(readStorage(STORAGE.volume, 0.7));
@@ -121,6 +134,7 @@ export const useSoundCloudPlayer = (shouldLoad) => {
   const repeatRef = useRef(repeat);
   const pendingSkipRef = useRef(null); // { index, at } — prevents stale widget callbacks from reverting chosen track
   const lastPositionPushRef = useRef(0);
+  const queuedSkipRef = useRef(null); // oynatıcı yüklenmeden seçilen parça
 
   playlistRef.current = playlist;
   indexRef.current = index;
@@ -142,6 +156,7 @@ export const useSoundCloudPlayer = (shouldLoad) => {
   const appendToPlaylist = useCallback((sound) => {
     if (!sound) return;
     setPlaylist((prev) => {
+      sound = withKnown(sound);
       if (prev.some((s) => (sound.id != null && s.id === sound.id) || (sound.title && s.title === sound.title))) return prev;
       return [...prev, sound];
     });
@@ -149,7 +164,14 @@ export const useSoundCloudPlayer = (shouldLoad) => {
 
   const loadPlaylist = useCallback((w) => {
     w.getSounds((sounds) => {
-      if (Array.isArray(sounds) && sounds.length > 0) setPlaylist(sounds);
+      if (!Array.isArray(sounds) || sounds.length === 0) return;
+      const next = sounds.map(withKnown);
+      setPlaylist(next);
+      if (next.every((sound) => sound.title)) {
+        writeStorage(STORAGE.playlist, next.map(({ id, title, permalink, permalink_url, genre, duration, artwork_url, user, release_date, display_date, playback_count, description }) => (
+          { id, title, permalink, permalink_url, genre, duration, artwork_url, user: { username: user?.username }, release_date: release_date || display_date, playback_count, description: String(description ?? "").slice(0, 400) }
+        )));
+      }
     });
   }, []);
 
@@ -217,7 +239,10 @@ export const useSoundCloudPlayer = (shouldLoad) => {
     setTimeSafe(0);
     setBuffering(true);
 
-    if (!w) return;
+    if (!w) {
+      queuedSkipRef.current = { index: target, autoPlay };
+      return;
+    }
     w.skip(target);
     if (autoPlay) {
       setTimeout(() => {
@@ -260,6 +285,11 @@ export const useSoundCloudPlayer = (shouldLoad) => {
           w.getDuration((d) => setDurationSafe((d || 0) / 1000));
           w.getCurrentSound((s) => { if (s) { setTrack(s); appendToPlaylist(s); } });
           w.getCurrentSoundIndex((i) => { if (typeof i === "number") setIndex(i); });
+          if (queuedSkipRef.current) {
+            const queued = queuedSkipRef.current;
+            queuedSkipRef.current = null;
+            skip(queued.index, { autoPlay: queued.autoPlay });
+          }
           setTimeout(() => !dead && loadPlaylist(w), 650);
           setTimeout(() => !dead && loadPlaylist(w), 1800);
         });

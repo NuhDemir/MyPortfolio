@@ -1,9 +1,19 @@
 import asyncHandler from "express-async-handler";
 import NodeCache from "node-cache";
 import geoip from "geoip-lite";
+import { HttpError } from "../../../../../shared/errors/HttpError.js";
 import { ACCESS_COOKIE } from "../authCookies.js";
 
-export const createAuthMiddleware = ({ tokenService, userRepository, sessionRepository = null }) => {
+const DEMO_USER = Object.freeze({ id: "demo", username: "demo", email: "", role: "viewer", isActive: true, tokenVersion: 0, twoFactorEnabled: false });
+
+export const createAuthMiddleware = ({
+  tokenService,
+  userRepository,
+  sessionRepository = null,
+  adminGate = null,
+  authenticateApiKey = async () => null,
+  isDemoEnabled = () => false,
+}) => {
   // Short-TTL in-memory user cache removes ~80-120ms MongoDB Atlas RTT on every admin API call
   const userCache = new NodeCache({ stdTTL: 120, checkperiod: 60, maxKeys: 100, useClones: false });
 
@@ -94,6 +104,11 @@ export const createAuthMiddleware = ({ tokenService, userRepository, sessionRepo
       return null;
     }
 
+    // Demo oturumu: kullanıcı kaydı yoktur; bayrak kapatıldığı an geçersizleşir
+    if (decoded.id === DEMO_USER.id) {
+      return isDemoEnabled() ? { decoded, user: DEMO_USER } : null;
+    }
+
     const user = await resolveUser(decoded.id);
     if (!user) return null;
 
@@ -111,47 +126,48 @@ export const createAuthMiddleware = ({ tokenService, userRepository, sessionRepo
     return { decoded, user };
   };
 
-  const protect = asyncHandler(async (req, res, next) => {
+  const protect = asyncHandler(async (req, _res, next) => {
     if (!isIpAllowed(req)) {
-      res.status(403);
-      throw new Error("Bu IP adresinden yönetim paneline erişim izinli değil.");
+      throw new HttpError(403, "Bu IP adresinden yönetim paneline erişim izinli değil.");
     }
 
-    const token = extractToken(req);
-    if (!token) {
-      res.status(401);
-      throw new Error("Yetkisiz, token bulunamadı.");
-    }
-
-    try {
-      const result = await verifyAccessToken(token);
-
-      if (!result) {
-        res.status(401);
-        throw new Error("Oturum geçersiz veya kapatılmış.");
-      }
-
-      req.user = result.user;
-      req.tokenDecoded = result.decoded;
-      next();
-    } catch {
-      res.status(401);
-      throw new Error("Yetkisiz, token geçersiz.");
-    }
-  });
-
-  const authorize = (...roles) => (req, res, next) => {
-    if (req.user && roles.includes(req.user.role)) {
+    // Dış araçlar (CI, Prometheus): kapsamı dar X-Api-Key; yetki kararı adminGate'tedir
+    const apiKey = req.get?.("x-api-key");
+    if (apiKey) {
+      const principal = await authenticateApiKey(apiKey);
+      if (!principal) throw new HttpError(401, "API anahtarı geçersiz.");
+      req.user = principal;
       return next();
     }
 
-    res.status(403);
-    throw new Error("Bu işlemi yapmaya yetkiniz yok.");
+    const token = extractToken(req);
+    if (!token) throw new HttpError(401, "Yetkisiz, token bulunamadı.");
+
+    let result = null;
+    try {
+      result = await verifyAccessToken(token);
+    } catch (error) {
+      // Yalnız token hataları 401'dir; veritabanı kesintisi oturumu düşürmesin
+      if (!/^(JsonWebToken|TokenExpired|NotBefore)Error$/.test(error?.name)) throw error;
+    }
+    if (!result) throw new HttpError(401, "Oturum geçersiz veya kapatılmış.");
+
+    req.user = result.user;
+    req.tokenDecoded = result.decoded;
+    return next();
+  });
+
+  const authorize = (...roles) => (req, _res, next) => {
+    if (req.user && roles.includes(req.user.role)) return next();
+    throw new HttpError(403, "Bu işlemi yapmaya yetkiniz yok.");
   };
 
-  const authorizeAdmin = authorize("admin");
+  const authorizeAdmin = adminGate ?? authorize("admin");
 
   const optionalAuth = asyncHandler(async (req, res, next) => {
+    // Panel listeleri: süresi dolmuş oturum sessizce public listeye düşmek yerine 401 almalı
+    if (req.query?.scope === "admin") return protect(req, res, next);
+
     const token = extractToken(req);
 
     if (!token) return next();

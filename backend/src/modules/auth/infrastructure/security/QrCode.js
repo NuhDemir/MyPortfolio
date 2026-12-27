@@ -34,9 +34,6 @@ export const byteCapacity = (version) => {
   return spec.data * spec.blocks - 2;
 };
 
-// Rotasyondan sonra artık bitler (v2-6: 7 bit)
-const REMAINDER_BITS = { 1: 0, 2: 7, 3: 7, 4: 7, 5: 7, 6: 7, 7: 0 };
-
 // ── GF(256) aritmetiği (primitive polinom 0x11D, α = 2) ───────────────────
 const EXP = new Uint8Array(512);
 const LOG = new Uint8Array(256);

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+import { useState } from "react";
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpRight,
@@ -67,21 +67,6 @@ const AdminAboutManagementPage = () => {
     addServiceLink, removeServiceLink,
     updateStat, addStat, removeStat, moveStat,
   } = useAdminAbout();
-
-  // Zero-friction keyboard save: Ctrl+S / ⌘S
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-        if (activeTab === "json") return;
-        e.preventDefault();
-        if (!saving && !loading) {
-          saveContent();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTab, saving, loading, saveContent]);
 
   const isJsonTab = activeTab === "json";
 

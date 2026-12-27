@@ -5,6 +5,7 @@ import {
   startWebVitals,
   trackDwell,
   trackPageview,
+  watchConversions,
 } from "./analyticsClient.js";
 
 const calcScrollPercent = () => {
@@ -18,7 +19,7 @@ const calcScrollPercent = () => {
  * useAnalyticsTracker — mounts once inside `<Router>` to track:
  *  - PostHog init + Core Web Vitals (`LCP`, `INP`, `CLS`, `FCP`, `TTFB`)
  *  - SPA route pageviews (skips `/admin/*`)
- *  - Accurate dwell time & max scroll depth flushed via `navigator.sendBeacon()`
+ *  - Accurate dwell time & max scroll depth flushed via keepalive fetch
  *    on route change, `visibilitychange` (tab hidden), and `pagehide`.
  */
 export const useAnalyticsTracker = () => {
@@ -33,6 +34,7 @@ export const useAnalyticsTracker = () => {
   useEffect(() => {
     initPosthog();
     startWebVitals();
+    return watchConversions();
   }, []);
 
   useEffect(() => {

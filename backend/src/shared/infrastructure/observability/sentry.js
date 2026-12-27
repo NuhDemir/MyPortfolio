@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/node";
+import { redact, redactText } from "../../security/redact.js";
 import logger from "../logging/logger.js";
 
 let initialized = false;
@@ -20,9 +21,18 @@ export const initSentry = () => {
     Sentry.init({
       dsn,
       environment: process.env.NODE_ENV || "development",
-      release: process.env.APP_VERSION || "portfolio-backend@1.0.0",
+      release: process.env.RENDER_GIT_COMMIT || process.env.APP_VERSION || "portfolio-backend@1.0.0",
       tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE ?? 0.2),
       sendDefaultPii: false,
+      // Koşulsuz: hiçbir ortam değişkeni maskelemeyi kapatamaz
+      beforeSend: (event) => {
+        delete event.user;
+        if (event.request) event.request = { method: event.request.method, url: redactText(event.request.url ?? "") };
+        for (const item of event.exception?.values ?? []) item.value = redactText(item.value ?? "");
+        event.extra = redact(event.extra);
+        return event;
+      },
+      beforeBreadcrumb: (crumb) => redact(crumb),
     });
     enabled = true;
     logger.info("Sentry backend monitoring enabled");
@@ -44,7 +54,8 @@ export const captureServerError = (err, req = null, statusCode = 500) => {
         if (req) {
           scope.setTag("method", req.method);
           scope.setContext("request", {
-            url: req.originalUrl,
+            url: redactText(req.originalUrl),
+            requestId: req.id,
             method: req.method,
             userAgent: req.headers?.["user-agent"] || "",
           });
@@ -59,10 +70,11 @@ export const captureServerError = (err, req = null, statusCode = 500) => {
   recentErrors.unshift({
     id: eventId || `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     timestamp: new Date().toISOString(),
-    message: err?.message || "Unknown server error",
+    message: redactText(err?.message ?? "") || "Unknown server error",
     statusCode,
     method: req?.method || "",
-    path: req?.originalUrl || "",
+    path: redactText(req?.originalUrl ?? ""),
+    requestId: req?.id ?? "",
     sentToSentry: Boolean(eventId),
   });
 

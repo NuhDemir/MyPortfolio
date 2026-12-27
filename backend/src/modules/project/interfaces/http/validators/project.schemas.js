@@ -1,3 +1,4 @@
+import { formBoolean } from "../../../../../shared/validation/zodHelpers.js";
 import { z } from "zod";
 import { v4FieldSchemas, v4LinkFields } from "./projectContent.schemas.js";
 
@@ -154,7 +155,7 @@ const v3BaseFields = {
   description: z.string().min(1).optional(),
   category:    z.string().min(1).optional(),
   status:      z.enum(["active","archived","draft","maintenance"]).optional(),
-  isFeatured:  z.coerce.boolean().optional(),
+  isFeatured:  formBoolean().optional(),
   priority:    z.coerce.number().min(1).max(10).optional(),
   tags:        tagsSchema,
   context:     jsonObject(projectContextSchema).optional(),
@@ -197,7 +198,7 @@ const legacyCompatFields = {
   imageUrl:   z.string().min(1).optional(),
   githubUrl:  z.string().url().optional().or(z.literal("")),
   liveUrl:    z.string().url().optional().or(z.literal("")),
-  featured:   z.coerce.boolean().optional(),
+  featured:   formBoolean().optional(),
   difficulty: z.enum(["beginner","intermediate","advanced"]).optional(),
   duration:   z.string().optional(),
   startDate:  z.coerce.date().optional(),

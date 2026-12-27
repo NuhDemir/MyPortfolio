@@ -1472,3 +1472,11 @@
     display: none;
   }
 }
+
+.cmt-triage { display: none; }
+@media (max-width: 760px) {
+  .cmt-triage { position: sticky; top: 72px; z-index: 12; display: grid; gap: 10px; margin-bottom: 14px; padding: 14px; border: 1px solid var(--adm-line-strong); border-radius: 16px; background: var(--adm-surface); }
+  .cmt-triage p { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; font-size: 14.5px; line-height: 1.5; }
+  .cmt-triage > div { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+  .cmt-triage button { min-height: 48px; justify-content: center; }
+}

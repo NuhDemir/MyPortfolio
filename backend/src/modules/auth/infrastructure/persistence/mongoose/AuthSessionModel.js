@@ -27,6 +27,8 @@ const authSessionSchema = new mongoose.Schema(
     refreshHash: { type: String, default: null },
     prevRefreshHash: { type: String, default: null },
     rotatedAt: { type: Date, default: null },
+    // Sudo modu: hassas işlemler bu ana kadar yeniden doğrulama istemez
+    sudoUntil: { type: Date, default: null },
     createdAt: { type: Date, default: Date.now },
     lastSeenAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, required: true },

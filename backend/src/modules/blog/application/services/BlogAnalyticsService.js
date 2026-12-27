@@ -1,3 +1,6 @@
+import { csvRows } from "../../../../shared/csv/csvSafe.js";
+import { emitEvent } from "../../../../shared/infrastructure/events/eventBus.js";
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 import mongoose from "mongoose";
 import * as ss from "simple-statistics";
 import dayjs from "dayjs";
@@ -29,7 +32,7 @@ const LANG_LABELS = {
 export const countWords = (md = "") => {
   const clean = String(md || "")
     .replace(/```[\s\S]*?```/g, " ")
-    .replace(/[#*_`~>\[\]()]/g, " ")
+    .replace(/[#*_`~>[\]()]/g, " ")
     .trim();
   if (!clean) return 0;
   return clean.split(/\s+/).filter(Boolean).length;
@@ -379,7 +382,7 @@ export class BlogAnalyticsService {
       ? ids.filter((id) => mongoose.Types.ObjectId.isValid(id))
       : [];
     if (!validIds.length) {
-      throw new Error("En az bir geçerli blog yazısı seçilmelidir.");
+      throw new HttpError(400, "En az bir geçerli blog yazısı seçilmelidir.");
     }
 
     const filter = { _id: { $in: validIds } };
@@ -437,7 +440,7 @@ export class BlogAnalyticsService {
       }
       case "setCategory": {
         const category = String(payload?.category || "").trim();
-        if (!category) throw new Error("Kategori adı boş olamaz.");
+        if (!category) throw new HttpError(400, "Kategori adı boş olamaz.");
         const res = await BlogModel.updateMany(filter, {
           $set: { category, updatedAt: new Date() },
         });
@@ -446,7 +449,7 @@ export class BlogAnalyticsService {
       }
       case "addTag": {
         const tag = String(payload?.tag || "").trim();
-        if (!tag) throw new Error("Etiket adı boş olamaz.");
+        if (!tag) throw new HttpError(400, "Etiket adı boş olamaz.");
         const res = await BlogModel.updateMany(filter, {
           $addToSet: { tags: tag },
           $set: { updatedAt: new Date() },
@@ -467,21 +470,21 @@ export class BlogAnalyticsService {
             }
           }
         }
-        const res = await BlogModel.deleteMany(filter);
-        affected = res.deletedCount ?? 0;
+        affected = await BlogModel.moveToTrash(filter);
         break;
       }
       default:
-        throw new Error(`Desteklenmeyen toplu işlem: ${action}`);
+        throw new HttpError(400, `Desteklenmeyen toplu işlem: ${action}`);
     }
 
+    emitEvent("content.changed", { type: "blog" });
     return { ok: true, action, requested: validIds.length, affected };
   }
 
   /** Deep-clones an existing blog post as a fresh draft with unique slug. */
   async duplicateBlog(id, { actorId = null } = {}) {
     const src = await this.blogRepository.findById(id);
-    if (!src) throw new Error("Kopyalanacak blog yazısı bulunamadı.");
+    if (!src) throw new HttpError(404, "Kopyalanacak blog yazısı bulunamadı.");
 
     const thumb = typeof src.thumbnail === "string" ? src.thumbnail : src.thumbnail?.url || "";
     const cloned = await this.blogService.createBlog({
@@ -556,7 +559,7 @@ export class BlogAnalyticsService {
     ];
 
     const parser = new Json2CsvParser({ fields, defaultValue: "" });
-    const body = rows.length ? parser.parse(rows) : fields.map((f) => `"${f.label}"`).join(",");
+    const body = rows.length ? parser.parse(csvRows(rows)) : fields.map((f) => `"${f.label}"`).join(",");
     return {
       filename: `bloglar-${stamp}.csv`,
       csv: `\uFEFF${body}`,

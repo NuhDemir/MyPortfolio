@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Check, Copy, WrapText } from "lucide-react";
 
 export const CodeBlockHeader = ({ language, fileName, rawCode, wrapLines, onToggleWrap }) => {

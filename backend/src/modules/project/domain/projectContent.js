@@ -275,7 +275,7 @@ export const PROJECT_TEMPLATE = Object.freeze({
       ],
       learnings: ["Erken ölçmek, sonradan optimize etmekten ucuz."],
       roadmap: [{ title: "Çoklu dil", status: "planned" }],
-      team: [{ name: "Nuh Demir", role: "Geliştirici", url: "https://nuhdemir.dev" }],
+      team: [{ name: "Nuh Demir", role: "Geliştirici", url: "https://nuhdemir.me" }],
       testimonials: [{ quote: "Satışlarımız ilk ayda arttı.", author: "Müşteri Adı", role: "Kurucu" }],
       galleryImages: [{ url: "https://...", alt: "Ana ekran", caption: "Ana ekran", type: "screenshot", device: "desktop" }],
       caseStudy: {

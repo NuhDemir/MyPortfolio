@@ -1,0 +1,8 @@
+.nf { position: relative; z-index: 1; display: grid; align-content: center; justify-items: start; gap: 14px; max-width: 760px; min-height: 78vh; margin: 0 auto; padding: 120px 24px 60px; color: var(--ds-fg); }
+.nf__code { margin: 0; font: 400 clamp(90px, 18vw, 200px)/0.85 "Instrument Serif", Georgia, serif; }
+.nf h1 { margin: 0; font: 400 clamp(32px, 5vw, 54px)/1.05 "Instrument Serif", Georgia, serif; }
+.nf p { margin: 0; }
+.nf nav { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 10px; }
+.nf nav a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 4px; }
+.nf__cover { width: 100%; border-radius: 14px; }
+.nf__body { width: 100%; line-height: 1.7; }

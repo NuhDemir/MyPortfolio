@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, ImagePlus, Link2, Upload, X } from "lucide-react";
+import { optimizeImage } from "../../utils/imageTools.js";
 import "./QuickCoverModal.css";
 
 /**
@@ -26,6 +27,8 @@ const QuickCoverModal = ({
   const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [crop, setCrop] = useState(false);
+  const [focal, setFocal] = useState({ x: 0.5, y: 0.5 });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -34,6 +37,8 @@ const QuickCoverModal = ({
     setPreview(currentUrl || "");
     setFit(currentFit || "cover");
     setSyncHero(true);
+    setCrop(false);
+    setFocal({ x: 0.5, y: 0.5 });
     setError("");
     setMode(currentUrl ? "url" : "file");
   }, [isOpen, currentUrl, currentFit]);
@@ -82,7 +87,8 @@ const QuickCoverModal = ({
     setError("");
     try {
       await onSave({
-        file: mode === "file" ? file : null,
+        // Tarayıcıda küçültülüp WebP yapılır; kırpma odak noktasını korur
+        file: mode === "file" ? await optimizeImage(file, { ratio: crop ? 16 / 9 : null, focal }) : null,
         url: mode === "url" ? url.trim() : "",
         fit,
         syncHero,
@@ -187,8 +193,21 @@ const QuickCoverModal = ({
 
           {preview && (
             <div className={`qcm-preview qcm-preview--${fit}`}>
-              <img src={preview} alt="Kapak önizleme" />
+              <img
+                src={preview}
+                alt="Kapak önizleme"
+                style={crop && mode === "file" ? { aspectRatio: "16 / 9", objectFit: "cover", objectPosition: `${focal.x * 100}% ${focal.y * 100}%` } : undefined}
+              />
             </div>
+          )}
+
+          {mode === "file" && file && (
+            <fieldset className="qcm-check" style={{ border: 0, padding: 0, display: "grid", gap: 8 }}>
+              <label><input type="checkbox" checked={crop} onChange={(e) => setCrop(e.target.checked)} /> 16:9 kırp (odak noktasını seç)</label>
+              {crop && [["x", "Yatay odak"], ["y", "Dikey odak"]].map(([axis, label]) => (
+                <label key={axis}>{label} <input type="range" min="0" max="1" step="0.01" value={focal[axis]} onChange={(e) => setFocal({ ...focal, [axis]: Number(e.target.value) })} /></label>
+              ))}
+            </fieldset>
           )}
 
           {showFitSelector && (

@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /onizleme
 
-Sitemap: https://nuhdemir.dev/sitemap.xml
+Sitemap: https://nuhdemir.me/sitemap.xml
+Agentmap: https://nuhdemir.me/.well-known/ard.json

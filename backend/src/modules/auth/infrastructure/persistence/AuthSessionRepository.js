@@ -35,6 +35,7 @@ export class AuthSessionRepository {
         refreshHash: 1,
         prevRefreshHash: 1,
         rotatedAt: 1,
+        sudoUntil: 1,
       })
       .lean();
 
@@ -46,6 +47,7 @@ export class AuthSessionRepository {
       refreshHash: doc.refreshHash ?? null,
       prevRefreshHash: doc.prevRefreshHash ?? null,
       rotatedAt: doc.rotatedAt ?? null,
+      sudoUntil: doc.sudoUntil ?? null,
     };
   }
 
@@ -65,6 +67,10 @@ export class AuthSessionRepository {
         },
       }
     );
+  }
+
+  async setSudo(jti, sudoUntil) {
+    await AuthSessionModel.updateOne({ jti }, { $set: { sudoUntil } });
   }
 
   async touch(jti) {

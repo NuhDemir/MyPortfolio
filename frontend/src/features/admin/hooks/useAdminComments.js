@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { commentService } from "../services/commentService";
-import { getCurrentUser } from "../services/authService";
 import { showAdminToast } from "../utils/adminToast";
+import { useUrlState } from "./useUrlState.js";
 
 const DEFAULT_PAGE_SIZE = 12;
 
@@ -16,7 +16,7 @@ export const useAdminComments = () => {
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useUrlState("status", "all");
   const [sortOrder, setSortOrder] = useState("-createdAt");
   const cancelRef = useRef(false);
 
@@ -67,6 +67,9 @@ export const useAdminComments = () => {
     if (!id) return;
     setBusyId(id);
     setError(null);
+    // İyimser: satır hemen güncellenir; refreshAll gerçek durumu getirir
+    const previous = comments;
+    setComments((list) => list.map((item) => (item._id === id ? { ...item, status: { approve: "approved", reject: "rejected", spam: "spam" }[action] } : item)));
     try {
       if (action === "approve") await commentService.approveComment(id);
       else if (action === "reject") await commentService.rejectComment(id);
@@ -82,12 +85,13 @@ export const useAdminComments = () => {
       );
       await refreshAll();
     } catch (err) {
+      setComments(previous);
       setError("Durum güncellenirken bir hata oluştu.");
       showAdminToast(err?.message || "İşlem başarısız.", { type: "error" });
     } finally {
       setBusyId(null);
     }
-  }, [refreshAll]);
+  }, [comments, refreshAll]);
 
   const handleUpdateContent = useCallback(async (id, nextContent) => {
     const clean = String(nextContent || "").trim();
@@ -107,30 +111,13 @@ export const useAdminComments = () => {
     }
   }, [fetchComments]);
 
-  const handleReply = useCallback(async (parentComment, replyText) => {
+  const handleReply = useCallback(async (parentComment, replyText, notify = true) => {
     const clean = String(replyText || "").trim();
     if (!parentComment?._id || !clean) return false;
-    const user = getCurrentUser();
-    const rawRef = parentComment.resourceId || parentComment.blogId;
-    const resourceId =
-      typeof rawRef === "object" ? rawRef?._id || rawRef?.id : rawRef;
-
     setBusyId(parentComment._id);
     setError(null);
     try {
-      await commentService.createComment({
-        resourceType: parentComment.resourceType || "Blog",
-        resourceId,
-        blogId: parentComment.resourceType === "Project" ? undefined : resourceId,
-        parentId: parentComment._id,
-        status: "approved",
-        content: clean,
-        author: {
-          name: user?.username || "Nuh Demir",
-          email: user?.email || "admin@nuhdemir.dev",
-          jobTitle: "Yazar",
-        },
-      });
+      await commentService.reply(parentComment._id, clean, notify);
       showAdminToast("Yanıtın yayınlandı.", { type: "success" });
       await refreshAll();
       return true;
@@ -199,7 +186,7 @@ export const useAdminComments = () => {
   const changeFilter = useCallback((newFilter) => {
     setStatusFilter(newFilter);
     setPage(1);
-  }, []);
+  }, [setStatusFilter]);
 
   const toggleSortOrder = useCallback(() => {
     setSortOrder((prev) => (prev === "-createdAt" ? "createdAt" : "-createdAt"));

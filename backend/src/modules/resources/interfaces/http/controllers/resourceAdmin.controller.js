@@ -1,3 +1,5 @@
+import { enqueueJob } from "../../../../ops/services/jobs.service.js";
+import { inTransaction } from "../../../../../shared/infrastructure/database/transaction.js";
 import asyncHandler from "express-async-handler";
 import { ResourceTransferError } from "../../../application/services/ResourceTransferService.js";
 
@@ -59,6 +61,11 @@ export const createResourceAdminController = ({
   });
 
   const importJson = handle(async (req, res) => {
+    // Büyük aktarımlar istek zaman aşımına takılmasın: istemci isterse kuyruğa alınır
+    if (req.get("prefer") === "respond-async" && !req.body?.dryRun) {
+      res.status(202).json({ job: await enqueueJob("import-resource", req.body, String(req.user?.id ?? "")) });
+      return;
+    }
     const result = await resourceTransferService.importResources(req.body, {
       actorId: actorId(req),
     });
@@ -81,10 +88,10 @@ export const createResourceAdminController = ({
 
   const restoreRevision = handle(async (req, res) => {
     res.json(
-      await resourceTransferService.restoreRevision(req.params.id, {
+      await inTransaction(() => resourceTransferService.restoreRevision(req.params.id, {
         actorId: actorId(req),
         note: req.body?.note,
-      }),
+      })),
     );
   });
 
@@ -106,11 +113,12 @@ export const createResourceAdminController = ({
 
   const checkLinks = handle(async (req, res) => {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
-    res.json(await resourceAnalyticsService.checkLinks({ ids }));
+    if (ids.length && ids.length <= 5) return res.json(await resourceAnalyticsService.checkLinks({ ids }));
+    return res.status(202).json({ job: await enqueueJob("check-links", { ids }, String(req.user?.id ?? "")) });
   });
 
   const fetchMetadata = handle(async (req, res) => {
-    const data = await resourceAnalyticsService.fetchUrlMetadata(req.body?.url);
+    const data = await resourceAnalyticsService.fetchUrlMetadata(req.body?.url, { rehostCover: req.body?.rehostCover === true });
     res.json(data);
   });
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   AnimatePresence,
-  // eslint-disable-next-line no-unused-vars
+   
   motion,
   useMotionValueEvent,
   useReducedMotion,
@@ -11,7 +11,9 @@ import {
 } from "motion/react";
 import {
   ArrowUpRight,
+  Bell,
   Command,
+  Keyboard,
   LogOut,
   Moon,
   Search,
@@ -23,10 +25,13 @@ import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 import { getCurrentUser, logout } from "../services/authService.js";
 import {
   ADMIN_NAV_LINKS,
+  ADMIN_TOOL_LINKS,
+  ALL_ADMIN_LINKS,
   getAdminPageMeta,
 } from "../utils/adminNav.js";
 import { adminPath } from "../../../core/routing/adminPaths.js";
 import MagneticWrap from "./nav/MagneticWrap.jsx";
+import { confirmLeave } from "../utils/dirtyState.js";
 import "../styles/navbar.css";
 
 const SPRING_PILL = { type: "spring", stiffness: 380, damping: 32, mass: 0.78 };
@@ -57,6 +62,9 @@ const AdminNavbar = ({
   onOpenPalette,
   paletteOpen = false,
   pendingComments = 0,
+  unread = 0,
+  onOpenNotifications,
+  onOpenHelp,
 }) => {
   const { theme, toggleTheme } = useTheme();
   const night = theme === "dark";
@@ -152,10 +160,11 @@ const AdminNavbar = ({
       if (chord.active) {
         window.clearTimeout(chord.timer);
         chord.active = false;
-        const target = ADMIN_NAV_LINKS.find((item) => item.shortcut === key);
+        const target = ALL_ADMIN_LINKS.find((item) => item.shortcut === key);
         if (target) {
           e.preventDefault();
-          navigate(target.to);
+          e.stopImmediatePropagation();
+          if (confirmLeave()) navigate(target.to);
         }
         return;
       }
@@ -168,9 +177,10 @@ const AdminNavbar = ({
       }
     };
 
-    window.addEventListener("keydown", onKeyDown);
+    // capture: "G, N" gibi dizilerde liste kısayolları (N) ayrıca tetiklenmesin
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
       if (chord.timer) window.clearTimeout(chord.timer);
     };
   }, [navigate, onOpenPalette, paletteOpen, profileOpen]);
@@ -216,8 +226,8 @@ const AdminNavbar = ({
               aria-label="Nuh Demir Stüdyo — Genel Bakış"
             >
               <span className="anv-brand__halo" aria-hidden="true" />
-              <img
-                src={night ? "/logo/logo-portfolio-dark.png" : "/logo/logo-portfolio.png"}
+              <img width="96" height="96"
+                src={night ? "/logo/logo-portfolio-dark-96.webp" : "/logo/logo-portfolio-96.webp"}
                 alt=""
                 draggable={false}
               />
@@ -379,6 +389,17 @@ const AdminNavbar = ({
             </motion.button>
           </MagneticWrap>
 
+          <button
+            type="button"
+            className="anv-orb"
+            onClick={onOpenNotifications}
+            aria-label={unread ? `Bildirimler, ${unread} okunmamış` : "Bildirimler"}
+            title="Bildirimler"
+          >
+            <Bell size={15.5} />
+            {unread > 0 && <span className="anv-dock__badge" style={{ position: "absolute", top: -4, right: -4 }} aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
+          </button>
+
           {/* Session Popover Trigger */}
           <div className="anv-session" ref={profileRef}>
             <MagneticWrap strength={0.16} maxOffset={2.5}>
@@ -419,6 +440,26 @@ const AdminNavbar = ({
                   </div>
 
                   <div className="anv-popover__list">
+                    {ADMIN_TOOL_LINKS.map(({ key, to, label, Icon, shortcut }) => (
+                      <Link key={key} to={to} role="menuitem" className="anv-popover__item">
+                        <Icon size={14} />
+                        <span>{label}</span>
+                        <kbd>G {shortcut}</kbd>
+                      </Link>
+                    ))}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="anv-popover__item"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        onOpenHelp?.();
+                      }}
+                    >
+                      <Keyboard size={14} />
+                      <span>Kısayollar</span>
+                      <kbd>?</kbd>
+                    </button>
                     <button
                       type="button"
                       role="menuitem"

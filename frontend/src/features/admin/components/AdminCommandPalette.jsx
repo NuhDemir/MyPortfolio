@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpRight,
+  FileText,
+  Keyboard,
   CornerDownLeft,
   LogOut,
   Moon,
@@ -13,10 +15,15 @@ import {
 import { EASE_OUT } from "@shared/editorial/motionTokens.js";
 import {
   ADMIN_ANALYTICS_QUICK_JUMPS,
-  ADMIN_NAV_LINKS,
+  ALL_ADMIN_LINKS,
   getPublicPreviewPath,
 } from "../utils/adminNav.js";
+import { opsGet } from "../services/opsService.js";
+import { adminPath } from "../../../core/routing/adminPaths.js";
+import { confirmLeave } from "../utils/dirtyState.js";
 import "../styles/command-palette.css";
+
+const CONTENT_PAGES = { blog: "blog", project: "projects", resource: "resources" };
 
 const normalizeTr = (str = "") => String(str).toLocaleLowerCase("tr").trim();
 
@@ -31,6 +38,7 @@ const AdminCommandPalette = ({
   theme,
   onToggleTheme,
   onLogout,
+  onOpenHelp,
   pendingComments = 0,
 }) => {
   const navigate = useNavigate();
@@ -38,6 +46,26 @@ const AdminCommandPalette = ({
   const inputRef = useRef(null);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
+  const [found, setFound] = useState([]);
+
+  // Tüm içerikte arama: yazmayı bırakınca 220 ms sonra
+  useEffect(() => {
+    const term = query.trim();
+    if (!open || term.length < 2) {
+      setFound([]);
+      return undefined;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      opsGet("search", { q: term })
+        .then((items) => alive && setFound(items))
+        .catch(() => alive && setFound([]));
+    }, 220);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [open, query]);
 
   const preview = useMemo(
     () => getPublicPreviewPath(location.pathname),
@@ -45,7 +73,7 @@ const AdminCommandPalette = ({
   );
 
   const commands = useMemo(() => {
-    const navItems = ADMIN_NAV_LINKS.map((item) => ({
+    const navItems = ALL_ADMIN_LINKS.map((item) => ({
       id: `nav-${item.key}`,
       group: "Gezinme",
       label: item.label,
@@ -56,7 +84,7 @@ const AdminCommandPalette = ({
       Icon: item.Icon,
       kbd: `G ${item.shortcut}`,
       keywords: `${item.label} ${item.description} ${item.eyebrow} ${item.key}`,
-      run: () => navigate(item.to),
+      run: () => confirmLeave() && navigate(item.to),
     }));
 
     const analyticsItems = ADMIN_ANALYTICS_QUICK_JUMPS.map((item) => ({
@@ -66,7 +94,7 @@ const AdminCommandPalette = ({
       description: item.description,
       Icon: item.Icon,
       keywords: `${item.label} ${item.description} prometheus cron csv log`,
-      run: () => navigate(item.to),
+      run: () => confirmLeave() && navigate(item.to),
     }));
 
     const utilityItems = [
@@ -89,6 +117,15 @@ const AdminCommandPalette = ({
         run: () => onToggleTheme?.(),
       },
       {
+        id: "act-help",
+        group: "Hızlı İşlemler",
+        label: "Klavye Kısayolları",
+        description: "Tüm kısayolları göster",
+        Icon: Keyboard,
+        keywords: "yardim shortcut kisayol",
+        run: () => onOpenHelp?.(),
+      },
+      {
         id: "act-logout",
         group: "Hızlı İşlemler",
         label: "Oturumu Kapat",
@@ -101,13 +138,21 @@ const AdminCommandPalette = ({
     ];
 
     return [...navItems, ...analyticsItems, ...utilityItems];
-  }, [navigate, preview, theme, onToggleTheme, onLogout, pendingComments]);
+  }, [navigate, preview, theme, onToggleTheme, onLogout, onOpenHelp, pendingComments]);
 
   const filtered = useMemo(() => {
     const q = normalizeTr(query);
     if (!q) return commands;
-    return commands.filter((cmd) => normalizeTr(`${cmd.label} ${cmd.keywords}`).includes(q));
-  }, [commands, query]);
+    const results = found.map((item) => ({
+      id: `content-${item.id}`,
+      group: "İçerik",
+      label: item.title,
+      description: `${item.label} · /${item.slug}${item.status ? ` · ${item.status}` : ""}`,
+      Icon: FileText,
+      run: () => confirmLeave() && navigate(`${adminPath(CONTENT_PAGES[item.type])}?q=${encodeURIComponent(item.title)}`),
+    }));
+    return [...commands.filter((cmd) => normalizeTr(`${cmd.label} ${cmd.keywords}`).includes(q)), ...results];
+  }, [commands, found, navigate, query]);
 
   const grouped = useMemo(() => {
     const map = new Map();
@@ -189,7 +234,7 @@ const AdminCommandPalette = ({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Sayfa, metrik veya işlem ara..."
+                placeholder="Sayfa, yazı, proje, kaynak veya işlem ara..."
                 aria-label="Komut ara"
               />
               <kbd className="acp-kbd">ESC</kbd>

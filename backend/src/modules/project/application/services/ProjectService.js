@@ -1,3 +1,4 @@
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 import { generateSlug } from "../../../../shared/utils/slug.js";
 import { buildProjectListQuery } from "./projectListQueryBuilder.js";
 import { upgradeToV4 } from "../../domain/projectContent.js";
@@ -207,19 +208,19 @@ export class ProjectService {
 
   async getProjectById(id, options = {}) {
     const project = await this.projectRepository.findById(id, options);
-    if (!project) throw new Error("Proje bulunamadı.");
+    if (!project || (options.publicOnly && project.status === "draft")) throw new HttpError(404, "Proje bulunamadı.");
     return normalizeProjectResponse(project);
   }
 
   async getProjectBySlug(slug, options = {}) {
     const project = await this.projectRepository.findBySlug(slug, options);
-    if (!project) throw new Error("Proje bulunamadı.");
+    if (!project || (options.publicOnly && project.status === "draft")) throw new HttpError(404, "Proje bulunamadı.");
     return normalizeProjectResponse(project);
   }
 
   async createProject(data) {
     const title = resolveTitle(data);
-    if (!title) throw new Error("Proje başlığı zorunludur.");
+    if (!title) throw new HttpError(400, "Proje başlığı zorunludur.");
     const payload = normalizeProjectCreatePayload(data);
     const created = await this.projectRepository.create(payload);
     return normalizeProjectResponse(created);
@@ -228,26 +229,26 @@ export class ProjectService {
   async updateProject(id, data) {
     const payload = normalizeProjectUpdatePayload(data);
     const updated = await this.projectRepository.updateById(id, payload);
-    if (!updated) throw new Error("Güncellenecek proje bulunamadı.");
+    if (!updated) throw new HttpError(404, "Güncellenecek proje bulunamadı.");
     return normalizeProjectResponse(updated);
   }
 
   async deleteProject(id) {
     const deleted = await this.projectRepository.deleteById(id);
-    if (!deleted) throw new Error("Silinecek proje bulunamadı.");
+    if (!deleted) throw new HttpError(404, "Silinecek proje bulunamadı.");
     return deleted;
   }
 
   async incrementProjectViews(id) {
     const project = await this.projectRepository.incrementViews(id);
-    if (!project) throw new Error("Proje bulunamadı.");
+    if (!project) throw new HttpError(404, "Proje bulunamadı.");
     return normalizeProjectResponse(project);
   }
 
   /** +1 / −1 like (never below zero); returns only the public counters. */
   async likeProject(id, delta = 1) {
     const project = await this.projectRepository.adjustLikes(id, delta);
-    if (!project) throw new Error("Proje bulunamadı.");
+    if (!project) throw new HttpError(404, "Proje bulunamadı.");
     return { id: project.id, likes: project.likes ?? 0, views: project.views ?? 0 };
   }
 }

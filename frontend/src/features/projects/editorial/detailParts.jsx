@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { PrismAsyncLight as SyntaxHighlighter } from "react-syntax-highlighter";
 import { EASE_IN_OUT, EASE_OUT } from "@shared/editorial/motionTokens.js";
 import { useCodeStyle } from "@shared/editorial/useCodeStyle.js";
 import { SplitTitle } from "@features/blog/editorial/parts.jsx";

@@ -1,3 +1,4 @@
+import { analyticsInsights } from "../../../../ops/services/observability.service.js";
 import asyncHandler from "express-async-handler";
 import {
   getPrometheusMetricsText,
@@ -81,13 +82,17 @@ export const createAnalyticsController = ({ analyticsService, analyticsScheduler
 
   const runCronJob = asyncHandler(async (req, res) => {
     const { jobName } = req.params;
-    const log = await analyticsScheduler.runJob(jobName, "manual");
+    const log = await analyticsScheduler.runJob(jobName, "manual", { dryRun: req.query.dryRun === "1" });
     const status = await analyticsScheduler.getStatus();
     res.json({
       ok: true,
       log,
       status,
     });
+  });
+
+  const insights = asyncHandler(async (req, res) => {
+    res.json(await analyticsInsights(req.query.days));
   });
 
   const flushCache = asyncHandler(async (_req, res) => {
@@ -122,6 +127,7 @@ export const createAnalyticsController = ({ analyticsService, analyticsScheduler
     cronStatus,
     runCronJob,
     flushCache,
+    insights,
     exportCsv,
   };
 };

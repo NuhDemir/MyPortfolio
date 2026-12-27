@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BarChart2,
@@ -9,6 +9,9 @@ import {
   HelpCircle,
   Image,
   LayoutTemplate,
+  Maximize2,
+  Redo2,
+  Undo2,
   Link2,
   Play,
   Plus,
@@ -23,6 +26,27 @@ import BlogContentRenderer from "../../../blog/components/Interactive/BlogConten
 import { BLOCK_CATEGORIES, BLOG_BLOCK_CATALOG } from "../../../blog/components/Interactive/blocks/blockRegistry.js";
 import { getBlogTemplate } from "../../services/blogService.js";
 import { countBlogWords } from "../../hooks/useAdminBlogs.js";
+import DraftRecovery from "../common/DraftRecovery.jsx";
+import BlogPublishTools from "./BlogPublishTools.jsx";
+import ContentAudit from "./ContentAudit.jsx";
+import SlashTextarea from "./SlashTextarea.jsx";
+import BlockEditor from "./studio/BlockEditor.jsx";
+import EditablePreview from "./studio/EditablePreview.jsx";
+import MediaWizard from "./studio/MediaWizard.jsx";
+import WritingStudio from "./studio/WritingStudio.jsx";
+import { useContentHistory } from "../../hooks/useContentHistory.js";
+import { buildJsonFence, replaceChunk } from "../../utils/contentBlocks.js";
+import { htmlToMarkdown } from "../../utils/textTools.js";
+import { imageFiles, nameToAlt, uploadImage } from "../../utils/uploadImage.js";
+import { showAdminToast } from "../../utils/adminToast.js";
+import "../../styles/writing-studio.css";
+
+/** ISO ↔ datetime-local (yerel saat). */
+const toLocalInput = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
 
 const MARKDOWN_SNIPPETS = [
   { label: "H2", snippet: "\n## Yeni Bölüm\n\n" },
@@ -68,6 +92,8 @@ const BlogForm = ({
   onSubmit,
   onCancel,
   setFormData,
+  autosave,
+  blogs,
 }) => {
   const [viewMode, setViewMode] = useState("form"); // form | split | json
   const [jsonInput, setJsonInput] = useState("");
@@ -78,6 +104,20 @@ const BlogForm = ({
   const [paletteCat, setPaletteCat] = useState("all");
   const [paletteQuery, setPaletteQuery] = useState("");
   const textareaRef = useRef(null);
+  const previewRef = useRef(null);
+  const syncing = useRef(null);
+  // Oran bazlı çift yönlü kaydırma; kaynağı işaretlemek geri besleme döngüsünü keser
+  const syncScroll = (source, target) => {
+    if (!source || !target || syncing.current === source) {
+      syncing.current = null;
+      return;
+    }
+    const range = source.scrollHeight - source.clientHeight;
+    const next = range > 0 ? (source.scrollTop / range) * (target.scrollHeight - target.clientHeight) : 0;
+    if (Math.abs(target.scrollTop - next) < 1) return;
+    syncing.current = target;
+    target.scrollTop = next;
+  };
 
   const filteredBlocks = useMemo(() => {
     const q = paletteQuery.trim().toLowerCase();
@@ -98,13 +138,96 @@ const BlogForm = ({
   const wordCount = useMemo(() => countBlogWords(formData.content), [formData.content]);
   const estMinutes = Math.max(1, Math.ceil(wordCount / 200));
 
-  const insertSnippet = (snippet) => {
+  const setContent = useCallback((content) => setFormData((prev) => ({ ...prev, content })), [setFormData]);
+  const history = useContentHistory(String(formData.content ?? ""), setContent, editingId);
+  const [editingChunk, setEditingChunk] = useState(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [readerView, setReaderView] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+
+  /** Kaynakta ilgili yeri seçer ve görünür alana kaydırır. */
+  const jumpTo = (start, end) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(start, end);
+    const line = el.value.slice(0, start).split("\n").length;
+    el.scrollTop = Math.max(0, (line / el.value.split("\n").length) * el.scrollHeight - el.clientHeight / 3);
+    el.scrollIntoView({ block: "center" });
+  };
+  const wrapSelection = (before, after = before) => {
+    const el = textareaRef.current;
+    const { selectionStart: start, selectionEnd: end, value } = el;
+    const picked = value.slice(start, end);
+    setContent(`${value.slice(0, start)}${before}${picked}${after}${value.slice(end)}`);
+    window.requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + before.length, end + before.length);
+    });
+  };
+  const handleShortcut = (event) => {
+    if (event.key === "Escape" && focusMode) {
+      event.preventDefault();
+      return setFocusMode(false);
+    }
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return undefined;
+    const key = event.key.toLowerCase();
+    const action = { b: () => wrapSelection("**"), i: () => wrapSelection("*"), e: () => wrapSelection("`"), k: () => wrapSelection("[", "](https://)"), z: event.shiftKey ? history.redo : history.undo, y: history.redo }[key];
+    if (!action) return undefined;
+    event.preventDefault();
+    event.stopPropagation(); // Ctrl+K panel komut paletini de açmasın
+    return action();
+  };
+  /** Yüklenirken yer tutucu yazılır; kullanıcı yazmayı sürdürebilir. */
+  const insertImages = async (files) => {
+    const mark = `![Yükleniyor ${Date.now().toString(36)}]()`;
+    insertSnippet(`\n\n${mark}\n\n`);
+    const done = await Promise.allSettled(files.map(async (file) => ({ url: await uploadImage(file), caption: nameToAlt(file) })));
+    const images = done.filter((item) => item.status === "fulfilled").map((item) => item.value);
+    const failed = done.find((item) => item.status === "rejected");
+    const text = images.length > 1 ? buildJsonFence("gallery", { title: "", images }) : images.map((image) => `![${image.caption}](${image.url})`).join("");
+    setFormData((prev) => ({ ...prev, content: String(prev.content).replace(mark, () => text) }));
+    if (failed) showAdminToast(failed.reason.message, { type: "error" });
+  };
+  const handlePaste = (event) => {
+    const files = imageFiles(event.clipboardData);
+    if (files.length) {
+      event.preventDefault();
+      insertImages(files);
+      return;
+    }
+    const html = event.clipboardData.getData("text/html");
+    const markdown = html && htmlToMarkdown(html);
+    if (!markdown) return;
+    event.preventDefault();
+    insertSnippet(markdown);
+  };
+  const handleDrop = (event) => {
+    const files = imageFiles(event.dataTransfer);
+    if (!files.length) return;
+    event.preventDefault();
+    insertImages(files);
+  };
+  // Seçilmiş ama yüklenmemiş dosyanın adresi yoktur (blob:)
+  const currentCover = coverUrl || (/^(https?:)?\//.test(coverPreview ?? "") ? coverPreview : "");
+  const finishMedia = async (next) => {
+    const { thumbnail, galleryImages, content, seo } = next.items[0];
+    setFormData((prev) => ({ ...prev, galleryImages, content, seo }));
+    if (thumbnail !== currentCover) {
+      onCoverModeChange("url");
+      onCoverUrlChange({ target: { value: thumbnail } });
+    }
+  };
+
+  const insertSnippet = (snippet, inline = false) => {
     const el = textareaRef.current;
     const current = String(formData.content || "");
     if (!el || !setFormData) {
       setFormData?.((prev) => ({ ...prev, content: `${current}${snippet}` }));
       return;
     }
+    // Blok satır ortasına düşmesin: çevresine boş satır eklenir
+    if (!inline && /^(```|!\[)/.test(snippet)) snippet = `\n\n${snippet}\n\n`;
     const start = el.selectionStart ?? current.length;
     const end = el.selectionEnd ?? current.length;
     const next = `${current.slice(0, start)}${snippet}${current.slice(end)}`;
@@ -167,7 +290,7 @@ const BlogForm = ({
     : String(seo.keywords || "");
 
   return (
-    <div className="blg-form-shell">
+    <div className={`blg-form-shell ${focusMode ? "is-writing-focus" : ""}`}>
       <div className="blg-form-head">
         <div className="blg-form-head__left">
           <button type="button" className="blg-icon-btn" onClick={onCancel} title="Geri dön">
@@ -198,7 +321,7 @@ const BlogForm = ({
             className={viewMode === "split" ? "is-on" : ""}
             onClick={() => setViewMode("split")}
           >
-            <Columns2 size={13.5} /> Canlı Önizleme
+            <Columns2 size={13.5} /> Önizle ve yerinde düzenle
           </button>
           <button
             type="button"
@@ -212,8 +335,10 @@ const BlogForm = ({
         </div>
       </div>
 
+      {autosave && <DraftRecovery autosave={autosave} />}
+
       {viewMode !== "json" ? (
-        <form onSubmit={onSubmit} className="admin-form">
+        <form data-editor onSubmit={onSubmit} className="admin-form">
           <div className="form-grid">
             <div className="form-group">
               <label htmlFor="title">Başlık *</label>
@@ -306,6 +431,9 @@ const BlogForm = ({
                     </button>
                   );
                 })}
+                <button type="button" className="blg-snip-btn" onClick={history.undo} disabled={!history.canUndo} aria-label="Geri al" title="Geri al (Ctrl+Z)"><Undo2 size={12} /></button>
+                <button type="button" className="blg-snip-btn" onClick={history.redo} disabled={!history.canRedo} aria-label="Yinele" title="Yinele (Ctrl+Y)"><Redo2 size={12} /></button>
+                <button type="button" className="blg-snip-btn" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}><Maximize2 size={12} /> <span>{focusMode ? "Odaktan çık" : "Odak"}</span></button>
                 <button
                   type="button"
                   className={`blg-snip-btn is-palette ${paletteOpen ? "is-on" : ""}`}
@@ -368,35 +496,55 @@ const BlogForm = ({
             )}
 
             <div className={`blg-md-stage ${viewMode === "split" ? "is-split" : ""}`}>
-              <textarea
-                ref={textareaRef}
+              <SlashTextarea
+                textareaRef={textareaRef}
+                onShortcut={handleShortcut}
+                onPaste={handlePaste}
+                onDrop={handleDrop}
+                onValue={(content) => setFormData((prev) => ({ ...prev, content }))}
+                onScroll={(event) => syncScroll(event.currentTarget, previewRef.current)}
                 id="content"
                 name="content"
                 rows={viewMode === "split" ? 18 : 11}
                 value={formData.content || ""}
-                onChange={onInputChange}
                 required
-                placeholder="## Giriş&#10;&#10;Markdown içeriğini buraya yaz..."
+                placeholder="## Giriş&#10;&#10;Markdown içeriğini buraya yaz... Blok eklemek için / yaz."
               />
 
               {viewMode === "split" && (
                 <div className="blg-md-preview">
                   <div className="blg-md-preview__head">
-                    <Eye size={12.5} /> Canlı Editoryal Önizleme
+                    <Eye size={12.5} /> {readerView ? "Okuyucu görünümü" : "Düzenlemek için parçaya çift tıklayın"}
+                    <button type="button" className="blg-snip-btn" style={{ marginLeft: "auto" }} onClick={() => setReaderView(!readerView)}>{readerView ? "Düzenlenebilir" : "Okuyucu gibi"}</button>
                   </div>
-                  <div className="blg-md-preview__body">
-                    <BlogContentRenderer content={formData.content || "*İçerik yazmaya başla...*"} />
+                  <div className="blg-md-preview__body" ref={previewRef} onScroll={(event) => syncScroll(event.currentTarget, textareaRef.current)}>
+                    {readerView
+                      ? <BlogContentRenderer content={formData.content || "*İçerik yazmaya başla...*"} />
+                      : <EditablePreview content={String(formData.content ?? "")} onChange={setContent} onEdit={setEditingChunk} />}
                   </div>
                 </div>
               )}
             </div>
           </div>
 
+          <WritingStudio
+            formData={formData}
+            words={wordCount}
+            blogs={blogs}
+            cover={coverPreview}
+            onContent={setContent}
+            onFields={(fields) => setFormData((prev) => ({ ...prev, ...fields }))}
+            onEdit={setEditingChunk}
+            onJump={jumpTo}
+            onInsert={insertSnippet}
+            onOpenWizard={() => setWizardOpen(true)}
+          />
+
           {/* Cover & Publish Controls */}
           <div className="form-grid">
             <div className="form-group">
               <label>
-                Kapak Görseli {editingId ? "(değiştirmek için yeni görsel seçin)" : "*"}
+                Kapak Görseli {formData.status === "published" || formData.status === "scheduled" ? "*" : "(taslakta isteğe bağlı)"}
               </label>
 
               {coverPreview && (
@@ -473,6 +621,26 @@ const BlogForm = ({
                   <option value="published">Yayında</option>
                   <option value="scheduled">Zamanlı</option>
                   <option value="archived">Arşiv</option>
+                </select>
+
+                {formData.status === "scheduled" && (
+                  <label>
+                    Yayın tarihi
+                    <input
+                      type="datetime-local"
+                      name="scheduledFor"
+                      required
+                      min={toLocalInput(new Date())}
+                      value={toLocalInput(formData.scheduledFor)}
+                      onChange={(event) => setFormData((prev) => ({ ...prev, scheduledFor: event.target.value ? new Date(event.target.value).toISOString() : null }))}
+                    />
+                  </label>
+                )}
+
+                <label htmlFor="language">Dil</label>
+                <select id="language" name="language" value={formData.language || "tr"} onChange={onInputChange}>
+                  <option value="tr">Türkçe</option>
+                  <option value="en">İngilizce</option>
                 </select>
 
                 <div className="blg-form-checks">
@@ -573,6 +741,9 @@ const BlogForm = ({
             )}
           </div>
 
+          <ContentAudit formData={formData} />
+          {editingId && <BlogPublishTools editingId={editingId} language={formData.language} blogs={blogs} />}
+
           <div className="form-actions">
             <button type="submit" disabled={loading} className="blg-soft-btn is-primary">
               <Save size={14.5} />
@@ -585,7 +756,7 @@ const BlogForm = ({
           </div>
         </form>
       ) : (
-        <form onSubmit={onSubmit} className="admin-form" style={{ marginTop: "1rem" }}>
+        <form data-editor onSubmit={onSubmit} className="admin-form" style={{ marginTop: "1rem" }}>
           <div className="form-group">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
               <label htmlFor="json-editor" style={{ margin: 0 }}>
@@ -635,6 +806,30 @@ const BlogForm = ({
             </button>
           </div>
         </form>
+      )}
+
+      {/* Pencereler <form> dışında: içlerindeki Enter yazıyı kaydetmez */}
+      {editingChunk && (
+        <BlockEditor
+          chunk={editingChunk}
+          onClose={() => setEditingChunk(null)}
+          onSave={(text) => {
+            const current = String(formData.content ?? "");
+            const next = replaceChunk(current, editingChunk, text);
+            if (next === current && text !== editingChunk.text) showAdminToast("Yazı bu sırada değişti; bloğu yeniden açıp düzenleyin.", { type: "error" });
+            else setContent(next);
+            setEditingChunk(null);
+          }}
+        />
+      )}
+      {wizardOpen && (
+        <MediaWizard
+          title="Yazının görselleri"
+          finishLabel="Forma uygula"
+          data={{ items: [{ title: formData.title, slug: formData.slug, thumbnail: currentCover, galleryImages: formData.galleryImages ?? [], content: String(formData.content ?? ""), seo: formData.seo ?? {} }] }}
+          onFinish={finishMedia}
+          onClose={() => setWizardOpen(false)}
+        />
       )}
     </div>
   );

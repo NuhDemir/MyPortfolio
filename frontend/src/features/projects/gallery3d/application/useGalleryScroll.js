@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { vibrate } from "@core/utils/whenIdle.js";
 import Lenis from "lenis";
 import Snap from "lenis/snap";
 
@@ -7,11 +8,6 @@ const easeOutExpo = (t) => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
 const mod = (x, n) => ((x % n) + n) % n;
 const halfStepsFor = (count) => (count >= 4 ? 8 * count : 0);
 
-const vibrateTick = () => {
-  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-    try { navigator.vibrate(5); } catch { /* ignore unsupported */ }
-  }
-};
 
 /**
  * useGalleryScroll — inertia-driven carousel scroll engine for the 3D projects
@@ -89,7 +85,7 @@ export const useGalleryScroll = ({ count, reduced, mode = "arc", onIntent }) => 
 
       if (idx !== lastCenteredRef.current) {
         lastCenteredRef.current = idx;
-        vibrateTick();
+        vibrate(5);
         setCentered(idx);
       }
     };

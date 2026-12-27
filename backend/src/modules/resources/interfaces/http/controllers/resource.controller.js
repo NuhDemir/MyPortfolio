@@ -1,3 +1,4 @@
+import { inTransaction } from "../../../../../shared/infrastructure/database/transaction.js";
 import asyncHandler from "express-async-handler";
 import listResourcesUseCase from "../../../application/use-cases/listResources.use-case.js";
 import getResourceUseCase from "../../../application/use-cases/getResource.use-case.js";
@@ -6,6 +7,12 @@ import updateResourceUseCase from "../../../application/use-cases/updateResource
 import deleteResourceUseCase from "../../../application/use-cases/deleteResource.use-case.js";
 
 export const createResourceController = (dependencies) => {
+  /** Değişiklik öncesi sürüm kaydı; asıl yazmayla aynı transaction içindedir. */
+  const snapshot = async (req, reason) => {
+    const previous = await dependencies.resourceRepository?.findById(req.params.id);
+    if (previous) await dependencies.resourceTransferService?.recordRevision(previous, { reason, actorId: req.user?.id ?? null });
+  };
+
   const list = asyncHandler(async (req, res) => {
     const resources = await listResourcesUseCase(
       {
@@ -46,32 +53,18 @@ export const createResourceController = (dependencies) => {
       payload.coverImage = req.file.path;
     }
 
-    if (dependencies.resourceTransferService && dependencies.resourceRepository) {
-      const prev = await dependencies.resourceRepository.findById(req.params.id);
-      if (prev) {
-        await dependencies.resourceTransferService.recordRevision(prev, {
-          reason: "update",
-          actorId: req.user?.id ?? req.user?._id?.toString?.() ?? null,
-        });
-      }
-    }
-
-    const resource = await updateResourceUseCase(req.params.id, payload, dependencies);
+    const resource = await inTransaction(async () => {
+      await snapshot(req, "update");
+      return updateResourceUseCase(req.params.id, payload, dependencies);
+    });
     res.json(resource);
   });
 
   const remove = asyncHandler(async (req, res) => {
-    if (dependencies.resourceTransferService && dependencies.resourceRepository) {
-      const prev = await dependencies.resourceRepository.findById(req.params.id);
-      if (prev) {
-        await dependencies.resourceTransferService.recordRevision(prev, {
-          reason: "delete",
-          actorId: req.user?.id ?? req.user?._id?.toString?.() ?? null,
-        });
-      }
-    }
-
-    const result = await deleteResourceUseCase(req.params.id, dependencies);
+    const result = await inTransaction(async () => {
+      await snapshot(req, "delete");
+      return deleteResourceUseCase(req.params.id, dependencies);
+    });
     res.json(result);
   });
 

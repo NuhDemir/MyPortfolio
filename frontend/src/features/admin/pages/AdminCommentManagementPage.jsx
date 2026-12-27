@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   CheckCircle2,
@@ -21,6 +21,8 @@ import CommentInspector from "../components/commentManagement/CommentInspector.j
 import DeleteConfirmModal from "../components/commentManagement/DeleteConfirmModal.jsx";
 import MagneticWrap from "../components/nav/MagneticWrap.jsx";
 import { useAdminComments } from "../hooks/useAdminComments.js";
+import { useUrlState } from "../hooks/useUrlState.js";
+import { isShiftHeld, toggleInRange } from "../utils/selection.js";
 import "../styles/admin-shared.css";
 import "../styles/comments-management.css";
 
@@ -56,8 +58,8 @@ const AdminCommentManagementPage = () => {
     changePage,
   } = useAdminComments();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [resourceFilter, setResourceFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useUrlState("q", "");
+  const [resourceFilter, setResourceFilter] = useUrlState("type", "all");
   const [focusedId, setFocusedId] = useState(null);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -164,14 +166,13 @@ const AdminCommentManagementPage = () => {
     }
   }, []);
 
+  const selectionAnchor = useRef(null);
   const toggleSelect = useCallback((id) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+    const anchor = selectionAnchor.current;
+    const shift = isShiftHeld();
+    selectionAnchor.current = id;
+    setSelectedIds((prev) => toggleInRange(prev, id, filteredComments.map((c) => c._id), anchor, shift));
+  }, [filteredComments]);
 
   const toggleSelectAll = useCallback(() => {
     setSelectedIds((prev) => {
@@ -210,6 +211,17 @@ const AdminCommentManagementPage = () => {
 
   return (
     <div className="cmt-studio">
+      {/* Telefonda tek elle: sıradaki bekleyen yorumu karara bağla */}
+      {focusedComment?.status === "pending" && (
+        <div className="cmt-triage" role="group" aria-label={`${focusedComment.author?.name ?? "Yorum"} için hızlı karar`}>
+          <p><strong>{focusedComment.author?.name}</strong> {focusedComment.content}</p>
+          <div>
+            {[["approve", "Onayla"], ["reject", "Reddet"], ["spam", "Spam"]].map(([action, label]) => (
+              <button key={action} type="button" className={`admin-btn ${action === "approve" ? "admin-btn--primary" : ""}`} disabled={Boolean(busyId)} onClick={() => handleStatusChange(focusedComment._id, action)}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {/* ── Editorial Atelier Masthead ─────────────────────────────────── */}
       <motion.header
         className="cmt-hero"

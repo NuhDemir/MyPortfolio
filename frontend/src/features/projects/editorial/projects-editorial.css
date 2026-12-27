@@ -433,7 +433,7 @@
 .px-arch__wire i { position: absolute; top: 0; left: -40%; width: 40%; height: 100%; background: var(--px-accent); animation: px-wire 1.6s linear infinite; }
 @keyframes px-wire { to { left: 100%; } }
 .px-arch__diagram { margin: 40px 0 0; padding: 20px; border-radius: 16px; background: var(--px-card); box-shadow: inset 0 0 0 1px var(--px-line); }
-.px-arch__diagram img { display: block; width: 100%; height: auto; }
+.px-arch__diagram img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: contain; }
 .px-flow { position: relative; margin-top: 46px; padding-top: 22px; }
 .px-flow__line { position: absolute; left: 0; right: 0; top: 27px; height: 2px; background: var(--px-ink); transform-origin: left; }
 .px-flow__packet { position: absolute; top: 22px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--px-accent); box-shadow: 0 0 18px var(--px-accent); animation: px-packet 4.2s var(--ed-ease-io) infinite; }

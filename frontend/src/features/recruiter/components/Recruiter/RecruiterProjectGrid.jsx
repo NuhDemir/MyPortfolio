@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ExternalLink } from "lucide-react";
 import { useProjectData } from "@features/projects/hooks/useProjectData.js";
@@ -47,7 +47,7 @@ const RecruiterProjectGrid = () => {
     return projectsData.filter((project) =>
       project.tags.includes(activeFilter)
     );
-  }, [activeFilter]);
+  }, [activeFilter, projectsData]);
 
   return (
     <>

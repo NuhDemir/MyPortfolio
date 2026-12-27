@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:">
+<title>Kod çalıştırma alanı</title>
+<script>
+  // Okuyucunun yazdığı kod burada, sitenin çerez/DOM erişimi olmayan yalıtılmış bir
+  // çerçevedeki worker içinde çalışır; 3 saniyede bitmezse durdurulur.
+  const source = `onmessage = ({ data }) => {
+    const logs = [];
+    const text = (value) => { try { return typeof value === "object" ? JSON.stringify(value, null, 2) : String(value); } catch { return String(value); } };
+    const write = (type) => (...args) => { if (logs.length < 500) logs.push({ type, msg: args.map(text).join(" ") }); };
+    const console = { log: write("log"), info: write("info"), warn: write("warn"), error: write("error") };
+    try { new Function("console", data)(console); postMessage({ logs, error: null }); } catch (error) { postMessage({ logs, error: error.message }); }
+  }`;
+  addEventListener("message", ({ data, source: parentWindow, origin }) => {
+    if (parentWindow !== parent || typeof data?.code !== "string") return;
+    const worker = new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
+    const finish = (result) => { clearTimeout(timer); worker.terminate(); parent.postMessage({ id: data.id, ...result }, origin); };
+    const timer = setTimeout(() => finish({ logs: [], error: "Kod 3 saniyede bitmedi; durduruldu." }), 3000);
+    worker.onmessage = (event) => finish(event.data);
+    worker.onerror = (event) => finish({ logs: [], error: event.message });
+    worker.postMessage(data.code);
+  });
+</script>

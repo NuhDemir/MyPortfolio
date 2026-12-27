@@ -6,7 +6,7 @@ const ProjectSEO = ({ project }) => {
   const title = `${getProjectTitle(project)} | Nuh Demir - Projeler`;
   const description = getProjectTagline(project) || "Proje detay sayfasi";
   const image = project?.thumbnailUrl || project?.imageUrl || "";
-  const url = `https://www.nuhdemir.netlify.app/projects/${project.slug || project.id}`;
+  const url = `https://nuhdemir.me/projects/${project.slug || project.id}`;
 
   const schema = {
     "@context": "https://schema.org",
@@ -20,7 +20,7 @@ const ProjectSEO = ({ project }) => {
     author: {
       "@type": "Person",
       name: "Nuh Demir",
-      url: "https://www.nuhdemir.netlify.app",
+      url: "https://nuhdemir.me",
     },
     ...(project?.links?.github && { codeRepository: project.links.github }),
   };

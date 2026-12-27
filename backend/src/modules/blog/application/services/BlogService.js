@@ -1,3 +1,4 @@
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 import { convertMarkdownToHtml } from "../../../../shared/utils/markdown.js";
 import { generateSlug } from "../../../../shared/utils/slug.js";
 
@@ -69,12 +70,11 @@ export class BlogService {
     }
 
     if (!blog) {
-      throw new Error("Blog yazısı bulunamadı veya yayınlanmadı.");
+      throw new HttpError(404, "Blog yazısı bulunamadı veya yayınlanmadı.");
     }
 
+    if (isAdmin) return blog; // yönetici görüntülemesi sayaca yazılmaz
     await this.blogRepository.incrementViews(blog.id);
-
-    if (isAdmin) return blog;
     return {
       ...blog,
       content: convertMarkdownToHtml(blog.content),
@@ -131,13 +131,14 @@ export class BlogService {
     if (payload.isPublished !== undefined) {
       // Normalize to boolean (handles "false" strings from form data)
       payload.isPublished = Boolean(payload.isPublished);
-      payload.status = payload.isPublished ? "published" : "draft";
+      // "scheduled"/"archived" gibi açık durum, isPublished=false yüzünden taslağa düşmesin
+      payload.status ??= payload.isPublished ? "published" : "draft";
     }
 
     const updated = await this.blogRepository.updateById(id, payload);
 
     if (!updated) {
-      throw new Error("Blog yazısı bulunamadı.");
+      throw new HttpError(404, "Blog yazısı bulunamadı.");
     }
 
     return {
@@ -149,7 +150,7 @@ export class BlogService {
   async deleteBlog(id) {
     const result = await this.blogRepository.deleteById(id);
     if (!result) {
-      throw new Error("Blog yazısı bulunamadı.");
+      throw new HttpError(404, "Blog yazısı bulunamadı.");
     }
     return result;
   }
@@ -157,7 +158,7 @@ export class BlogService {
   async likeBlog(id) {
     const result = await this.blogRepository.incrementLikes(id);
     if (!result) {
-      throw new Error("Blog yazısı bulunamadı.");
+      throw new HttpError(404, "Blog yazısı bulunamadı.");
     }
     return result;
   }

@@ -3,7 +3,10 @@ import {
   getAboutAdminContent,
   updateAboutAdminContent,
 } from "../services/aboutService";
+import { trackVersion, untrackVersion } from "@core";
 import { showAdminToast } from "../utils/adminToast.js";
+import { setDirty } from "../utils/dirtyState.js";
+import { describeError } from "../utils/formErrors.js";
 
 const toKeywordsString = (keywords) =>
   Array.isArray(keywords) ? keywords.join(", ") : "";
@@ -51,6 +54,7 @@ export const useAdminAbout = () => {
       const next = createFormDataFromContent(content);
       setFormData(next);
       setBaselineData(next);
+      trackVersion("about", content?.updatedAt);
       setMeta({
         updatedAt: content?.updatedAt ?? null,
         version: content?.version ?? content?.revision ?? null,
@@ -63,6 +67,11 @@ export const useAdminAbout = () => {
   }, []);
 
   useEffect(() => { fetchAbout(); }, [fetchAbout]);
+  useEffect(() => () => untrackVersion("about"), []);
+  useEffect(() => {
+    setDirty("about", isDirty);
+    return () => setDirty("about", false);
+  }, [isDirty]);
 
   // Auto-dismiss inline success banner gently
   useEffect(() => {
@@ -237,7 +246,7 @@ export const useAdminAbout = () => {
       setSuccessMessage("Hakkımda künyesi başarıyla güncellendi.");
       showAdminToast("Hakkımda künyesi kaydedildi.", "success");
     } catch (err) {
-      const msg = err?.message || "Hakkımda içeriği güncellenirken bir hata oluştu.";
+      const msg = describeError(err, "Hakkımda içeriği güncellenirken bir hata oluştu.");
       setError(msg);
       showAdminToast(msg, "error");
     } finally {

@@ -18,6 +18,10 @@ import ProjectModel from "../../../project/infrastructure/persistence/mongoose/P
 import BlogModel from "../../../blog/infrastructure/persistence/mongoose/BlogModel.js";
 import ResourceModel from "../../../resources/infrastructure/persistence/mongoose/ResourceModel.js";
 import SubscriberModel from "../../../newsletter/infrastructure/persistence/mongoose/SubscriberModel.js";
+import { createSingleflight } from "../../../../shared/infrastructure/cache/singleflight.js";
+import { csvRows } from "../../../../shared/csv/csvSafe.js";
+import { redact, redactText } from "../../../../shared/security/redact.js";
+import { getSetting } from "../../../ops/services/settings.service.js";
 import { getSentryStatus } from "../../../../shared/infrastructure/observability/sentry.js";
 import {
   ANALYTICS_TZ,
@@ -123,6 +127,10 @@ const rateVital = (name, val) => {
   return "poor";
 };
 
+/** Yönetici IP'sini istatistikten çıkarmak için geri döndürülemez özet. */
+export const hashOwnerIp = (ip) =>
+  crypto.createHmac("sha256", process.env.ANALYTICS_SALT || process.env.JWT_SECRET || "portfolio").update(`owner|${normalizeIp(ip)}`).digest("hex").slice(0, 32);
+
 export class AnalyticsService {
   constructor() {
     this.posthogKey = process.env.POSTHOG_API_KEY?.trim() || "";
@@ -135,9 +143,9 @@ export class AnalyticsService {
         })
       : null;
 
-    this.cacheTtlSec = Number(process.env.ANALYTICS_CACHE_TTL_SEC) || 60;
+    this.singleflight = createSingleflight();
     this.cache = new NodeCache({
-      stdTTL: this.cacheTtlSec,
+      stdTTL: 60,
       checkperiod: 90,
       useClones: false,
     });
@@ -151,7 +159,7 @@ export class AnalyticsService {
       hits: stats.hits,
       misses: stats.misses,
       hitRatePct: total ? Number(((stats.hits / total) * 100).toFixed(1)) : 0,
-      ttlSec: this.cacheTtlSec,
+      ttlSec: getSetting("analyticsCacheTtlSec"),
     };
   }
 
@@ -169,6 +177,10 @@ export class AnalyticsService {
     const visitorHash = hashVisitor(ip, ua);
     const geo = bot ? { country: "", region: "", city: "" } : resolveGeo(ip);
 
+    // Site sahibinin kendi ziyaretleri (IP özeti panelden eklenir; ham IP tutulmaz)
+    if (getSetting("excludedIpHashes").includes(hashOwnerIp(ip))) return { accepted: 0, bot, excluded: true };
+
+    const blocklist = getSetting("referrerBlocklist");
     const list = Array.isArray(events) ? events.slice(0, 25) : events ? [events] : [];
     if (!list.length) return { accepted: 0, bot };
 
@@ -183,6 +195,7 @@ export class AnalyticsService {
       const device = parseDevice(ua, raw);
       const referrer = cleanStr(raw.referrer, 320);
       const referrerHost = extractHost(referrer);
+      if (referrerHost && blocklist.some((host) => referrerHost === host || referrerHost.endsWith(`.${host}`))) continue;
       const sessionId = cleanStr(raw.sessionId, 64) || visitorHash;
 
       const doc = {
@@ -220,7 +233,7 @@ export class AnalyticsService {
         eventName: type === "event" ? cleanStr(raw.eventName, 80) : "",
         meta:
           ["event", "vital"].includes(type) && raw.meta && typeof raw.meta === "object"
-            ? raw.meta
+            ? redact(raw.meta, 0, { maxItems: 20, maxDepth: 3 })
             : null,
         device,
         geo,
@@ -253,13 +266,14 @@ export class AnalyticsService {
                     ? "page_engagement"
                     : d.eventName,
             properties: {
-              $current_url: d.path,
-              $referrer: d.referrer || undefined,
+              // Koşulsuz maskeleme: şehir/IP/sorgu parametresi üçüncü tarafa gitmez
+              $ip: null,
+              $current_url: redactText(d.path),
+              $referring_domain: d.referrerHost || undefined,
               device_type: d.device.type,
               browser: d.device.browser,
               os: d.device.os,
               country: d.geo.country || undefined,
-              city: d.geo.city || undefined,
               duration_ms: d.durationMs || undefined,
               scroll_depth: d.scrollDepth || undefined,
               vital_value: d.vital?.name ? d.vital.value : undefined,
@@ -296,6 +310,11 @@ export class AnalyticsService {
       }
     }
 
+    // Aynı anda gelen istekler ağır toplamayı bir kez çalıştırır
+    return this.singleflight(cacheKey, () => this.computeOverview(span, cacheKey));
+  }
+
+  async computeOverview(span, cacheKey) {
     const nowTz = dayjs().tz(ANALYTICS_TZ);
     const now = nowTz.toDate();
     const sinceTz = nowTz.subtract(span, "day").startOf("day");
@@ -754,7 +773,7 @@ export class AnalyticsService {
       sentry: getSentryStatus(),
     };
 
-    this.cache.set(cacheKey, payload);
+    this.cache.set(cacheKey, payload, getSetting("analyticsCacheTtlSec"));
 
     return {
       ...payload,
@@ -1033,7 +1052,7 @@ export class AnalyticsService {
 
     const parser = new Json2CsvParser({ fields, defaultValue: "" });
     const csvBody = rows.length
-      ? parser.parse(rows)
+      ? parser.parse(csvRows(rows))
       : fields.map((f) => `"${f.label}"`).join(",");
 
     return {

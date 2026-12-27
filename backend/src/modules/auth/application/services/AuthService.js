@@ -1,12 +1,12 @@
 import crypto from "node:crypto";
-import bcrypt from "bcryptjs";
-import { User } from "../../domain/entities/User.js";
 import {
   generateTotpSecret,
+  matchTotpStep,
   verifyTotp,
   buildOtpauthUrl,
 } from "../../infrastructure/security/TotpService.js";
-import SecretBox from "../../infrastructure/security/SecretBox.js";
+import SecretBox, { resolveTwoFactorKeys } from "../../infrastructure/security/SecretBox.js";
+import { HttpError } from "../../../../shared/errors/HttpError.js";
 import { qrSvgDataUrl } from "../../infrastructure/security/QrCode.js";
 import {
   getWebAuthnConfig,
@@ -23,6 +23,7 @@ const SESSION_TTL_MS = () => {
 
 // Rotasyondan sonra eski refresh token'a tanınan çok-sekme yarış toleransı
 const REFRESH_GRACE_MS = 60 * 1000;
+const SUDO_TTL_MS = 10 * 60 * 1000;
 
 const sha256Hex = (value) =>
   crypto.createHash("sha256").update(String(value)).digest("hex");
@@ -47,17 +48,15 @@ export class AuthService {
     const user = await this.userRepository.findByIdentity(identity);
 
     if (!user || user.isActive === false) {
-      throw new Error("Kullanıcı bulunamadı veya bilgiler hatalı.");
+      throw new HttpError(401, "Kullanıcı bulunamadı veya bilgiler hatalı.", { code: "BAD_CREDENTIALS" });
     }
 
-    const isLocked = user.lockUntil && user.lockUntil > Date.now();
-    if (isLocked) {
-      throw new Error("Hesabınız geçici olarak kilitlendi. Lütfen daha sonra deneyin.");
-    }
+    this.assertNotLocked(user);
 
     const isMatch = await this.passwordHasher.compare(password, user.password);
     if (!isMatch) {
-      throw new Error("Kullanıcı adı veya şifre yanlış.");
+      await this.userRepository.registerFailedLogin?.(user.id);
+      throw new HttpError(401, "Kullanıcı adı veya şifre yanlış.", { code: "BAD_CREDENTIALS" });
     }
 
     // 2FA (TOTP) VEYA passkey varsa ilk adımı tamamla: oturum yok, pre-token ver.
@@ -69,8 +68,15 @@ export class AuthService {
         twoFactorRequired: true,
         preToken: this.tokenService.signPre2faToken({ id: user.id, challenge: webauthn }),
         passkeyAvailable: hasPasskeys,
+        codeAvailable: Boolean(user.twoFactor?.enabled),
         ...(webauthn && {
-          webauthn: { challenge: webauthn, rpId: getWebAuthnConfig().rpId },
+          webauthn: {
+            challenge: webauthn,
+            rpId: getWebAuthnConfig().rpId,
+            allowCredentials: user.webAuthnCredentials.map((item) => ({ type: "public-key", id: item.credentialId, transports: item.transports ?? [] })),
+            userVerification: "preferred",
+            timeout: 60_000,
+          },
         }),
       };
     }
@@ -78,32 +84,78 @@ export class AuthService {
     return this.completeLogin(user, { ip, userAgent });
   }
 
-  /** 2FA kodu doğrula → tam login. Kod yanlışsa hesap kilidi login ile aynı. */
-  async verifyTwoFactor({ preToken, code, ip, userAgent }) {
-    const decoded = this.tokenService.verify(preToken);
-    if (decoded.typ !== "pre2fa") {
-      throw new Error("Geçersiz doğrulama token'ı.");
+  assertNotLocked(user) {
+    if (user.lockUntil && new Date(user.lockUntil).getTime() > Date.now()) {
+      throw new HttpError(423, "Hesabınız geçici olarak kilitlendi. Lütfen daha sonra deneyin.", { code: "ACCOUNT_LOCKED" });
     }
+  }
 
+  verifyPreToken(preToken) {
+    let decoded = null;
+    try {
+      decoded = this.tokenService.verify(preToken);
+    } catch {
+      // süresi dolmuş/bozuk → aşağıdaki tek hata
+    }
+    if (decoded?.typ !== "pre2fa") {
+      throw new HttpError(401, "Doğrulama adımının süresi doldu. Şifrenizle yeniden giriş yapın.", { code: "PRE_TOKEN_EXPIRED" });
+    }
+    return decoded;
+  }
+
+  /** 2FA kodu doğrula → tam login. Hatalı kodlar hesap kilidi sayacına işler. */
+  async verifyTwoFactor({ preToken, code, ip, userAgent }) {
+    const decoded = this.verifyPreToken(preToken);
     const user = await this.userRepository.findById(decoded.id);
     if (!user || user.isActive === false || !user.twoFactor?.enabled) {
-      throw new Error("Kullanıcı bulunamadı veya 2FA kapalı.");
+      throw new HttpError(401, "Kullanıcı bulunamadı veya 2FA kapalı.", { code: "TWO_FACTOR_UNAVAILABLE" });
     }
+    this.assertNotLocked(user);
 
-    const secret = this.decryptSecret(user.twoFactor.secret);
-    const normalizedCode = String(code ?? "").trim();
+    const result = await this.verifySecondFactor(user, code);
+    const session = await this.completeLogin(user, { ip, userAgent });
+    return { ...session, ...result };
+  }
 
-    const isTotpValid = secret && verifyTotp(secret, normalizedCode);
+  /**
+   * TOTP veya yedek kodu doğrular ve ATOMİK olarak tüketir.
+   * Başarı: { method, recoveryCodesLeft, twoFactorNeedsReset }.
+   */
+  async verifySecondFactor(user, code) {
+    const opened = this.openSecret(user.twoFactor.secret);
+    const step = opened ? matchTotpStep(opened.value, code) : null;
 
-    if (!isTotpValid) {
-      // Yedek kod denemesi: eşleşen hash'i bul ve tüket
-      const used = await this.consumeRecoveryCode(user, normalizedCode);
-      if (!used) {
-        throw new Error("Doğrulama kodu hatalı veya süresi geçmiş.");
+    if (step !== null) {
+      const fresh = await this.userRepository.consumeTotpStep(user.id, step);
+      if (!fresh) {
+        throw new HttpError(401, "Bu kod az önce kullanıldı. Authenticator'daki bir sonraki kodu bekleyin.", { code: "TOTP_REPLAYED" });
       }
+      // Eski anahtarla şifrelenmişse güncel anahtara taşı
+      if (opened.keyIndex > 0) {
+        await this.userRepository.updateTwoFactor(user.id, { secret: this.encryptSecret(opened.value) });
+      }
+      return { method: "totp", twoFactorNeedsReset: false };
     }
 
-    return this.completeLogin(user, { ip, userAgent });
+    if (await this.consumeRecoveryCode(user, code)) {
+      return {
+        method: "recovery",
+        recoveryCodesLeft: Math.max(0, user.twoFactor.recoveryCodes.length - 1),
+        twoFactorNeedsReset: !opened,
+      };
+    }
+
+    await this.userRepository.registerFailedLogin?.(user.id);
+
+    if (!opened) {
+      // Kod yanlış değil: sunucu kayıtlı secret'ı açamıyor (anahtar uyuşmazlığı)
+      throw new HttpError(
+        409,
+        "Sunucu kayıtlı 2FA anahtarını çözemiyor (şifreleme anahtarı değişmiş). Yedek kodla girip 2FA'yı yeniden kurun.",
+        { code: "TWO_FACTOR_KEY_MISMATCH" },
+      );
+    }
+    throw new HttpError(401, "Doğrulama kodu hatalı veya süresi geçmiş.", { code: "BAD_CODE" });
   }
 
   /** Oturum oluştur + access/refresh token çifti üret. */
@@ -144,6 +196,7 @@ export class AuthService {
 
     if (this.userRepository.updateLastLogin) {
       try {
+        // lastLogin + başarısız deneme sayacını sıfırlar
         await this.userRepository.updateLastLogin(user.id);
       } catch {
         // lastLogin güncellemesi akışı bloklamasın
@@ -165,18 +218,18 @@ export class AuthService {
    * önceki hash ancak 60 sn grace penceresi içinde kabul edilir (çok sekme yarışı).
    * İkisine de uymayan token → çalıntı/tekrar oynatma şüphesi → oturum KAPATILIR.
    */
-  async refresh({ refreshToken, ip }) {
+  async refresh({ refreshToken }) {
     const decoded = this.tokenService.verifyRefresh(refreshToken);
     if (decoded.typ !== "refresh") {
-      throw new Error("Geçersiz refresh token.");
+      throw new HttpError(401, "Geçersiz refresh token.");
     }
 
     const user = await this.userRepository.findById(decoded.id);
     if (!user || user.isActive === false) {
-      throw new Error("Kullanıcı bulunamadı.");
+      throw new HttpError(404, "Kullanıcı bulunamadı.");
     }
     if (decoded.v !== (user.tokenVersion ?? 0)) {
-      throw new Error("Oturum geçersiz kılınmış. Lütfen tekrar giriş yapın.");
+      throw new HttpError(401, "Oturum geçersiz kılınmış. Lütfen tekrar giriş yapın.");
     }
 
     let newRefreshToken = refreshToken;
@@ -185,7 +238,7 @@ export class AuthService {
       const session = await this.sessionRepository.findByJti(decoded.jti);
 
       if (!session) {
-        throw new Error("Oturum kapatılmış. Lütfen tekrar giriş yapın.");
+        throw new HttpError(401, "Oturum kapatılmış. Lütfen tekrar giriş yapın.");
       }
 
       const presentedHash = sha256Hex(refreshToken);
@@ -200,8 +253,7 @@ export class AuthService {
         if (!matchesCurrent && !withinGrace) {
           // Replay: token'ın bir kopyası başka bir yerde dolaşıyor — güvenlik kapatma
           await this.sessionRepository.delete(decoded.jti);
-          throw new Error(
-            "Refresh token tekrar oynatıldı. Güvenlik nedeniyle oturum kapatıldı; lütfen tekrar giriş yapın."
+          throw new HttpError(401, "Refresh token tekrar oynatıldı. Güvenlik nedeniyle oturum kapatıldı; lütfen tekrar giriş yapın."
           );
         }
       }
@@ -257,7 +309,7 @@ export class AuthService {
     // Kullanıcı yalnızca kendi oturumunu kapatabilir
     const sessions = await this.sessionRepository.listForUser(userId);
     if (!sessions.some((session) => session.jti === jti)) {
-      throw new Error("Oturum bulunamadı.");
+      throw new HttpError(404, "Oturum bulunamadı.");
     }
     await this.sessionRepository.delete(jti);
     return { success: true };
@@ -268,14 +320,13 @@ export class AuthService {
   /** Adım 1: secret üret, pending olarak sakla, otpauth URI döndür. */
   async setupTwoFactor(userId) {
     const user = await this.userRepository.findById(userId);
-    if (!user) throw new Error("Kullanıcı bulunamadı.");
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
     if (user.twoFactor?.enabled) {
-      throw new Error("2FA zaten etkin.");
+      throw new HttpError(409, "2FA zaten etkin.");
     }
 
     const secret = generateTotpSecret();
     await this.userRepository.updateTwoFactor(userId, {
-      ...user.twoFactor,
       pendingSecret: this.encryptSecret(secret),
     });
 
@@ -300,49 +351,108 @@ export class AuthService {
   /** Adım 2: pending secret ile kodu doğrula → etkinleştir + yedek kodlar üret. */
   async enableTwoFactor(userId, code) {
     const user = await this.userRepository.findById(userId);
-    if (!user) throw new Error("Kullanıcı bulunamadı.");
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
     if (!user.twoFactor?.pendingSecret) {
-      throw new Error("Önce 2FA kurulumunu başlatın.");
+      throw new HttpError(400, "Önce 2FA kurulumunu başlatın.");
     }
 
     const secret = this.decryptSecret(user.twoFactor.pendingSecret);
-    if (!secret || !verifyTotp(secret, String(code ?? "").trim())) {
-      throw new Error("Doğrulama kodu hatalı. Authenticator'ı tekrar kontrol edin.");
+    if (!secret || !verifyTotp(secret, code)) {
+      throw new HttpError(400, "Doğrulama kodu hatalı. Telefonunuzun saatinin otomatik ayarlandığını kontrol edin.");
     }
 
-    // 5 yedek kod: düz metin bir kez döndürülür, DB'de bcrypt hash olarak tutulur
-    const plainCodes = Array.from({ length: 5 }, () =>
-      crypto.randomBytes(5).toString("hex").replace(/(.{4})/g, "$1-").replace(/-$/, "").toUpperCase()
-    );
-    const hashedCodes = await Promise.all(plainCodes.map((c) => bcrypt.hash(c, 10)));
-
+    const { plainCodes, hashedCodes } = await this.generateRecoveryCodes();
     await this.userRepository.updateTwoFactor(userId, {
       enabled: true,
       secret: user.twoFactor.pendingSecret,
       pendingSecret: null,
       recoveryCodes: hashedCodes,
+      lastUsedStep: 0,
     });
 
     return { recoveryCodes: plainCodes };
   }
 
-  async disableTwoFactor(userId, code) {
+  /** 8 yedek kod: düz metin yalnız bir kez döner, DB'de bcrypt hash durur. */
+  async generateRecoveryCodes(count = 8) {
+    const plainCodes = Array.from({ length: count }, () =>
+      crypto.randomBytes(6).toString("hex").toUpperCase().replace(/(.{4})(?=.)/g, "$1-")
+    );
+    const hashedCodes = await Promise.all(plainCodes.map((code) => this.passwordHasher.hash(code)));
+    return { plainCodes, hashedCodes };
+  }
+
+  /** Eski yedek kodların tamamını geçersiz kılıp yenilerini üretir. */
+  async regenerateRecoveryCodes(userId, code) {
     const user = await this.userRepository.findById(userId);
-    if (!user) throw new Error("Kullanıcı bulunamadı.");
-    if (!user.twoFactor?.enabled) {
-      throw new Error("2FA zaten kapalı.");
+    if (!user?.twoFactor?.enabled) throw new HttpError(400, "2FA etkin değil.");
+    await this.verifySecondFactor(user, code);
+    const { plainCodes, hashedCodes } = await this.generateRecoveryCodes();
+    await this.userRepository.updateTwoFactor(userId, { recoveryCodes: hashedCodes });
+    return { recoveryCodes: plainCodes };
+  }
+
+  async securityStatus(userId) {
+    const user = await this.userRepository.findById(userId);
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
+    const enabled = Boolean(user.twoFactor?.enabled);
+    return {
+      twoFactorEnabled: enabled,
+      twoFactorReadable: enabled ? Boolean(this.openSecret(user.twoFactor.secret)) : null,
+      recoveryCodesLeft: enabled ? user.twoFactor.recoveryCodes.length : 0,
+      passkeyCount: user.webAuthnCredentials?.length ?? 0,
+    };
+  }
+
+  /** Şifre değişimi: diğer tüm oturumlar kapanır, çağıran yeniden giriş yapar. */
+  async changePassword(userId, { currentPassword, newPassword }) {
+    const user = await this.userRepository.findById(userId, { includePassword: true });
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
+    if (!(await this.passwordHasher.compare(currentPassword, user.password))) {
+      await this.userRepository.registerFailedLogin?.(userId);
+      throw new HttpError(401, "Mevcut şifre yanlış.");
+    }
+    if (currentPassword === newPassword) throw new HttpError(400, "Yeni şifre eskisiyle aynı olamaz.");
+    await this.userRepository.updatePassword(userId, await this.passwordHasher.hash(newPassword));
+    return this.logoutAll(userId);
+  }
+
+  /** Sudo modu: hassas işlemler için şifre veya 2FA kodunu yeniden ister. */
+  async elevateSession(userId, sessionId, { password, code }) {
+    if (!sessionId || !this.sessionRepository) throw new HttpError(400, "Sudo modu için etkin oturum gerekli.");
+    const user = await this.userRepository.findById(userId, { includePassword: true });
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
+    this.assertNotLocked(user);
+
+    if (user.twoFactor?.enabled) {
+      if (!code) throw new HttpError(400, "Authenticator kodu gerekli.", { code: "SUDO_CODE_REQUIRED" });
+      await this.verifySecondFactor(user, code);
+    } else if (!password || !(await this.passwordHasher.compare(password, user.password))) {
+      await this.userRepository.registerFailedLogin?.(userId);
+      throw new HttpError(401, "Şifre yanlış.");
     }
 
-    const secret = this.decryptSecret(user.twoFactor.secret);
-    if (!secret || !verifyTotp(secret, String(code ?? "").trim())) {
-      throw new Error("Doğrulama kodu hatalı.");
+    const sudoUntil = new Date(Date.now() + SUDO_TTL_MS);
+    await this.sessionRepository.setSudo(sessionId, sudoUntil);
+    return { sudoUntil };
+  }
+
+  async disableTwoFactor(userId, code) {
+    const user = await this.userRepository.findById(userId);
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
+    if (!user.twoFactor?.enabled) {
+      throw new HttpError(409, "2FA zaten kapalı.");
     }
+
+    // Yedek kod da kabul edilir: telefon kaybı / anahtar uyuşmazlığında çıkış yolu
+    await this.verifySecondFactor(user, code);
 
     await this.userRepository.updateTwoFactor(userId, {
       enabled: false,
       secret: null,
       pendingSecret: null,
       recoveryCodes: [],
+      lastUsedStep: 0,
     });
 
     return { success: true };
@@ -353,7 +463,7 @@ export class AuthService {
   /** Kayıt seçenekleri üret + challenge'ı kullanıcı dokümanına yaz. */
   async webauthnRegisterOptions(userId) {
     const user = await this.userRepository.findById(userId);
-    if (!user) throw new Error("Kullanıcı bulunamadı.");
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
 
     const { rpId } = getWebAuthnConfig();
     const challenge = generateWebAuthnChallenge();
@@ -372,9 +482,9 @@ export class AuthService {
   /** Kayıt doğrula → credential'ı sakla, challenge'ı tüket. */
   async webauthnRegisterVerify(userId, credential) {
     const user = await this.userRepository.findById(userId);
-    if (!user) throw new Error("Kullanıcı bulunamadı.");
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
     if (!user.webauthnChallenge) {
-      throw new Error("Passkey kaydı başlatılmamış. Önce kurulumu açın.");
+      throw new HttpError(400, "Passkey kaydı başlatılmamış. Önce kurulumu açın.");
     }
 
     const stored = verifyRegistration({
@@ -394,7 +504,7 @@ export class AuthService {
 
   async webauthnListCredentials(userId) {
     const user = await this.userRepository.findById(userId);
-    if (!user) throw new Error("Kullanıcı bulunamadı.");
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
     return (user.webAuthnCredentials ?? []).map((item) => ({
       credentialId: item.credentialId,
       transports: item.transports ?? [],
@@ -404,13 +514,13 @@ export class AuthService {
 
   async webauthnRemoveCredential(userId, credentialId) {
     const user = await this.userRepository.findById(userId);
-    if (!user) throw new Error("Kullanıcı bulunamadı.");
+    if (!user) throw new HttpError(404, "Kullanıcı bulunamadı.");
 
     const remaining = (user.webAuthnCredentials ?? []).filter(
       (item) => item.credentialId !== credentialId
     );
     if (remaining.length === (user.webAuthnCredentials ?? []).length) {
-      throw new Error("Passkey bulunamadı.");
+      throw new HttpError(404, "Passkey bulunamadı.");
     }
 
     await this.userRepository.updateWebAuthn(userId, { credentials: remaining });
@@ -419,17 +529,14 @@ export class AuthService {
 
   /** Passkey ile login'in ikinci adımı: pre-token'taki challenge + assertion. */
   async webauthnLoginVerify({ preToken, credential, ip, userAgent }) {
-    const decoded = this.tokenService.verify(preToken);
-    if (decoded.typ !== "pre2fa") {
-      throw new Error("Geçersiz doğrulama token'ı.");
-    }
+    const decoded = this.verifyPreToken(preToken);
     if (!decoded.wa) {
-      throw new Error("Bu oturum passkey için başlatılmamış.");
+      throw new HttpError(401, "Bu oturum passkey için başlatılmamış.");
     }
 
     const user = await this.userRepository.findById(decoded.id);
     if (!user || user.isActive === false) {
-      throw new Error("Kullanıcı bulunamadı.");
+      throw new HttpError(404, "Kullanıcı bulunamadı.");
     }
 
     const result = verifyAssertion({
@@ -452,21 +559,18 @@ export class AuthService {
 
   // ── Yardımcılar ──────────────────────────────────────────────────────────
 
+  /**
+   * Yedek kodu tüket. Silme koşullu ($pull + eşleşme) olduğundan aynı kodla
+   * gelen eşzamanlı isteklerden yalnızca BİRİ başarılı olur.
+   */
   async consumeRecoveryCode(user, code) {
-    const normalized = String(code ?? "").trim().toUpperCase();
-    if (!normalized) return false;
+    const bare = String(code ?? "").toUpperCase().replace(/[^0-9A-F]/g, "");
+    if (bare.length !== 10 && bare.length !== 12) return false;
+    const normalized = bare.replace(/(.{4})(?=.)/g, "$1-");
 
-    const { recoveryCodes } = user.twoFactor;
-    for (const hashed of recoveryCodes) {
-      // eslint-disable-next-line no-await-in-loop
-      const matches = await bcrypt.compare(normalized, hashed);
-      if (matches) {
-        const remaining = recoveryCodes.filter((c) => c !== hashed);
-        await this.userRepository.updateTwoFactor(user.id, {
-          ...user.twoFactor,
-          recoveryCodes: remaining,
-        });
-        return true;
+    for (const hashed of user.twoFactor.recoveryCodes) {
+      if (await this.passwordHasher.compare(normalized, hashed)) {
+        return this.userRepository.consumeRecoveryCode(user.id, hashed);
       }
     }
     return false;
@@ -476,9 +580,13 @@ export class AuthService {
     return this.secretBox ? this.secretBox.encrypt(plain) : plain;
   }
 
-  decryptSecret(payload) {
+  openSecret(payload) {
     if (!payload) return null;
-    return this.secretBox ? this.secretBox.decrypt(payload) : payload;
+    return this.secretBox ? this.secretBox.open(payload) : { value: payload, keyIndex: 0 };
+  }
+
+  decryptSecret(payload) {
+    return this.openSecret(payload)?.value ?? null;
   }
 
   formatUser(user) {
@@ -497,12 +605,12 @@ export class AuthService {
   async registerAdmin({ username, email, password, ip, userAgent }) {
     const existingUser = await this.userRepository.findByIdentity(username);
     if (existingUser) {
-      throw new Error("Kullanıcı adı zaten mevcut.");
+      throw new HttpError(409, "Kullanıcı adı zaten mevcut.");
     }
 
     const existingEmail = await this.userRepository.findByEmail(email);
     if (existingEmail) {
-      throw new Error("Email adresi zaten kayıtlı.");
+      throw new HttpError(409, "Email adresi zaten kayıtlı.");
     }
 
     const hashedPassword = await this.passwordHasher.hash(password);
@@ -522,14 +630,14 @@ export const createAuthService = ({
   passwordHasher,
   tokenService,
   sessionRepository = null,
-  secretKey = process.env.JWT_SECRET,
+  twoFactorKeys = resolveTwoFactorKeys(),
 }) =>
   new AuthService({
     userRepository,
     passwordHasher,
     tokenService,
     sessionRepository,
-    secretBox: secretKey ? new SecretBox(secretKey) : null,
+    secretBox: twoFactorKeys.length ? new SecretBox(twoFactorKeys) : null,
   });
 
 export default AuthService;

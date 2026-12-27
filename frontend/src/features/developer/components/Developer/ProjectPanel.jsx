@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "motion/react";
 import "./style/ProjectPanel.css";
 import { Github, ExternalLink } from "lucide-react";

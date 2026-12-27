@@ -1,3 +1,4 @@
+import { inTransaction } from "../../../../../shared/infrastructure/database/transaction.js";
 import asyncHandler from "express-async-handler";
 import listBlogsUseCase from "../../../application/use-cases/listBlogs.use-case.js";
 import getBlogUseCase from "../../../application/use-cases/getBlog.use-case.js";
@@ -9,10 +10,15 @@ import exportBlogsJsonUseCase from "../../../application/use-cases/exportBlogsJs
 import likeBlogUseCase from "../../../application/use-cases/likeBlog.use-case.js";
 
 export const createBlogController = (dependencies) => {
+  /** Değişiklik öncesi sürüm kaydı; asıl yazmayla aynı transaction içindedir. */
+  const snapshot = async (req, reason) => {
+    const previous = await dependencies.blogRepository?.findById(req.params.id);
+    if (previous) await dependencies.blogTransferService?.recordRevision(previous, { reason, actorId: req.user?.id ?? null });
+  };
+
   const list = asyncHandler(async (req, res) => {
     const isAdmin = req.user?.role === "admin";
     const blogs = await listBlogsUseCase({ isAdmin }, dependencies);
-    console.log(`[Blog Controller] List returned ${blogs.length} blogs (admin=${isAdmin})`);
     res.json(blogs);
   });
 
@@ -34,14 +40,6 @@ export const createBlogController = (dependencies) => {
       author: req.user.id,
     };
 
-    console.log("[Blog Controller] Create payload received:", {
-      title: payload.title,
-      contentLength: payload.content?.length,
-      category: payload.category,
-      tags: payload.tags,
-      isPublished: payload.isPublished,
-      hasThumbnail: !!req.file?.path || !!req.body.thumbnailUrl,
-    });
 
     if (req.file?.path) {
       payload.thumbnail = req.file.path;
@@ -50,7 +48,6 @@ export const createBlogController = (dependencies) => {
     }
 
     const blog = await createBlogUseCase(payload, dependencies);
-    console.log("[Blog Controller] Blog created:", { id: blog.id, slug: blog.slug, title: blog.title });
     res.status(201).json(blog);
   });
 
@@ -65,32 +62,18 @@ export const createBlogController = (dependencies) => {
       payload.thumbnail = req.body.thumbnailUrl;
     }
 
-    if (dependencies.blogTransferService && dependencies.blogRepository) {
-      const prev = await dependencies.blogRepository.findById(req.params.id);
-      if (prev) {
-        await dependencies.blogTransferService.recordRevision(prev, {
-          reason: "update",
-          actorId: req.user?.id ?? req.user?._id?.toString?.() ?? null,
-        });
-      }
-    }
-
-    const blog = await updateBlogUseCase(req.params.id, payload, dependencies);
+    const blog = await inTransaction(async () => {
+      await snapshot(req, "update");
+      return updateBlogUseCase(req.params.id, payload, dependencies);
+    });
     res.json(blog);
   });
 
   const remove = asyncHandler(async (req, res) => {
-    if (dependencies.blogTransferService && dependencies.blogRepository) {
-      const prev = await dependencies.blogRepository.findById(req.params.id);
-      if (prev) {
-        await dependencies.blogTransferService.recordRevision(prev, {
-          reason: "delete",
-          actorId: req.user?.id ?? req.user?._id?.toString?.() ?? null,
-        });
-      }
-    }
-
-    const result = await deleteBlogUseCase(req.params.id, dependencies);
+    const result = await inTransaction(async () => {
+      await snapshot(req, "delete");
+      return deleteBlogUseCase(req.params.id, dependencies);
+    });
     res.json(result);
   });
 

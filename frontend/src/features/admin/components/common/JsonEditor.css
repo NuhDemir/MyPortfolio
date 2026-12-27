@@ -116,6 +116,12 @@
 .json-boolean  { color: #cf222e; }
 .json-null     { color: #6e7781; }
 .json-bracket  { color: var(--ds-fg); }
+.theme-dark .json-key, .ds-dark .json-key { color: #8ab8ff; }
+.theme-dark .json-string, .ds-dark .json-string { color: #b8dba0; }
+.theme-dark .json-number, .ds-dark .json-number { color: #f0b37e; }
+.theme-dark .json-boolean, .ds-dark .json-boolean { color: #ff938a; }
+.theme-dark .json-null, .ds-dark .json-null { color: #a3a9b3; }
+.theme-dark .json-editor__textarea::selection, .ds-dark .json-editor__textarea::selection { background: rgb(255 255 255 / 20%); }
 
 /* ── Responsive ─────────────────────────────────────────────────────────── */
 @media (max-width: 640px) {

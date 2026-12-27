@@ -1,10 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { CustomEase } from "gsap/CustomEase";
 import { useTheme } from "@core";
+import { onFirstInteraction } from "@core/utils/whenIdle.js";
 import { useSoundCloudCore } from "@shared";
 import { useSoundCloudAudioPort } from "../room/application/audioPort.js";
 import { hasWebGL } from "../v3/hooks.js";
@@ -13,13 +14,13 @@ import { prefetchArtwork } from "@shared/editorial/imageStore.js";
 import { usePalette } from "@shared/editorial/usePalette.js";
 import { useDiscScroll } from "./application/useDiscScroll.js";
 import { useDiscKeyboard } from "./application/useDiscKeyboard.js";
+import DiscPoster from "./ui/DiscPoster.jsx";
 import DiscAmbience from "./ui/DiscAmbience.jsx";
 import DiscMeta from "./ui/DiscMeta.jsx";
 import DiscNav from "./ui/DiscNav.jsx";
 import DiscPlayer from "./ui/DiscPlayer.jsx";
 import DiscIndex from "./ui/DiscIndex.jsx";
 import {
-  DiscStageSkeleton,
   EditorialCursor,
   FirstVisitHint,
   MagneticWrap,
@@ -52,11 +53,15 @@ const DiscHome = ({ onIsPlayingChange }) => {
   const night = theme === "dark";
   const reduced = !!useReducedMotion();
   const { commands } = useSoundCloudAudioPort(sc, { reduced });
-  const [webgl] = useState(() => typeof window !== "undefined" && hasWebGL());
+  const [sceneReady, setSceneReady] = useState(false);
   const [webglLost, setWebglLost] = useState(false);
 
   const { requestLoad, reloadPlaylist } = sc;
-  useEffect(() => { requestLoad?.(); }, [requestLoad]);
+  const [touched, setTouched] = useState(false);
+  useEffect(() => onFirstInteraction(() => {
+    setTouched(true);
+    requestLoad?.();
+  }), [requestLoad]);
 
   /* ── Tracks ───────────────────────────────────────────────────────────── */
   const loading = sc.playlist.length === 0;
@@ -83,6 +88,9 @@ const DiscHome = ({ onIsPlayingChange }) => {
   const [indexOpen, setIndexOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [hoveredDisc, setHoveredDisc] = useState(null);
+  // Sahne ilk etkileşimde (ya da parça bağlantısıyla gelince) kurulur
+  const wantsScene = touched || focused != null;
+  const showFallback = wantsScene && (webglLost || !hasWebGL());
   const [showOnboard, setShowOnboard] = useState(() => {
     if (typeof window === "undefined") return false;
     try { return !window.localStorage.getItem(ONBOARD_KEY); } catch { return false; }
@@ -256,19 +264,27 @@ const DiscHome = ({ onIsPlayingChange }) => {
   const palette = usePalette(shown?.art);
   const tone = focused != null ? (palette.isDark ? "dark" : "light") : night ? "dark" : "light";
 
+  // Komşu kapakların renk analizi ziyaretçi gezinmeye başlayınca yapılır
   useEffect(() => {
+    if (!touched) return;
     const near = [];
     for (let i = centered - 3; i <= centered + 3; i += 1) {
       const idx = ((i % tracks.length) + tracks.length) % tracks.length;
       if (tracks[idx]?.art) near.push(tracks[idx].art);
     }
     prefetchArtwork(near);
-  }, [centered, tracks]);
+  }, [centered, touched, tracks]);
 
   // Pattern parallax follows scroll track (no React renders).
   const ambRef = useRef(null);
   useEffect(() => {
-    const tick = () => ambRef.current?.style.setProperty("--dh-shift", `${(position.current * 140).toFixed(1)}px`);
+    let last = "";
+    const tick = () => {
+      const shift = `${(position.current * 140).toFixed(1)}px`;
+      if (shift === last || !ambRef.current) return; // boştayken stil hesabı tetiklenmesin
+      last = shift;
+      ambRef.current.style.setProperty("--dh-shift", shift);
+    };
     gsap.ticker.add(tick);
     return () => gsap.ticker.remove(tick);
   }, [position]);
@@ -299,11 +315,7 @@ const DiscHome = ({ onIsPlayingChange }) => {
   });
 
   const handleToggleTheme = useCallback((el) => {
-    if (typeof document !== "undefined" && !reduced && typeof document.startViewTransition === "function") {
-      document.startViewTransition(() => toggleTheme(el));
-      return;
-    }
-    toggleTheme(el);
+    toggleTheme(reduced ? null : el);
   }, [reduced, toggleTheme]);
 
   const cursorLabel = useMemo(() => {
@@ -322,7 +334,7 @@ const DiscHome = ({ onIsPlayingChange }) => {
 
   return (
     <section
-      className={`dh tone-${tone} ${night ? "is-night" : "is-day"} ${focused != null ? "is-focus" : "is-browse"} ${loading ? "is-loading" : ""}`}
+      className={`dh ${touched ? "is-touched" : ""} tone-${tone} ${night ? "is-night" : "is-day"} ${focused != null ? "is-focus" : "is-browse"} ${loading ? "is-loading" : ""}`}
       style={style}
       aria-label="Nuh Demir — müzik ve yazılım"
     >
@@ -332,8 +344,11 @@ const DiscHome = ({ onIsPlayingChange }) => {
       <div className="dh-scroller" ref={scroll.wrapperRef}>
         <div className="dh-track" ref={scroll.contentRef} style={{ height: `calc(100dvh + ${scroll.trackHeight}px)` }}>
           <div className="dh-stage">
-            {webgl && !webglLost ? (
-              <Suspense fallback={<DiscStageSkeleton />}>
+            {!sceneReady && !showFallback && (
+              <DiscPoster tracks={tracks} centered={centered} onSelect={select} />
+            )}
+            {wantsScene && !showFallback && (
+              <Suspense fallback={null}>
                 <DiscScene
                   tracks={tracks}
                   centered={centered}
@@ -343,10 +358,12 @@ const DiscHome = ({ onIsPlayingChange }) => {
                   onSelect={select}
                   onHoverChange={setHoveredDisc}
                   onContextLost={setWebglLost}
+                  onReady={setSceneReady}
                   active
                 />
               </Suspense>
-            ) : (
+            )}
+            {wantsScene && showFallback && (
               <button
                 type="button"
                 className="dh-fallback"

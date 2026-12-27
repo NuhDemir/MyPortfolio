@@ -35,6 +35,12 @@ export const commentService = {
     return data;
   },
 
+  /** Yönetici yanıtı: rozetli yayınlanır; istenirse yorum sahibine e-posta gider. */
+  async reply(id, content, notify = true) {
+    const { data } = await axiosClient.post(`${API_URL}/${id}/reply`, { content, notify });
+    return data;
+  },
+
   // Update comment
   async updateComment(id, commentData) {
     const { data } = await axiosClient.put(`${API_URL}/${id}`, commentData);

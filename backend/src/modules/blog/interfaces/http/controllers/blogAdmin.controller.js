@@ -1,3 +1,5 @@
+import { enqueueJob } from "../../../../ops/services/jobs.service.js";
+import { inTransaction } from "../../../../../shared/infrastructure/database/transaction.js";
 import asyncHandler from "express-async-handler";
 import { BlogTransferError } from "../../../application/services/BlogTransferService.js";
 
@@ -47,6 +49,11 @@ export const createBlogAdminController = ({ blogTransferService, blogAnalyticsSe
   });
 
   const importJson = handle(async (req, res) => {
+    // Büyük aktarımlar istek zaman aşımına takılmasın: istemci isterse kuyruğa alınır
+    if (req.get("prefer") === "respond-async" && !req.body?.dryRun) {
+      res.status(202).json({ job: await enqueueJob("import-blog", req.body, String(req.user?.id ?? "")) });
+      return;
+    }
     const result = await blogTransferService.importBlogs(req.body, {
       actorId: actorId(req),
     });
@@ -69,10 +76,10 @@ export const createBlogAdminController = ({ blogTransferService, blogAnalyticsSe
 
   const restoreRevision = handle(async (req, res) => {
     res.json(
-      await blogTransferService.restoreRevision(req.params.id, {
+      await inTransaction(() => blogTransferService.restoreRevision(req.params.id, {
         actorId: actorId(req),
         note: req.body?.note,
-      }),
+      })),
     );
   });
 

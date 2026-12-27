@@ -1,3 +1,4 @@
+import { isPublicUrl, sizedImage } from "@core/utils/imageUrl.js";
 /**
  * resource — pure view-model for the editorial resources library ("Kaynaklar").
  * Normalizes API documents into a single stable shape with proper Turkish
@@ -83,7 +84,7 @@ export const fmtNumber = (n) => new Intl.NumberFormat("tr-TR").format(Number(n) 
 
 export const usableUrl = (u) => {
   const s = str(u);
-  return s && /^(https?:\/\/|\/)/i.test(s) ? s : "";
+  return isPublicUrl(s) ? s : "";
 };
 
 export const hostOf = (url) => {
@@ -94,14 +95,7 @@ export const hostOf = (url) => {
   }
 };
 
-export const optimizeCover = (url) => {
-  const s = usableUrl(url);
-  if (!s) return "";
-  if (s.includes("res.cloudinary.com") && s.includes("/upload/") && !s.includes("f_auto")) {
-    return s.replace("/upload/", "/upload/f_auto,q_auto/");
-  }
-  return s;
-};
+export const optimizeCover = (url) => sizedImage(usableUrl(url), 960);
 
 export const fmtDate = (value) => {
   if (!value) return "";

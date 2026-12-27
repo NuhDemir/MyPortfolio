@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-// eslint-disable-next-line no-unused-vars
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpRight,
@@ -49,6 +49,10 @@ import {
   updateResource,
 } from "../services/resourceService.js";
 import { showAdminToast } from "../utils/adminToast.js";
+import { confirmLeave } from "../utils/dirtyState.js";
+import { useUrlState } from "../hooks/useUrlState.js";
+import SavedViews from "../components/common/SavedViews.jsx";
+import { isShiftHeld, toggleInRange } from "../utils/selection.js";
 import "../styles/admin-shared.css";
 import "../styles/about-management.css";
 import "../components/resourceManagement/ResourceManagement.css";
@@ -125,13 +129,13 @@ const AdminResourceManagementPage = () => {
 
   const transfer = useResourceTransfer({ onApplied: refreshAll });
 
-  const [tab, setTab] = useState("studio");
-  const [viewMode, setViewMode] = useState("cards"); // cards | table | shelf
-  const [typeFilter, setTypeFilter] = useState("all");
-  const [collectionFilter, setCollectionFilter] = useState("all");
-  const [qualityFilter, setQualityFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState("curated");
+  const [tab, setTab] = useUrlState("tab", "studio");
+  const [viewMode, setViewMode] = useUrlState("view", "cards"); // cards | table | shelf
+  const [typeFilter, setTypeFilter] = useUrlState("type", "all");
+  const [collectionFilter, setCollectionFilter] = useUrlState("collection", "all");
+  const [qualityFilter, setQualityFilter] = useUrlState("quality", "all");
+  const [searchQuery, setSearchQuery] = useUrlState("q", "");
+  const [sortBy, setSortBy] = useUrlState("sort", "curated");
 
   const [showForm, setShowForm] = useState(false);
   const [editData, setEditData] = useState(null);
@@ -262,7 +266,7 @@ const AdminResourceManagementPage = () => {
     setShowForm(true);
     setTab("studio");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  }, [setTab]);
 
   const handleEdit = useCallback((resource) => {
     if (!resource) return;
@@ -272,7 +276,7 @@ const AdminResourceManagementPage = () => {
     setMobileInspectorOpen(false);
     setTab("studio");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  }, [setTab]);
 
   const handleMagicQuickAdd = async (e) => {
     e.preventDefault();
@@ -290,8 +294,9 @@ const AdminResourceManagementPage = () => {
         coverImage: meta.coverImage || "",
         type: meta.type || "makale",
         language: meta.language || "en",
+        curation: meta.readingTimeMinutes ? { estimatedTime: `${meta.readingTimeMinutes} dk` } : undefined,
       });
-      showAdminToast("URL bilgileri çekildi; inceleyip kaydet.", { type: "success" });
+      showAdminToast(meta.duplicate ? `Bu bağlantı zaten kayıtlı: "${meta.duplicate.title}"` : "URL bilgileri çekildi; inceleyip kaydet.", { type: meta.duplicate ? "error" : "success", durationMs: 5000 });
     } catch (err) {
       showAdminToast(err.message, { type: "error" });
     } finally {
@@ -321,7 +326,7 @@ const AdminResourceManagementPage = () => {
       setMobileInspectorOpen(false);
       if (resource) transfer.loadOne(resource.slug || resource.id || resource._id);
     },
-    [transfer],
+    [transfer, setTab],
   );
 
   const handleDeleteConfirm = useCallback(
@@ -346,14 +351,13 @@ const AdminResourceManagementPage = () => {
     }
   }, []);
 
+  const selectionAnchor = useRef(null);
   const toggleSelect = useCallback((id) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+    const anchor = selectionAnchor.current;
+    const shift = isShiftHeld();
+    selectionAnchor.current = id;
+    setSelectedIds((prev) => toggleInRange(prev, id, filteredResources.map((r) => r._id || r.id), anchor, shift));
+  }, [filteredResources]);
 
   const toggleSelectAll = useCallback(() => {
     setSelectedIds((prev) => {
@@ -706,6 +710,7 @@ const AdminResourceManagementPage = () => {
             <div className="rsx-studio-body">
               {showForm && (
                 <ResourceForm
+                  key={editData?._id ?? prefillData?.url ?? "yeni"}
                   editData={editData}
                   initialPrefill={prefillData}
                   onSuccess={() => {
@@ -715,6 +720,7 @@ const AdminResourceManagementPage = () => {
                     refreshAll();
                   }}
                   onCancel={() => {
+                    if (!confirmLeave()) return;
                     setShowForm(false);
                     setEditData(null);
                     setPrefillData(null);
@@ -722,6 +728,7 @@ const AdminResourceManagementPage = () => {
                 />
               )}
 
+              <SavedViews page="resources" />
               {/* Filter & View Switcher Bar */}
               <div className="rsx-filters">
                 <div className="rsx-type-rail" role="tablist" aria-label="Format filtresi">

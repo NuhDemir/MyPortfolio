@@ -25,6 +25,15 @@ import {
 } from "lucide-react";
 import "./AdminDataTable.css";
 
+const columnId = (column) => column.id ?? column.accessorKey;
+const readHidden = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? [];
+  } catch {
+    return [];
+  }
+};
+
 const TABLE_FEATURES = tableFeatures({
   columnFilteringFeature,
   globalFilteringFeature,
@@ -44,7 +53,7 @@ const TABLE_FEATURES = tableFeatures({
  */
 const AdminDataTable = ({
   data = [],
-  columns = [],
+  columns: allColumns = [],
   searchPlaceholder = "Tabloda ara...",
   facets = [], // [{ columnId, label, options?: [{ value, label }] }]
   defaultPageSize = 15,
@@ -54,6 +63,22 @@ const AdminDataTable = ({
   exporting = false,
   compact = false,
 }) => {
+  // Sütun ve yoğunluk tercihi tabloya özeldir, tarayıcıda saklanır
+  const storageKey = `adt:${allColumns.map(columnId).join("|")}`;
+  const [hidden, setHidden] = useState(() => readHidden(storageKey));
+  const [dense, setDense] = useState(() => localStorage.getItem("admin-density") === "compact");
+  const columns = useMemo(() => allColumns.filter((column) => !hidden.includes(columnId(column))), [allColumns, hidden]);
+  const toggleColumn = (id) => {
+    const next = hidden.includes(id) ? hidden.filter((item) => item !== id) : [...hidden, id];
+    if (next.length >= allColumns.length) return;
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    setHidden(next);
+  };
+  const toggleDensity = () => {
+    localStorage.setItem("admin-density", dense ? "comfortable" : "compact");
+    setDense(!dense);
+  };
+
   const [sorting, setSorting] = useState([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [columnFilters, setColumnFilters] = useState([]);
@@ -117,7 +142,7 @@ const AdminDataTable = ({
   };
 
   return (
-    <div className={`adt ${compact ? "adt--compact" : ""}`}>
+    <div className={`adt ${compact || dense ? "adt--compact" : ""}`}>
       <div className="adt__toolbar">
         <div className="adt__search">
           <Search size={14} />
@@ -161,6 +186,17 @@ const AdminDataTable = ({
         </div>
 
         <div className="adt__actions">
+          <details className="adt__columns">
+            <summary className="admin-btn admin-btn--secondary">Görünüm</summary>
+            <div>
+              <label><input type="checkbox" checked={dense} onChange={toggleDensity} /> Sıkı satırlar</label>
+              {allColumns.map((column) => (
+                <label key={columnId(column)}>
+                  <input type="checkbox" checked={!hidden.includes(columnId(column))} onChange={() => toggleColumn(columnId(column))} /> {typeof column.header === "string" ? column.header : columnId(column)}
+                </label>
+              ))}
+            </div>
+          </details>
           <span className="adt__count">
             <strong>{filteredCount}</strong> / {data.length} kayıt
           </span>
@@ -189,6 +225,9 @@ const AdminDataTable = ({
                     <th
                       key={header.id}
                       className={canSort ? "is-sortable" : ""}
+                      aria-sort={sorted ? (sorted === "asc" ? "ascending" : "descending") : undefined}
+                      tabIndex={canSort ? 0 : undefined}
+                      onKeyDown={canSort ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); header.column.toggleSorting(); } } : undefined}
                       onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
                     >
                       <span className="adt__th">

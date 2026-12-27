@@ -9,7 +9,7 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 export const isTurnstileEnabled = () => Boolean(process.env.TURNSTILE_SECRET_KEY);
 
 export const verifyTurnstileToken = async (token, remoteIp) => {
-  if (!token) return false;
+  if (!token || typeof token !== "string") return false;
 
   const body = new URLSearchParams({
     secret: process.env.TURNSTILE_SECRET_KEY,
@@ -23,6 +23,7 @@ export const verifyTurnstileToken = async (token, remoteIp) => {
     const response = await fetch(SITEVERIFY_URL, {
       method: "POST",
       body,
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return false;
 

@@ -1,4 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { showAdminToast } from "../utils/adminToast.js";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { trackVersion, untrackVersion } from "@core";
+import { useDraftAutosave } from "./useDraftAutosave.js";
+import { describeError, showFieldErrors } from "../utils/formErrors.js";
+import { optimizeImage } from "../utils/imageTools.js";
+import { confirmLeave } from "../utils/dirtyState.js";
 import { createBlog, updateBlog } from "../services/blogService";
 import {
   blogCategories,
@@ -17,6 +23,8 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
   const [coverUrl, setCoverUrl] = useState("");
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(null);
+  const trackedId = useRef(null);
+  const autosave = useDraftAutosave({ key: `blog:${editingId ?? "yeni"}`, active: isFormVisible, data: formData, onRestore: setFormData });
 
   const categories = useMemo(() => blogCategories, []);
 
@@ -27,6 +35,8 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
   }, [coverPreview]);
 
   const resetForm = useCallback(() => {
+    if (trackedId.current) untrackVersion(trackedId.current);
+    trackedId.current = null;
     setIsFormVisible(false);
     setEditingId(null);
     setFormData(initialBlogFormState);
@@ -47,9 +57,10 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
   }, []);
 
   const handleCoverFileChange = useCallback(
-    (event) => {
-      const file = event.target.files?.[0];
-      if (file) {
+    async (event) => {
+      const picked = event.target.files?.[0];
+      if (picked) {
+        const file = await optimizeImage(picked);
         setCoverFile(file);
         cleanupPreview();
         setCoverPreview(URL.createObjectURL(file));
@@ -95,6 +106,8 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
 
       resetForm();
       setEditingId(blogId);
+      trackedId.current = blogId;
+      trackVersion(blogId, blog.updatedAt);
       setFormData({
         slug: blog.slug || "",
         title: blog.title || "",
@@ -145,8 +158,14 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
 
       const effectiveCoverUrl = coverUrl || (typeof formData.thumbnail === "string" ? formData.thumbnail.trim() : "");
 
-      if (!editingId && !coverFile && !effectiveCoverUrl) {
-        setError("Yeni blog oluşturmak için kapak görseli zorunludur (URL veya dosya).");
+      const goesLive = formData.status === "published" || formData.status === "scheduled";
+      if (!editingId && goesLive && !coverFile && !effectiveCoverUrl) {
+        setError("Yayınlamak için kapak görseli ekleyin ya da yazıyı taslak olarak kaydedin.");
+        return;
+      }
+
+      if (formData.status === "scheduled" && !(new Date(formData.scheduledFor) > new Date())) {
+        setError("Zamanlanmış yazı için ileri bir yayın tarihi seçin.");
         return;
       }
 
@@ -188,18 +207,25 @@ export const useBlogEditor = ({ fetchBlogs, setError, setLoading }) => {
           await createBlog(submission);
         }
 
+        showAdminToast(editingId ? "Yazı güncellendi." : "Yazı kaydedildi.", { type: "success" });
+        autosave.clear();
         resetForm();
         await fetchBlogs();
       } catch (err) {
-        setError(err.message || "Blog yazısı kaydedilirken bir hata oluştu.");
+        setError(describeError(err, "Blog yazısı kaydedilirken bir hata oluştu."));
+        showFieldErrors(err.issues);
       } finally {
         setLoading(false);
       }
     },
-    [categories, editingId, fetchBlogs, formData, resetForm, setError, setLoading, coverMode, coverFile, coverUrl],
+    [autosave, editingId, fetchBlogs, formData, resetForm, setError, setLoading, coverMode, coverFile, coverUrl],
   );
 
+  const cancelForm = useCallback(() => confirmLeave() && resetForm(), [resetForm]);
+
   return {
+    autosave,
+    cancelForm,
     categories,
     isFormVisible,
     editingId,

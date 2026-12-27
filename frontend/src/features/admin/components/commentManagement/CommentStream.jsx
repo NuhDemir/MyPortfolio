@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-unused-vars
+ 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Briefcase,

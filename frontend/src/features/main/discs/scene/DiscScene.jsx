@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
@@ -41,6 +41,23 @@ const StageRig = ({ stage, accent }) => {
 };
 
 /**
+ * Gölgelendiricileri arka planda derletir, bitince döngüyü başlatır. İlk karede
+ * eşzamanlı derleme ana iş parçacığını yaklaşık bir saniye kilitliyordu.
+ */
+const Warmup = ({ onReady }) => {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let alive = true;
+    const done = () => alive && onReady();
+    gl.compileAsync(scene, camera).then(done, done);
+    return () => {
+      alive = false;
+    };
+  }, [gl, scene, camera, onReady]);
+  return null;
+};
+
+/**
  * Fixed Studio PMREM Environment — baked ONCE at mount (never remounted on
  * track change), eliminating 256px cubemap regeneration frame drops.
  */
@@ -62,7 +79,24 @@ Studio.displayName = "Studio";
  *   - Adaptive DPR via PerformanceMonitor
  *   - WebGL context-lost / restored recovery
  */
-const DiscScene = ({ tracks, centered, stage, accent, deep, onSelect, onHoverChange, onContextLost, active }) => {
+const DiscScene = ({ tracks, centered, stage, accent, deep, onSelect, onHoverChange, onContextLost, onReady, active }) => {
+  const [warm, setWarm] = useState(false);
+  const handleWarm = useCallback(() => setWarm(true), []);
+  // Afiş ancak sahne ilk karesini çizdikten sonra kalkar
+  useEffect(() => {
+    if (!warm) return undefined;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        stage.current.warm = true;
+        onReady?.(true);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [warm, stage, onReady]);
   const [compact, setCompact] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 680 : false));
   const [dpr, setDpr] = useState(() => (compact ? 1.15 : 1.6));
   const [pageVisible, setPageVisible] = useState(() => (typeof document !== "undefined" ? !document.hidden : true));
@@ -84,7 +118,7 @@ const DiscScene = ({ tracks, centered, stage, accent, deep, onSelect, onHoverCha
   const visible = [];
   for (let o = -half; o <= half; o += 1) visible.push(((centered + o) % n + n) % n);
 
-  const shouldRender = active && pageVisible;
+  const shouldRender = active && pageVisible && warm;
 
   return (
     <Canvas
@@ -94,6 +128,7 @@ const DiscScene = ({ tracks, centered, stage, accent, deep, onSelect, onHoverCha
       frameloop={shouldRender ? "always" : "never"}
       gl={{ antialias: !compact, alpha: true, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
+        gl.debug.checkShaderErrors = import.meta.env.DEV; // durum sorgusu derlemeyi bekletir
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 0.94;
         const canvas = gl.domElement;
@@ -125,6 +160,7 @@ const DiscScene = ({ tracks, centered, stage, accent, deep, onSelect, onHoverCha
           onHoverChange={onHoverChange}
         />
       ))}
+      <Warmup onReady={handleWarm} />
     </Canvas>
   );
 };

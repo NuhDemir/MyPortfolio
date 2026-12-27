@@ -23,7 +23,7 @@ const createRepo = (seed = []) => {
       return structuredClone(cur);
     },
     createRevision: async (r) => { const rev = { ...structuredClone(r), id: oid(), createdAt: new Date().toISOString() }; revisions.push(rev); return rev; },
-    listRevisions: async ({ projectId }) => revisions.filter((r) => !projectId || r.projectId === projectId).map(({ snapshot, ...r }) => r),
+    listRevisions: async ({ projectId }) => revisions.filter((r) => !projectId || r.projectId === projectId).map(({ snapshot: _snapshot, ...r }) => r),
     findRevision: async (id) => revisions.find((r) => r.id === id) ?? null,
     pruneRevisions: async () => 0,
   };

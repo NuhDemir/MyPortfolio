@@ -1,3 +1,4 @@
+import { inTransaction } from "../../../../../shared/infrastructure/database/transaction.js";
 import asyncHandler from "express-async-handler";
 import listProjectsUseCase from "../../../application/use-cases/listProjects.use-case.js";
 import getProjectUseCase from "../../../application/use-cases/getProject.use-case.js";
@@ -9,7 +10,7 @@ import { parseProjectListFilters } from "../parsers/projectListFilters.parser.js
 
 export const createProjectController = (dependencies) => {
   const list = asyncHandler(async (req, res) => {
-    const filters = parseProjectListFilters(req.query);
+    const filters = { ...parseProjectListFilters(req.query), includeDrafts: req.user?.role === "admin" };
     const projects = await listProjectsUseCase(filters, dependencies);
 
     res.json(projects);
@@ -20,7 +21,7 @@ export const createProjectController = (dependencies) => {
     const isMongoId = /^[0-9a-fA-F]{24}$/;
 
     const project = await getProjectUseCase(
-      isMongoId.test(identifier) ? { id: identifier } : { slug: identifier },
+      { ...(isMongoId.test(identifier) ? { id: identifier } : { slug: identifier }), publicOnly: req.user?.role !== "admin" },
       dependencies,
     );
 
@@ -93,25 +94,19 @@ export const createProjectController = (dependencies) => {
       };
     }
 
-    await dependencies.projectTransferService?.snapshotById(req.params.id, {
-      reason: "update",
-      editorId: req.user?.id ?? req.user?._id?.toString?.(),
+    const project = await inTransaction(async () => {
+      await dependencies.projectTransferService?.snapshotById(req.params.id, { reason: "update", editorId: req.user?.id });
+      return updateProjectUseCase(req.params.id, payload, dependencies);
     });
-    const project = await updateProjectUseCase(
-      req.params.id,
-      payload,
-      dependencies,
-    );
     res.json(project);
   });
 
   const remove = asyncHandler(async (req, res) => {
     // Deleted projects stay restorable from the revision history.
-    await dependencies.projectTransferService?.snapshotById(req.params.id, {
-      reason: "delete",
-      editorId: req.user?.id ?? req.user?._id?.toString?.(),
+    const result = await inTransaction(async () => {
+      await dependencies.projectTransferService?.snapshotById(req.params.id, { reason: "delete", editorId: req.user?.id });
+      return deleteProjectUseCase(req.params.id, dependencies);
     });
-    const result = await deleteProjectUseCase(req.params.id, dependencies);
     res.json(result);
   });
 

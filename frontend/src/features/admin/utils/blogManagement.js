@@ -141,7 +141,7 @@ export const toTagsArray = (value) =>
 export const resolveBlogId = (blog) => blog?.id ?? blog?._id ?? "";
 
 export const resolveThumbnailUrl = (blog) =>
-  blog?.thumbnail?.url || blog?.thumbnailUrl || blog?.coverImage || "";
+  (typeof blog?.thumbnail === "string" ? blog.thumbnail : blog?.thumbnail?.url) || blog?.thumbnailUrl || blog?.coverImage || "";
 
 export const blogJsonTemplate = {
   title: "Blog Başlığı",

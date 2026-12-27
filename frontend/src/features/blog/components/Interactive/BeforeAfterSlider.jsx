@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect, memo } from "react";
+import { useState, useRef, useCallback, useEffect, memo } from "react";
 import "./BeforeAfterSlider.css";
 
 const BeforeAfterSlider = memo(({ beforeSrc, afterSrc, beforeLabel = "Once", afterLabel = "Sonra" }) => {
