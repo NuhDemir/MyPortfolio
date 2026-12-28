@@ -10,6 +10,7 @@ import ResourceModel from "../../resources/infrastructure/persistence/mongoose/R
 import { AuditLogModel, BackupModel, BuildMetricModel, ClientErrorModel, RedirectModel, UptimeModel } from "../models/index.js";
 import { getSetting } from "./settings.service.js";
 import { isCloudBackupConfigured } from "./backup.service.js";
+import { groupBy } from "../../../shared/utils/groupBy.js";
 
 const startedAt = Date.now();
 export const VERSION = {
@@ -204,7 +205,7 @@ export const analyticsInsights = async (days = 30) => {
     ...Object.values(FUNNELS).map(({ steps }) => Promise.all(steps.map(([, match]) => AnalyticsEventModel.distinct("sessionId", { ...base, ...match })))),
   ]);
 
-  const cells = Map.groupBy(vitals, ({ path, device, vital }) => `${routeOf(path)}|${device?.type ?? "desktop"}|${vital.name}`);
+  const cells = groupBy(vitals, ({ path, device, vital }) => `${routeOf(path)}|${device?.type ?? "desktop"}|${vital.name}`);
   const vitalsMatrix = [...cells].map(([key, rows]) => {
     const [route, device, metric] = key.split("|");
     return { route, device, metric, samples: rows.length, p75: Number(percentile(rows.map((row) => row.vital.value), 0.75).toFixed(metric === "CLS" ? 3 : 0)) };

@@ -2,6 +2,7 @@ import cloudinary from "cloudinary";
 import AboutModel from "../../about/infrastructure/persistence/mongoose/AboutModel.js";
 import { escapeHtml } from "./mailer.js";
 import { CONTENT_TYPES } from "./content.service.js";
+import { groupBy } from "../../../shared/utils/groupBy.js";
 
 export const siteUrl = () => (process.env.PUBLIC_SITE_URL || "https://nuhdemir.me").replace(/\/+$/, "");
 const PUBLIC_FILTER = { blog: { status: "published" }, project: { status: { $ne: "draft" } }, resource: { isActive: true } };
@@ -19,7 +20,7 @@ export const buildSitemap = async () => {
     ),
   );
   const docs = groups.flat();
-  const translations = Map.groupBy(docs.filter((doc) => doc.translationGroupId), (doc) => doc.translationGroupId);
+  const translations = groupBy(docs.filter((doc) => doc.translationGroupId), (doc) => doc.translationGroupId);
   const entry = (loc, updatedAt, alternates = []) =>
     `<url><loc>${escapeHtml(loc)}</loc>${updatedAt ? `<lastmod>${new Date(updatedAt).toISOString()}</lastmod>` : ""}${alternates
       .map((item) => `<xhtml:link rel="alternate" hreflang="${escapeHtml(item.language)}" href="${escapeHtml(item.loc)}"/>`)

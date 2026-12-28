@@ -1,6 +1,6 @@
-import { axiosClient } from "@core";
+import { axiosClient, getPublic, isNotFound } from "@core";
 
-const REQUEST_TIMEOUT_MS = 2800;
+const WRITE_TIMEOUT_MS = 15_000;
 
 const resolveThumbnail = (blog) => {
   if (!blog) {
@@ -114,47 +114,29 @@ const normalizeBlogCollection = (payload) =>
     .map(transformBlogPayload)
     .filter((item) => item && typeof item === "object");
 
-// Backend uykudayken kullanıcıyı bekletmemek için kısa timeout + lokal fallback.
-// Opsiyonel signal desteği ile istek iptal edilebilir.
-export const fetchBlogs = async (options = {}) => {
-  const { signal } = options;
-
-  try {
-    const response = await axiosClient.get("/blog", {
-      timeout: REQUEST_TIMEOUT_MS,
-      signal,
-    });
-    const blogs = normalizeBlogCollection(response.data);
-    return blogs;
-  } catch {
-    return [];
-  }
+/** Yayınlanmış yazılar. Sunucuya ulaşılamazsa hata fırlatır (boş liste ile karışmasın). */
+export const fetchBlogs = async ({ signal } = {}) => {
+  const { data } = await getPublic("/blog", { signal });
+  return normalizeBlogCollection(data);
 };
 
-export const fetchBlogBySlug = async (slug, options = {}) => {
-  const { signal } = options;
-
+/** Yazı yoksa null; sunucuya ulaşılamazsa hata fırlatır. */
+export const fetchBlogBySlug = async (slug, { signal } = {}) => {
   try {
-    const response = await axiosClient.get(`/blog/${slug}`, {
-      timeout: REQUEST_TIMEOUT_MS,
-      signal,
-    });
-    const blog = transformBlogPayload(response.data);
-    if (blog && typeof blog === "object") {
-      return blog;
-    }
-  } catch {
-    // No-op
+    const { data } = await getPublic(`/blog/${encodeURIComponent(slug)}`, { signal });
+    const blog = transformBlogPayload(data);
+    return blog && typeof blog === "object" ? blog : null;
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
   }
-
-  return null;
 };
 
 export const likeBlog = async (id, options = {}) => {
   const { signal } = options;
   try {
     const response = await axiosClient.post(`/blog/${id}/like`, {}, {
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: WRITE_TIMEOUT_MS,
       signal,
     });
     return response.data;

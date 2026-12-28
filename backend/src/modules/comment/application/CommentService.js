@@ -1,5 +1,6 @@
 import { HttpError } from "../../../shared/errors/HttpError.js";
 import { emitEvent } from "../../../shared/infrastructure/events/eventBus.js";
+import { groupBy } from "../../../shared/utils/groupBy.js";
 
 export const MAX_COMMENT_DEPTH = 3;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
@@ -22,7 +23,7 @@ export const toPublicComment = (comment) => ({
 
 /** Düz listeyi ağaca çevirir. */
 export const buildThreads = (roots, descendants) => {
-  const byParent = Map.groupBy(descendants, (item) => String(item.parentId));
+  const byParent = groupBy(descendants, (item) => String(item.parentId));
   const attach = (comment) => ({
     ...comment,
     replies: (byParent.get(String(comment._id)) ?? []).sort((a, b) => a.createdAt - b.createdAt).map(attach),

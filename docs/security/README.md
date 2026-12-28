@@ -50,3 +50,5 @@ opsiyonel Turnstile + IP allowlist katmanlarını getiren yeniden yapılanma.
   kontrolü + `tokenVersion` iptali güvenlik hedefini karşılıyor.
 - **In-memory session check yok:** her protect çağrısında tek küçük indeksli
   `authsessions` sorgusu atılır (~1 RTT). Admin trafiği düşük olduğundan kabul edildi.
+
+- [06 — Sızan anahtarlar ve 2FA anahtarı](06-secret-rotation-and-2fa-key.md)

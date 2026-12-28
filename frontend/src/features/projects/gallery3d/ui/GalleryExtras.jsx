@@ -154,6 +154,24 @@ export const GalleryStageSkeleton = memo(() => (
 ));
 GalleryStageSkeleton.displayName = "GalleryStageSkeleton";
 
+const PosterPlate = ({ project, side }) => (
+  <div className={`pg-skeleton__plate pg-skeleton__plate--${side}`}>
+    {project?.thumb
+      ? <img src={project.thumb} alt="" decoding="async" fetchPriority={side === "c" ? "high" : "auto"} />
+      : <span>{project?.title}</span>}
+  </div>
+);
+
+/** 3D sahnenin durağan ön görünümü: ağır sahne ilk harekete kadar yüklenmez. */
+export const GalleryPoster = memo(({ projects }) => (
+  <div className="pg-skeleton pg-skeleton--poster" aria-hidden="true">
+    <PosterPlate side="l" project={projects.at(-1)} />
+    <PosterPlate side="c" project={projects[0]} />
+    <PosterPlate side="r" project={projects[1] ?? projects[0]} />
+  </div>
+));
+GalleryPoster.displayName = "GalleryPoster";
+
 /** Accessible 2D editorial gallery fallback (no WebGL / context lost / reduced motion). */
 export const GalleryFallback2D = memo(({ projects, onOpen }) => (
   <div className="pg-fallback" data-lenis-prevent>

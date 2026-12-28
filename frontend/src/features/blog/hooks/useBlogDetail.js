@@ -18,7 +18,7 @@ export const useBlogDetail = (slug) => {
         const data = await fetchBlogBySlug(slug, { signal: controller.signal });
         if (!isMounted) return;
         setBlog(data);
-        setDataSource(data ? "live" : "error");
+        setDataSource(data ? "live" : "missing");
       } catch {
         if (!isMounted) return;
         setBlog(null);

@@ -411,6 +411,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.pg-hud__retry { pointer-events: auto; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .pg-hud__tag {
   margin: 6px 0 0;
   max-width: 48ch;
@@ -854,6 +855,19 @@
   animation: pg-pulse 1.8s ease-in-out infinite alternate;
 }
 .pg-skeleton__plate--c { width: min(52vw, 480px); opacity: 0.85; border-top-color: var(--pg-accent); }
+.pg-skeleton--poster { perspective: 1400px; }
+.pg-skeleton--poster .pg-skeleton__plate {
+  flex: none;
+  overflow: hidden;
+  opacity: 1;
+  animation: none;
+  border: 1px solid var(--pg-hair);
+  border-radius: 6px;
+  font-size: 22px;
+}
+.pg-skeleton--poster .pg-skeleton__plate--l { transform: rotateY(16deg); }
+.pg-skeleton--poster .pg-skeleton__plate--r { transform: rotateY(-16deg); }
+.pg-skeleton--poster img { width: 100%; height: 100%; object-fit: cover; }
 @keyframes pg-pulse { from { opacity: 0.25; } to { opacity: 0.65; } }
 
 /* ── 2D Accessible Fallback ──────────────────────────────────────────────── */
@@ -931,5 +945,5 @@
   .pg-hud__icon-btn span { display: none; }
   .pg-hud__kinds { gap: 12px; }
   .pg-hud__kind { font-size: 15px; }
-  .pg-hud__tag { display: none; }
+  .pg-hud__tag:not(:has(.pg-hud__retry)) { display: none; }
 }

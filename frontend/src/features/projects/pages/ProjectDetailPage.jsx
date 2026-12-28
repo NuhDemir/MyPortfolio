@@ -75,7 +75,7 @@ const ProjectDetailPage = () => {
   const [copied, setCopied] = useState(false);
 
   const project = useMemo(() => projects.find((p) => p.slug === slugOrId || p.id === slugOrId) || null, [projects, slugOrId]);
-  useMissingPage(status !== "loading" && !project);
+  useMissingPage(!project && (status === "ready" || status === "empty"));
   const { prev, next } = useMemo(() => neighboursOf(projects, project?.slug), [projects, project]);
   const engagement = useProjectEngagement(project);
 
@@ -131,8 +131,9 @@ const ProjectDetailPage = () => {
         <ProjectAmbience />
         <EditorialNav night={theme === "dark"} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />
         <div className="px-missing">
-          <span className="ed-eyebrow">404 — Sergide yok</span>
-          <h1>Bu proje kaldırılmış ya da bağlantı hatalı.</h1>
+          <span className="ed-eyebrow">{status === "error" ? "Bağlantı kurulamadı" : "404 — Sergide yok"}</span>
+          <h1>{status === "error" ? "Projeye şu an ulaşılamıyor." : "Bu proje kaldırılmış ya da bağlantı hatalı."}</h1>
+          {status === "error" && <button type="button" className="px-pill" onClick={() => window.location.reload()}>Tekrar dene</button>}
           <Link to="/projects" className="px-pill is-primary">Tüm projeler</Link>
         </div>
       </main>

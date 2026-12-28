@@ -7,6 +7,7 @@ import BlogModel from "../../blog/infrastructure/persistence/mongoose/BlogModel.
 import { ProjectModel } from "../../project/infrastructure/persistence/mongoose/ProjectModel.js";
 import ResourceModel from "../../resources/infrastructure/persistence/mongoose/ResourceModel.js";
 import { ApiKeyModel, RedirectModel } from "../models/index.js";
+import { groupBy } from "../../../shared/utils/groupBy.js";
 
 export const CONTENT_TYPES = {
   blog: { Model: BlogModel, basePath: "/blog", label: "Blog" },
@@ -109,7 +110,7 @@ export const listTaxonomy = async (field) => {
     }
   }
   const items = [...totals.values()].sort((a, b) => b.total - a.total);
-  const groups = Map.groupBy(items, (item) => taxonomyKey(item.name));
+  const groups = groupBy(items, (item) => taxonomyKey(item.name));
   return { items, duplicates: [...groups.values()].filter((group) => group.length > 1).map((group) => group.map((item) => item.name)) };
 };
 

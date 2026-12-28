@@ -23,8 +23,8 @@ services:
       - key: CLOUDINARY_API_SECRET
         sync: false
       - key: CORS_ALLOWED_ORIGINS
-        value: https://nuhdemir.dev
+        value: https://nuhdemir.me
       - key: FRONTEND_URL
-        value: https://nuhdemir.dev
+        value: https://nuhdemir.me
       - key: PORT
         value: 10000

@@ -1,4 +1,4 @@
-import { axiosClient } from "@core";
+import { getPublic } from "@core";
 
 const GITHUB_USER = "NuhDemir";
 const GITHUB_API = `https://api.github.com/users/${GITHUB_USER}`;
@@ -6,7 +6,7 @@ const GITHUB_REPOS_API = `https://api.github.com/users/${GITHUB_USER}/repos?per_
 
 export const fetchAboutContent = async (signal) => {
   try {
-    const { data } = await axiosClient.get("/about", { signal });
+    const { data } = await getPublic("/about", { signal });
     return data?.isActive !== false ? data : null;
   } catch {
     return null;
@@ -75,7 +75,7 @@ export const fetchSoundCloudStats = async (signal) => {
 
 export const fetchServices = async (signal) => {
   try {
-    const { data } = await axiosClient.get("/about", { signal });
+    const { data } = await getPublic("/about", { signal });
     return data?.services || [];
   } catch {
     return [];

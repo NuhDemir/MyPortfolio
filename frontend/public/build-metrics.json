@@ -1,9 +1,9 @@
 {
-  "builtAt": "2026-12-27T22:44:45.893Z",
-  "chunkCount": 699,
-  "totalRawKb": 10007.1,
-  "totalGzipKb": 3389.1,
-  "entryRawKb": 119.5,
+  "builtAt": "2026-12-27T23:05:47.003Z",
+  "chunkCount": 700,
+  "totalRawKb": 10011.1,
+  "totalGzipKb": 3391.1,
+  "entryRawKb": 119.6,
   "entryGzipKb": 42.6,
   "topChunks": [
     {
@@ -47,7 +47,7 @@
       "gzipKb": 100
     },
     {
-      "file": "assets/index-6wbaEtMb.js",
+      "file": "assets/index-CIVXAw1V.js",
       "name": "index",
       "type": "js",
       "isEntry": false,
@@ -63,7 +63,7 @@
       "gzipKb": 73.6
     },
     {
-      "file": "assets/AdminBlogManagementPage-OGz2RIeA.js",
+      "file": "assets/AdminBlogManagementPage-687161hY.js",
       "name": "AdminBlogManagementPage",
       "type": "js",
       "isEntry": false,
@@ -71,7 +71,7 @@
       "gzipKb": 67.6
     },
     {
-      "file": "assets/BlogContentRenderer-DZ79ZJ49.js",
+      "file": "assets/BlogContentRenderer-D2f1flrK.js",
       "name": "BlogContentRenderer",
       "type": "js",
       "isEntry": false,
@@ -87,7 +87,7 @@
       "gzipKb": 57.2
     },
     {
-      "file": "assets/index-YDJ21rJe.js",
+      "file": "assets/index-Ct-G4VBs.js",
       "name": "index",
       "type": "js",
       "isEntry": false,
@@ -95,15 +95,15 @@
       "gzipKb": 52.9
     },
     {
-      "file": "assets/index-CCB-oFD1.js",
+      "file": "assets/index-CXLYquIK.js",
       "name": "index",
       "type": "js",
       "isEntry": false,
-      "rawKb": 164.2,
-      "gzipKb": 52.2
+      "rawKb": 166.1,
+      "gzipKb": 52.9
     },
     {
-      "file": "assets/dist-BOHBK2N0.js",
+      "file": "assets/dist-APdCuMoc.js",
       "name": "dist",
       "type": "js",
       "isEntry": false,
@@ -111,7 +111,7 @@
       "gzipKb": 50.3
     },
     {
-      "file": "assets/dist-kUszpWvE.js",
+      "file": "assets/dist-BU_KMEi1.js",
       "name": "dist",
       "type": "js",
       "isEntry": false,
@@ -119,11 +119,11 @@
       "gzipKb": 48.9
     },
     {
-      "file": "assets/index-DSb_esDE.js",
+      "file": "assets/index-D5pQ1CXP.js",
       "name": "index",
       "type": "js",
       "isEntry": true,
-      "rawKb": 119.5,
+      "rawKb": 119.6,
       "gzipKb": 42.6
     },
     {
@@ -135,7 +135,7 @@
       "gzipKb": 40.7
     },
     {
-      "file": "assets/proxy-CU9F74Os.js",
+      "file": "assets/proxy-AaL6twYT.js",
       "name": "proxy",
       "type": "js",
       "isEntry": false,
@@ -143,7 +143,7 @@
       "gzipKb": 40.1
     },
     {
-      "file": "assets/EditorialNav-iv3DZ7v0.js",
+      "file": "assets/EditorialNav-B6fE338a.js",
       "name": "EditorialNav",
       "type": "js",
       "isEntry": false,

@@ -13,7 +13,8 @@ const load = () => {
     inflight = fetchProjects({ includeSource: true })
       .then(({ items, source }) => {
         const projects = toProjects(items);
-        if (source !== "error") cache = projects;
+        if (source === "error") throw new Error("Projelere ulaşılamıyor.");
+        cache = projects;
         return projects;
       })
       .finally(() => { inflight = null; });
@@ -21,18 +22,20 @@ const load = () => {
   return inflight;
 };
 
-/** All published projects (curated order) + loading status. */
+/** All published projects (curated order) + status: loading | ready | empty | error. */
 export const useProjects = () => {
   const [projects, setProjects] = useState(() => cache ?? []);
   const [status, setStatus] = useState(cache ? (cache.length ? "ready" : "empty") : "loading");
 
   useEffect(() => {
     let alive = true;
-    load().then((list) => {
-      if (!alive) return;
-      setProjects(list);
-      setStatus(list.length ? "ready" : "empty");
-    });
+    load()
+      .then((list) => {
+        if (!alive) return;
+        setProjects(list);
+        setStatus(list.length ? "ready" : "empty");
+      })
+      .catch(() => alive && setStatus("error"));
     return () => { alive = false; };
   }, []);
 

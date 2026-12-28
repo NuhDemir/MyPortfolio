@@ -1,4 +1,4 @@
-import { axiosClient } from "@core";
+import { axiosClient, getPublic } from "@core";
 
 const REQUEST_TIMEOUT_MS = 8000;
 
@@ -32,8 +32,7 @@ export const fetchResources = async (options = {}) => {
   const { signal, filters = {}, includeSource = false } = options;
 
   try {
-    const response = await axiosClient.get("/resources", {
-      timeout: REQUEST_TIMEOUT_MS,
+    const response = await getPublic("/resources", {
       signal,
       params: buildQueryParams(filters),
     });
@@ -50,8 +49,7 @@ export const fetchResourceBySlug = async (slug, options = {}) => {
   const { signal } = options;
 
   try {
-    const response = await axiosClient.get(`/resources/${slug}`, {
-      timeout: REQUEST_TIMEOUT_MS,
+    const response = await getPublic(`/resources/${slug}`, {
       signal,
     });
     return normalizeResource(response.data);

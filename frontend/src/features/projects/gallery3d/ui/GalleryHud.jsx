@@ -22,7 +22,15 @@ import { GalleryOdometer } from "./GalleryExtras.jsx";
  * Pointer events pass straight through the open center so dragging, clicking,
  * and hovering monoliths feels effortless.
  */
+const EMPTY_NOTICE = {
+  loading: { title: "Sergi Kuruluyor…", text: "Projeler sunucudan geliyor; ilk açılış birkaç saniye sürebilir." },
+  error: { title: "Projelere Ulaşılamıyor", text: "Sunucu şu an yanıt vermiyor." },
+  empty: { title: "Henüz Proje Yok", text: "Yeni işler eklendiğinde burada olacak." },
+  ready: { title: "Eşleşen Proje Yok", text: "Filtreyi temizleyerek tüm sergiye dönebilirsin." },
+};
+
 const GalleryHud = ({
+  status,
   project,
   visible,
   activeIndex,
@@ -216,7 +224,7 @@ const GalleryHud = ({
                 transition={{ duration: 0.45, ease: EASE_OUT }}
               >
                 <h1 className="pg-hud__title">
-                  <LineReveal text={project.title} reduced={reduced} />
+                  <LineReveal reduced={reduced}>{project.title}</LineReveal>
                 </h1>
                 {(project.tagline || project.pitch) && (
                   <p className="pg-hud__tag">{project.tagline || project.pitch}</p>
@@ -236,8 +244,11 @@ const GalleryHud = ({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
               >
-                <h1 className="pg-hud__title">Eşleşen Proje Yok</h1>
-                <p className="pg-hud__tag">Filtreyi temizleyerek tüm sergiye dönebilirsin.</p>
+                <h1 className="pg-hud__title">{EMPTY_NOTICE[status].title}</h1>
+                <p className="pg-hud__tag">
+                  {EMPTY_NOTICE[status].text}{" "}
+                  {status === "error" && <button type="button" className="pg-hud__retry" onClick={() => window.location.reload()}>Tekrar dene</button>}
+                </p>
               </motion.div>
             )}
           </AnimatePresence>

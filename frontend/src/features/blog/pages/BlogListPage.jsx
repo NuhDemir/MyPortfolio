@@ -172,6 +172,12 @@ const BlogListPage = () => {
         <div className="bx-loading" role="status"><span className="bx-loading__photo"><Polaroid tilt={-6} /></span>Fotoğraflar banyo ediliyor…</div>
       )}
       {status === "empty" && <p className="bx-empty">Henüz yayınlanmış yazı yok.</p>}
+      {status === "error" && (
+        <p className="bx-empty" role="alert">
+          Yazılara şu an ulaşılamıyor.{" "}
+          <button type="button" className="bx-cta" onClick={() => window.location.reload()}>Tekrar dene</button>
+        </p>
+      )}
 
       {/* ── Featured ────────────────────────────────────────────────── */}
       {featured && (

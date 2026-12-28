@@ -64,7 +64,7 @@ import "./styles/blog-detail.css";
 import "../editorial/blog-editorial.css";
 import "../editorial/blog-reader.css";
 
-const Notice = ({ title, text, loading, nav }) => (
+const Notice = ({ title, text, loading, nav, onRetry }) => (
   <main className="bx bx-detail bx-notice">
     <BlogAmbience />
     {nav}
@@ -72,7 +72,8 @@ const Notice = ({ title, text, loading, nav }) => (
       {loading ? <span className="bx-loading__photo"><Polaroid tilt={-6} /></span> : null}
       <h1 className="bx-notice__title">{title}</h1>
       {text && <p>{text}</p>}
-      {!loading && <Link to="/blog" className="bx-cta">Yazılara dön</Link>}
+      {onRetry && <button type="button" className="bx-cta" onClick={onRetry}>Tekrar dene</button>}
+      {!loading && !onRetry && <Link to="/blog" className="bx-cta">Yazılara dön</Link>}
     </div>
   </main>
 );
@@ -86,10 +87,11 @@ const BlogDetailPage = () => {
   const { theme, toggleTheme } = useTheme();
   const reduced = !!useReducedMotion();
   const { slug } = useParams();
-  const { blog, loading } = useBlogDetail(slug);
+  const { blog, loading, dataSource } = useBlogDetail(slug);
+  const unreachable = !loading && !blog && dataSource === "error";
   const { posts } = usePosts();
   const post = useMemo(() => (blog ? toPost(blog) : null), [blog]);
-  useMissingPage(!loading && !blog);
+  useMissingPage(!loading && !blog && !unreachable);
   const blogId = blog?._id || blog?.id;
   const { likes, isLiked, isLiking, handleLike } = useLikeBlog(blogId, blog?.likes || 0);
 
@@ -190,6 +192,7 @@ const BlogDetailPage = () => {
 
   const nav = <EditorialNav night={theme === "dark"} onToggleTheme={toggleTheme} reduced={reduced} variant="page" />;
   if (loading && !blog) return <Notice nav={nav} loading title="Yazı açılıyor…" />;
+  if (unreachable) return <Notice nav={nav} title="Yazıya ulaşılamıyor" text="Sunucu şu an yanıt vermiyor. Birazdan yeniden deneyebilirsin." onRetry={() => window.location.reload()} />;
   if (!blog) return <Notice nav={nav} title="Yazı bulunamadı" text="Aradığın içerik silinmiş ya da yayından kaldırılmış olabilir." />;
   if (!isPublished(blog)) return <Notice nav={nav} title="Henüz yayında değil" text="Bu yazı taslak halinde; yayımlandığında burada olacak." />;
 

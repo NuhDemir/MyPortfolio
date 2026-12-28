@@ -1,5 +1,4 @@
-import { axiosClient } from "@core";
-import { REQUEST_TIMEOUT_MS } from "../constants";
+import { getPublic } from "@core";
 
 const dedupe = (list) => {
   const map = new Map();
@@ -14,8 +13,7 @@ export const fetchProjects = async (options = {}) => {
   const { signal, filters = {}, includeSource = false } = options;
 
   try {
-    const response = await axiosClient.get("/projects", {
-      timeout: REQUEST_TIMEOUT_MS,
+    const response = await getPublic("/projects", {
       signal,
       params: filters,
     });
@@ -40,8 +38,7 @@ export const fetchProjects = async (options = {}) => {
 export const fetchProjectById = async (id, options = {}) => {
   const { signal } = options;
   try {
-    const response = await axiosClient.get(`/projects/${id}`, {
-      timeout: REQUEST_TIMEOUT_MS,
+    const response = await getPublic(`/projects/${id}`, {
       signal,
     });
     if (response.data) return response.data;

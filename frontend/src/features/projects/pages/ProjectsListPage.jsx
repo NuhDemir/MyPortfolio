@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useNavigate } from "react-router-dom";
 import { useReducedMotion } from "motion/react";
 import { useTheme } from "@core";
+import { onFirstInteraction } from "@core/utils/whenIdle.js";
 import { usePalette } from "@shared/editorial/usePalette.js";
 import { useEditorialBody } from "@shared/editorial/useEditorialBody.js";
 import { prefetchArtwork } from "@shared/editorial/imageStore.js";
@@ -22,6 +23,7 @@ import {
   GalleryCursor,
   GalleryFallback2D,
   GalleryOnboardHint,
+  GalleryPoster,
   GalleryShortcutsModal,
   GalleryStageSkeleton,
 } from "../gallery3d/ui/GalleryExtras.jsx";
@@ -51,6 +53,8 @@ const ProjectsListPage = () => {
 
   const [webgl] = useState(() => typeof window !== "undefined" && hasWebGL());
   const [webglLost, setWebglLost] = useState(false);
+  const [touched, setTouched] = useState(false);
+  useEffect(() => onFirstInteraction(() => setTouched(true)), []);
 
   const [kind, setKind] = useState("all");
   const [tech, setTech] = useState("");
@@ -153,14 +157,14 @@ const ProjectsListPage = () => {
   };
 
   useEffect(() => {
-    if (!visible.length) return;
+    if (!touched || !visible.length) return;
     const urls = [];
     for (let o = -2; o <= 2; o += 1) {
       const p = visible[((activeIndex + o) % visible.length + visible.length) % visible.length];
       if (p?.cover || p?.thumb) urls.push(p.cover || p.thumb);
     }
     prefetchArtwork(urls);
-  }, [activeIndex, visible]);
+  }, [activeIndex, touched, visible]);
 
   const stageRef = useRef({
     k: 1,
@@ -459,9 +463,11 @@ const ProjectsListPage = () => {
       {/* 3D WebGL Diasec Glass Monolith Exhibition Stage */}
       {status === "loading" && <GalleryStageSkeleton />}
 
-      {use3D && (
+      {use3D && !touched && <GalleryPoster projects={visible} />}
+
+      {use3D && touched && (
         <div className={`pg-stage ${hovered ? "is-hover" : ""}`}>
-          <Suspense fallback={<GalleryStageSkeleton />}>
+          <Suspense fallback={<GalleryPoster projects={visible} />}>
             <ProjectGalleryScene
               projects={projects}
               visibleIds={visibleIds}
@@ -486,6 +492,7 @@ const ProjectsListPage = () => {
 
       {/* Swiss Editorial Exhibition HUD */}
       <GalleryHud
+        status={status}
         project={activeProject}
         visible={visible}
         activeIndex={focusedId ? focusedVisibleIndex : activeIndex}
